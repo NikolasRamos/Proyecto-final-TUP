@@ -240,7 +240,7 @@ export default function CreateTournamentPage() {
 
     try {
       const response = await createTournament(payload, token);
-      navigate(`/teams/${response.data.id}`);
+      navigate(`/tournaments/${response.data.id}`);
     } catch (error) {
       if (error instanceof ApiError) {
         setSubmitState({
