@@ -1,3 +1,4 @@
+import { groupTitle } from "../../../shared/groups-playoff.js";
 import {
   getGroupsPlayoffCapacity,
   validateGroupsPlayoffConfiguration,
@@ -70,7 +71,7 @@ export default class GroupsPlayoffTournamentStrategy extends TournamentFormatStr
     teamIds.forEach((id, index) => groups[index % groupCount].push(id));
     return {
       sections: groups.map((group, index) => ({
-        title: `Grupo ${index + 1}`,
+        title: groupTitle(index),
         slots: [{ kind: "group", teamIds: group }],
       })),
     };

@@ -58,7 +58,7 @@ describe("tableros de partidas", () => {
     ]);
     render(<TournamentMatchBoard draw={draw} settings={{ playoffSpots: 4 }} />);
 
-    const group = within(screen.getByRole("table", { name: "Grupo 1" }));
+    const group = within(screen.getByRole("table", { name: "Grupo A" }));
     expect(
       group.getAllByRole("rowheader").map((row) => row.textContent),
     ).toEqual(["Halcones", "Cóndores"]);
@@ -69,7 +69,7 @@ describe("tableros de partidas", () => {
     expect(bracket.queryByText("Halcones")).not.toBeInTheDocument();
   });
 
-  it("muestra las posiciones por grupo y pide confirmación con motivo en el corte del playoff", async ({
+  it("muestra ambos grupos y permite guardar el marcador de uno y desempatar el otro", async ({
     onTestFinished,
   }) => {
     const prototype = HTMLDialogElement.prototype;
@@ -116,25 +116,49 @@ describe("tableros de partidas", () => {
       ],
     };
     const generatePlayoff = vi.fn().mockResolvedValue(undefined);
+    const saveResult = vi.fn().mockResolvedValue(undefined);
     render(
       <TournamentMatchBoard
         draw={draw}
         settings={{ playoffSpots: 2 }}
         groupActions={{
           generatePlayoff,
-          saveResult: vi.fn(),
+          saveResult,
           refresh: vi.fn(),
         }}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Elegir grupo"), {
-      target: { value: "1" },
+    const [groupA, groupB] = screen.getAllByRole("region", {
+      name: /^Grupo [AB]$/,
     });
     expect(
-      within(screen.getByRole("table", { name: "Grupo 2" })).getAllByRole(
-        "rowheader",
-      )[0],
-    ).toHaveTextContent("Lobos");
+      within(groupA).getByRole("table", { name: "Grupo A" }),
+    ).toBeInTheDocument();
+    expect(within(groupB).getAllByRole("rowheader")[0]).toHaveTextContent(
+      "Lobos",
+    );
+    fireEvent.click(
+      within(groupB).getByRole("button", {
+        name: "Editar marcador de Pumas contra Lobos",
+      }),
+    );
+    const scoreDialog = within(screen.getByRole("dialog"));
+    fireEvent.change(scoreDialog.getByLabelText("Lobos"), {
+      target: { value: "3" },
+    });
+    fireEvent.click(
+      scoreDialog.getByRole("button", { name: "Guardar resultado" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(saveResult).toHaveBeenCalledWith({
+      groupIndex: 1,
+      roundIndex: 0,
+      matchIndex: 0,
+      score: [0, 3],
+      expectedScore: [0, 2],
+    });
     fireEvent.click(screen.getByRole("button", { name: "Generar playoff" }));
     const dialog = within(screen.getByRole("dialog"));
     fireEvent.click(dialog.getByRole("checkbox", { name: "Cóndores" }));

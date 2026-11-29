@@ -4,6 +4,7 @@ import {
   gauntletStepLabel,
   gauntletStepsFromDraw,
 } from "../../../shared/gauntlet-ladder.ts";
+import { groupTitle } from "../../../shared/groups-playoff.ts";
 import {
   buildKnockoutRounds,
   canUndoKnockoutResult,
@@ -442,11 +443,11 @@ export default function TournamentMatchBoard({
             <section>
               <h3>Fase de grupos</h3>
               <div className="match-groups">
-                {sections.map(({ title, slots }) => (
+                {sections.map(({ slots }, index) => (
                   <EntrantTable
-                    key={title}
+                    key={index}
                     entrants={slots.flatMap(({ entrants }) => entrants)}
-                    caption={title}
+                    caption={groupTitle(index)}
                     teamTournament={teamTournament}
                   />
                 ))}

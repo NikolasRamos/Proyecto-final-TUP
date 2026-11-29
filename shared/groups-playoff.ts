@@ -28,6 +28,18 @@ export interface PlayoffDecision {
   tieBreaks: GroupTieBreak[];
 }
 
+export function groupTitle(groupIndex: number) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  let label = "";
+  let position = groupIndex + 1;
+  while (position > 0) {
+    position -= 1;
+    label = alphabet[position % alphabet.length] + label;
+    position = Math.floor(position / alphabet.length);
+  }
+  return `Grupo ${label}`;
+}
+
 export function groupLeague(
   draw: {
     sections: FixtureSection[];
@@ -36,11 +48,11 @@ export function groupLeague(
   } & ({ teams: FixtureEntrant[] } | { participants: FixtureEntrant[] }),
   groupIndex: number,
 ) {
-  const { title, slots } = draw.sections[groupIndex];
+  const { slots } = draw.sections[groupIndex];
   const ids = new Set(slots.flatMap(fixtureSlotIds));
   const entrants = "teams" in draw ? draw.teams : draw.participants;
   return {
-    title,
+    title: groupTitle(groupIndex),
     entrants: entrants.filter(({ id }) => ids.has(id)),
     sections: draw.groupFixtures?.[groupIndex] ?? [],
     results: (draw.groupResults ?? []).filter(

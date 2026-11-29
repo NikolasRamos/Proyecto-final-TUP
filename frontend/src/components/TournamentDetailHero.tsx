@@ -4,6 +4,7 @@ import {
   gauntletStepLabel,
   gauntletStepsFromDraw,
 } from "../../../shared/gauntlet-ladder.ts";
+import { groupTitle } from "../../../shared/groups-playoff.ts";
 import { knockoutRoundsFromDraw } from "../../../shared/knockout-bracket.ts";
 import {
   firstPendingLeagueRound,
@@ -143,7 +144,9 @@ function DrawPreview({ draw }: { draw: TournamentInitialDraw }) {
     <div className="draw-preview-columns">
       {columns.map(({ title, slots }, columnIndex) => (
         <div className="draw-preview-column" key={columnIndex}>
-          <span className="draw-preview-label">{title}</span>
+          <span className="draw-preview-label">
+            {draw.format === "groups_playoff" ? groupTitle(columnIndex) : title}
+          </span>
           {slots
             .map((slot, index) => ({ slot, index }))
             .filter(

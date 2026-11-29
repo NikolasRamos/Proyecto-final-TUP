@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import {
   groupLeague,
@@ -27,15 +27,12 @@ export default function GroupStage({
   spots: number;
   actions?: GroupStageActions;
 }) {
-  const selectId = useId();
-  const [index, setIndex] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const groups = draw.sections.map((_, groupIndex) =>
     groupLeague(draw, groupIndex),
   );
-  const group = groups[index];
   const spotsPerGroup = spots / groups.length;
   const plans = groups.map(({ entrants, sections, results }) =>
     groupQualification(entrants, sections, results, spotsPerGroup),
@@ -86,39 +83,32 @@ export default function GroupStage({
   }
 
   return (
-    <section className="match-panel">
-      <div className="league-round-heading">
-        <h3>Fase de grupos</h3>
-        <div className="league-round-select">
-          <label htmlFor={selectId}>Elegir grupo</label>
-          <select
-            id={selectId}
-            value={index}
-            onChange={(event) => setIndex(Number(event.target.value))}
+    <section>
+      <h3>Fase de grupos</h3>
+      <div className="match-group-grid">
+        {groups.map((group, groupIndex) => (
+          <section
+            aria-label={group.title}
+            className="match-panel match-group-card"
+            key={group.title}
           >
-            {groups.map(({ title }, groupIndex) => (
-              <option key={title} value={groupIndex}>
-                {title}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <LeagueMatchBoard
-        key={group.title}
-        {...group}
-        caption={group.title}
-        teamTournament={"teams" in draw}
-        actions={
-          actions && !hasPlayoffResults
-            ? {
-                saveResult: (decision) =>
-                  actions.saveResult({ ...decision, groupIndex: index }),
-                refresh: actions.refresh,
+            <LeagueMatchBoard
+              {...group}
+              caption={group.title}
+              teamTournament={"teams" in draw}
+              actions={
+                actions && !hasPlayoffResults
+                  ? {
+                      saveResult: (decision) =>
+                        actions.saveResult({ ...decision, groupIndex }),
+                      refresh: actions.refresh,
+                    }
+                  : undefined
               }
-            : undefined
-        }
-      />
+            />
+          </section>
+        ))}
+      </div>
       {draw.groupTieBreaks?.map(({ groupIndex, entrantIds, reason }) => {
         const { title, entrants } = groups[groupIndex];
         const names = entrants

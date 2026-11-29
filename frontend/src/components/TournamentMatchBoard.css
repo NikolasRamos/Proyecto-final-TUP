@@ -165,10 +165,6 @@
   align-items: center;
 }
 
-.match-groups-playoff > .match-panel > .match-league {
-  margin-block: 0.75rem;
-}
-
 .match-table {
   width: 100%;
   border-collapse: collapse;
@@ -279,6 +275,18 @@
   align-items: start;
   gap: 0.85rem;
   margin-top: 0.85rem;
+}
+
+.match-group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 31rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+  margin-top: 0.85rem;
+}
+
+.match-group-card {
+  container-type: inline-size;
 }
 
 .match-scroll {
