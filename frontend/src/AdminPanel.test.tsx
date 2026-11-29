@@ -113,6 +113,7 @@ describe("Panel de administración y solicitudes de organizador", () => {
     expect(
       await screen.findByRole("button", { name: "Solicitar ser organizador" }),
     ).toBeInTheDocument();
+
     expect(
       screen.getByText(/Un administrador la va a revisar/),
     ).toBeInTheDocument();

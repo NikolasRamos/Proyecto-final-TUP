@@ -304,11 +304,20 @@ export default function TournamentsPage({
       setOrganizerMessage("");
       setRequestFeedback("Solicitud enviada. Esperá la respuesta de un administrador.");
     } catch (error) {
-      setRequestError(
-        error instanceof ApiError
-          ? error.message
-          : "No se pudo enviar la solicitud.",
-      );
+      if (error instanceof ApiError && error.status === 409) {
+        setRequestState("pending");
+        setShowOrganizerForm(false);
+        setOrganizerMessage("");
+        setRequestFeedback(
+          "Ya tenés una solicitud pendiente. Esperá la respuesta de un administrador.",
+        );
+      } else {
+        setRequestError(
+          error instanceof ApiError
+            ? error.message
+            : "No se pudo enviar la solicitud.",
+        );
+      }
     } finally {
       setSubmittingRequest(false);
     }
@@ -403,9 +412,12 @@ export default function TournamentsPage({
               <button
                 className="primary-button"
                 type="button"
+                disabled={!requestLoaded}
                 onClick={() => setShowOrganizerForm(true)}
               >
-                Solicitar ser organizador
+                {requestLoaded
+                  ? "Solicitar ser organizador"
+                  : "Consultando solicitud…"}
               </button>
             </div>
           ) : (
