@@ -323,9 +323,11 @@ export default function TournamentsPage({
         );
       } else {
         setRequestError(
-          error instanceof ApiError
-            ? error.message
-            : "No se pudo enviar la solicitud.",
+          error instanceof TypeError
+            ? "No pudimos conectarnos con el servidor."
+            : error instanceof ApiError
+              ? error.message
+              : "No se pudo enviar la solicitud.",
         );
       }
     } finally {
