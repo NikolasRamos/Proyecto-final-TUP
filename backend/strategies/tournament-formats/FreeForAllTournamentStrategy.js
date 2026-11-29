@@ -21,4 +21,12 @@ export default class FreeForAllTournamentStrategy extends TournamentFormatStrate
 
     return [];
   }
+
+  initialDraw(tournament, teamIds) {
+    return {
+      sections: [
+        { title: "Partida inicial", slots: [{ kind: "match", teamIds }] },
+      ],
+    };
+  }
 }

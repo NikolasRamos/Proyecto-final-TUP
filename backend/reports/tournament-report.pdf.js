@@ -110,7 +110,7 @@ function drawInformationGrid(document, tournament) {
   document.y = startY + rows.length * 48;
 }
 
-function drawCapacity(document, registrationCount, maxParticipants) {
+function drawCapacity(document, registrationCount, maxParticipants, unit) {
   const width =
     document.page.width -
     document.page.margins.left -
@@ -130,7 +130,7 @@ function drawCapacity(document, registrationCount, maxParticipants) {
     .font("Helvetica-Bold")
     .fontSize(11)
     .text(
-      `${registrationCount} de ${maxParticipants} equipos`,
+      `${registrationCount} de ${maxParticipants} ${unit}`,
       document.page.margins.left + 14,
       y + 11,
       { width: 120 },
@@ -173,7 +173,7 @@ function ensureTableSpace(document, neededHeight, drawHeader) {
   }
 }
 
-function drawRegistrationsTable(document, registrations) {
+function drawRegistrationsTable(document, registrations, label) {
   const startX = document.page.margins.left;
   const totalWidth = document.page.width - startX - document.page.margins.right;
   const columns = {
@@ -191,7 +191,7 @@ function drawRegistrationsTable(document, registrations) {
       .font("Helvetica-Bold")
       .fontSize(8)
       .text("ID", startX + 8, y + 9, { width: columns.id - 16 })
-      .text("EQUIPO", startX + columns.id + 8, y + 9, {
+      .text(label, startX + columns.id + 8, y + 9, {
         width: columns.name - 16,
       })
       .text(
@@ -206,6 +206,7 @@ function drawRegistrationsTable(document, registrations) {
   drawTableHeader();
 
   registrations.forEach((registration, index) => {
+    const entrant = registration.participant ?? registration.team;
     ensureTableSpace(document, rowHeight, drawTableHeader);
     const y = document.y;
 
@@ -217,12 +218,12 @@ function drawRegistrationsTable(document, registrations) {
       .fillColor(COLORS.ink)
       .font("Helvetica")
       .fontSize(9)
-      .text(`#${registration.team.id}`, startX + 8, y + 11, {
+      .text(`#${entrant.id}`, startX + 8, y + 11, {
         width: columns.id - 16,
       })
       .font("Helvetica-Bold")
       .text(
-        registration.team.name ?? "Equipo sin nombre",
+        entrant.name ?? "Equipo sin nombre",
         startX + columns.id + 8,
         y + 11,
         { width: columns.name - 16, ellipsis: true },
@@ -331,23 +332,34 @@ export function createTournamentReportPdf(report) {
     document.moveDown(0.7);
     drawInformationGrid(document, report.tournament);
 
+    const isIndividual = report.tournament.isTeamTournament === false;
+    const unit = isIndividual ? "participantes" : "equipos";
+
     drawSectionTitle(document, "Resumen de ocupacion");
     drawCapacity(
       document,
       report.registrations.length,
       report.tournament.maxParticipants,
+      unit,
     );
 
-    drawSectionTitle(document, "Equipos inscritos");
+    drawSectionTitle(
+      document,
+      isIndividual ? "Participantes inscritos" : "Equipos inscritos",
+    );
 
     if (report.registrations.length === 0) {
       document
         .fillColor(COLORS.muted)
         .font("Helvetica-Oblique")
         .fontSize(10)
-        .text("Todavia no hay equipos inscritos en este torneo.");
+        .text(`Todavia no hay ${unit} inscritos en este torneo.`);
     } else {
-      drawRegistrationsTable(document, report.registrations);
+      drawRegistrationsTable(
+        document,
+        report.registrations,
+        isIndividual ? "PARTICIPANTE" : "EQUIPO",
+      );
     }
 
     addPageNumbers(document);

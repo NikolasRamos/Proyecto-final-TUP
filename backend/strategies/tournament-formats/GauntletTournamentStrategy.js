@@ -20,4 +20,12 @@ export default class GauntletTournamentStrategy extends TournamentFormatStrategy
 
     return [];
   }
+
+  initialDraw(tournament, teamIds) {
+    const slots = [{ kind: "match", teamIds: teamIds.slice(0, 2) }];
+    if (teamIds.length > 2) {
+      slots.push({ kind: "queue", teamIds: teamIds.slice(2) });
+    }
+    return { sections: [{ title: "Primer duelo", slots }] };
+  }
 }

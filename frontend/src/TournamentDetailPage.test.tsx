@@ -9,6 +9,12 @@ import { testToken } from "../test/signed-in";
 import App from "./App";
 import { ApiError } from "./api/client";
 import {
+  getIndividualRegistrations,
+  setIndividualRegistration,
+} from "./api/individual-registrations.api";
+import IndividualRegistrationsPanel from "./components/IndividualRegistrationsPanel";
+import { getTournamentInitialDraw } from "./api/matches.api";
+import {
   listTournamentRegistrations,
   registerTeamInTournament,
   withdrawTeamFromTournament,
@@ -27,6 +33,12 @@ vi.mock("./auth/AuthProvider", async () => {
   const { SignedInTestProvider } = await import("../test/signed-in");
   return { default: SignedInTestProvider };
 });
+
+vi.mock("./api/matches.api", () => ({ getTournamentInitialDraw: vi.fn() }));
+vi.mock("./api/individual-registrations.api", () => ({
+  getIndividualRegistrations: vi.fn(),
+  setIndividualRegistration: vi.fn(),
+}));
 
 vi.mock("./api/tournaments.api", () => ({
   createTournament: vi.fn(),
@@ -96,6 +108,10 @@ describe("TournamentDetailPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getTournament).mockResolvedValue({ data: tournament });
+    vi.mocked(getTournamentInitialDraw).mockResolvedValue({ data: null });
+    vi.mocked(getIndividualRegistrations).mockResolvedValue({
+      data: { count: 0, isRegistered: false, participants: [] },
+    });
     vi.mocked(listTournaments).mockResolvedValue({
       data: [],
       pagination: { page: 1, limit: 10, total: 0, totalPages: 0 },
@@ -586,8 +602,52 @@ describe("TournamentDetailPage", () => {
       screen.getByRole("heading", { name: "Inscripciones individuales" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Abrir inscripciones" }),
+      screen.getByRole("button", { name: "Abrir inscripciones" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Inscribir equipo" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("permite inscribirse y retirarse de un torneo individual desde el detalle", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getIndividualRegistrations).mockResolvedValue({
+      data: { count: 2, isRegistered: false },
+    });
+    vi.mocked(setIndividualRegistration)
+      .mockResolvedValueOnce({ data: { count: 3, isRegistered: true } })
+      .mockResolvedValueOnce({ data: { count: 2, isRegistered: false } });
+
+    render(
+      <IndividualRegistrationsPanel
+        tournament={{ ...tournament, status: "open", isTeamTournament: false }}
+        token={testToken}
+        canRegister
+        canManage={false}
+        isOpening={false}
+        onOpen={async () => {}}
+      />,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Inscribirme" }),
+    );
+    expect(setIndividualRegistration).toHaveBeenCalledWith(
+      101,
+      true,
+      testToken,
+    );
+    expect(await screen.findByText("3 / 16")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Cancelar mi inscripción" }),
+    );
+    expect(setIndividualRegistration).toHaveBeenCalledWith(
+      101,
+      false,
+      testToken,
+    );
+    expect(await screen.findByText("2 / 16")).toBeInTheDocument();
   });
 
   it("abre las inscripciones desde el detalle del torneo", async () => {
@@ -610,6 +670,53 @@ describe("TournamentDetailPage", () => {
     expect(
       screen.getByRole("button", { name: "Inscribir equipo" }),
     ).toBeDisabled();
+  });
+
+  it("inicia el torneo por equipos y muestra el primer cruce guardado", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getTournament).mockResolvedValue({
+      data: { ...tournament, status: "open" },
+    });
+    vi.mocked(updateTournamentStatus).mockResolvedValue({
+      message: "Estado del torneo actualizado correctamente",
+      data: { ...tournament, status: "in_progress" },
+    });
+    vi.mocked(getTournamentInitialDraw).mockResolvedValue({
+      data: {
+        format: "league",
+        teams: [
+          { id: 201, name: "Halcones" },
+          { id: 202, name: "Pumas" },
+          { id: 203, name: "Lobos" },
+        ],
+        sections: [
+          {
+            title: "Fecha 1",
+            slots: [
+              { kind: "match", teamIds: [201, 202] },
+              { kind: "bye", teamIds: [203] },
+            ],
+          },
+        ],
+        createdAt: "2026-11-28T11:00:00.000Z",
+      },
+    });
+    renderPage();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Iniciar torneo y sortear" }),
+    );
+
+    expect(updateTournamentStatus).toHaveBeenCalledWith(
+      101,
+      "in_progress",
+      testToken,
+    );
+    expect(await screen.findByText("Halcones vs. Pumas")).toBeInTheDocument();
+    expect(screen.getByText("Lobos · Libre")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Iniciar torneo y sortear" }),
+    ).not.toBeInTheDocument();
   });
 
   it("inscribe un equipo disponible y actualiza el listado", async () => {

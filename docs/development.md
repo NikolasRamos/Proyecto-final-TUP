@@ -195,7 +195,7 @@ npm.cmd run db:seed:local
 npm.cmd run dev
 ```
 
-Las seis cuentas de prueba usan `DemoLocal123` en local.
+Las seis cuentas de prueba se crean con `DemoLocal123` en local.
 
 | Cuenta | Qué mostrar |
 | --- | --- |
@@ -209,8 +209,8 @@ Las seis cuentas de prueba usan `DemoLocal123` en local.
 Una segunda ejecución conserva los datos existentes. `npm.cmd run db:seed:local:undo`
 retira los casos de esta demo y deja sus cuentas para volver a usarlas. Para
 reconocer los equipos y torneos, el retiro usa el nombre y la descripción
-`Demostración local del Grupo 16`. Si alguno tiene inscripciones adicionales,
-retiralas antes de eliminarlo de la demo.
+`Demostración local del Grupo 16`. Las inscripciones agregadas durante una
+prueba pueden bloquear el retiro por integridad referencial.
 
 ## PowerShell
 

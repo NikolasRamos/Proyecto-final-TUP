@@ -3,6 +3,7 @@ import {
   MIN_PARTICIPANTS_BY_FORMAT,
 } from "../../../shared/tournament-format-rules.js";
 import TournamentFormatStrategy from "./TournamentFormatStrategy.js";
+import { pairFirstRound } from "./pair-first-round.js";
 
 export const SINGLE_ELIMINATION_MIN_PARTICIPANTS =
   MIN_PARTICIPANTS_BY_FORMAT.single_elimination;
@@ -25,5 +26,19 @@ export default class SingleEliminationTournamentStrategy extends TournamentForma
     }
 
     return [];
+  }
+
+  initialDraw(tournament, teamIds) {
+    const bracketSize = 2 ** Math.ceil(Math.log2(teamIds.length));
+    return {
+      sections: [
+        {
+          title: "Primera ronda de eliminación",
+          slots: pairFirstRound(teamIds, {
+            byeCount: bracketSize - teamIds.length,
+          }),
+        },
+      ],
+    };
   }
 }

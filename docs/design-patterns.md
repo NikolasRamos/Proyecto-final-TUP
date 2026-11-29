@@ -18,8 +18,8 @@ Facade, Observer, Strategy o Command.
 
 ### Strategy para formatos de torneo
 
-- **Interfaz común:** `TournamentFormatStrategy` define la operación
-  `validate(tournament)`.
+- **Interfaz común:** `TournamentFormatStrategy` define
+  `validate(tournament)` e `initialDraw(tournament, teamIds)`.
 - **Estrategias aplicadas:** `LeagueTournamentStrategy` exige un mínimo de tres
   participantes para Liga y `SingleEliminationTournamentStrategy` exige un
   cupo potencia de dos para construir una llave completa.
@@ -28,16 +28,23 @@ Facade, Observer, Strategy o Command.
   mínimo de cuatro participantes y una cantidad de rondas compatible con los
   rivales disponibles. `FreeForAllTournamentStrategy` exige al menos tres
   participantes para distinguirlo de un enfrentamiento uno contra uno.
-  `GauntletTournamentStrategy` exige al menos dos participantes y deja aislada
-  la extensión futura de su orden de entrada.
+  `GauntletTournamentStrategy` exige al menos dos participantes y determina
+  el duelo inicial y el orden de entrada.
 - **Selección:** `tournament-format-strategy.registry.js` obtiene la estrategia
   mediante el identificador `modality`.
 - **Reglas compartidas:** las estrategias y los formularios de React reutilizan
   [los mínimos de cupo y los cálculos de formato](../shared/tournament-format-rules.ts).
   React da retroalimentación inmediata y el backend vuelve a validar cada petición
   mediante la estrategia correspondiente.
-- **Extensión:** las seis modalidades poseen una estrategia concreta. Las
-  estrategias podrán ampliarse al generar partidas sin modificar las demás.
+- **Sorteo inicial:** [el servicio](../backend/services/tournament-initial-draws.service.js)
+  mezcla las inscripciones activas una sola vez y delega la distribución a la
+  estrategia del formato. El registro guarda tanto los cruces como grupos,
+  pases directos y orden de entrada. Cada formato puede evolucionar por separado.
+  En un torneo individual se sortean IDs de inscripción y en un torneo por equipos
+  se sortean IDs de equipo. Ambos usan las mismas estrategias.
+  El costo es que una modalidad nueva debe definir su distribución inicial y
+  ajustar sus pruebas. La tabla de partidas anterior representa duelos de dos
+  equipos y queda disponible para el desarrollo de resultados.
 - **Alternativas consideradas:** mantener las dos implementaciones requería
   actualizar ambas cada vez que cambiara una regla. Consultar las reglas a la
   API en cada formulario agregaba una dependencia de red para reglas fijas.

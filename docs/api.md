@@ -95,8 +95,8 @@ de dos desde 2 participantes (`2`, `4`, `8`, `16`, etc.) para formar una llave
 completa. Grupos + Playoff configura lugares de playoff, cantidad de grupos y
 máximo por grupo. Suizo requiere al menos 4 participantes y una cantidad de
 rondas entre 1 y `maxParticipants - 1`. Free-for-all exige al menos 3
-participantes y Gauntlet al menos 2. La generación específica de partidas de
-ambos formatos todavía está pendiente.
+participantes y Gauntlet al menos 2. La estrategia del formato también define
+el [sorteo inicial](#consultar-el-sorteo-inicial) para los torneos por equipos.
 
 ```http
 GET /api/tournaments?search=apertura&status=open&page=1&limit=10&sortBy=name&order=asc
@@ -230,6 +230,35 @@ Requiere todos los campos editables utilizados al crear, excepto
 Enviar el mismo estado es válido y no reescribe el registro. Una transición no
 permitida responde `409 Conflict`.
 
+Para iniciar un torneo, el organizador a cargo o un administrador
+envía `{ "status": "in_progress" }`. La API usa las inscripciones activas,
+sortea el inicio según el formato y guarda el resultado junto con el cambio de
+estado. Desde ese momento se cierran las inscripciones. Si la configuración o
+la cantidad de inscritos impiden hacer el sorteo, devuelve `409 Conflict` y el
+torneo se mantiene abierto. Repetir la solicitud conserva el sorteo guardado.
+
+### Consultar el sorteo inicial
+
+`GET /api/tournaments/:id/draw`
+
+Aplica los mismos permisos de lectura que el detalle del torneo. Devuelve
+`{ "data": null }` si el torneo es visible y todavía no tiene un sorteo.
+Si existe, `data` incluye `format`, `createdAt`, los equipos sorteados en
+`teams` (ID y nombre), y `sections`. Cada sección tiene `title` y `slots`.
+Cada posición usa `teamIds` y un `kind`: `match`, `bye`, `group` o `queue`.
+Si el torneo es individual, la respuesta usa `participants` y `participantIds`
+en esos lugares. Los IDs individuales identifican inscripciones. El correo de
+la cuenta no forma parte del sorteo.
+
+| Formato | Sorteo inicial |
+| --- | --- |
+| Liga | Cruces de la primera fecha y un participante o equipo libre si el total es impar. |
+| Eliminación simple | Primera ronda con pases directos para completar la llave más chica que admite a todos los inscritos. |
+| Grupos + Playoff | Grupos equilibrados dentro del cupo configurado. Debe haber suficientes inscripciones para cubrir los lugares del playoff. |
+| Suizo | Cruces de la primera ronda y un participante o equipo libre si el total es impar. Se comprueba que las inscripciones activas admitan las rondas configuradas. |
+| Free-for-all | Una partida inicial con todas las inscripciones activas. |
+| Gauntlet | Primer duelo y orden de entrada de los demás participantes o equipos. |
+
 ### Eliminar
 
 `DELETE /api/tournaments/:id`
@@ -242,7 +271,7 @@ historial y responden `409 Conflict`.
 `GET /api/tournaments/:id/report`
 
 Genera un PDF con los datos generales, fechas, estado, modalidad, ocupación y
-todos los equipos actualmente inscritos. La respuesta utiliza
+las inscripciones activas, de equipos o de participantes individuales. La respuesta utiliza
 `Content-Type: application/pdf` y propone un nombre de archivo con el ID del
 torneo y la fecha de generación.
 
@@ -510,10 +539,21 @@ con la cuenta administradora para habilitar otras cuentas del equipo.
 | `409`  | Conflicto con una regla de negocio         |
 | `500`  | Error interno sin detalles sensibles       |
 
+## Inscripciones individuales
+
+| Método y ruta | Acceso y respuesta |
+| --- | --- |
+| `GET /api/tournaments/:id/individual-registrations` | Con la visibilidad del detalle. Devuelve `data.count` y `data.isRegistered`. El organizador a cargo y los administradores reciben también `data.participants` con el ID de inscripción y el nombre. |
+| `PUT /api/tournaments/:id/individual-registrations/me` | Una cuenta con rol `participante` se inscribe a sí misma. El cuerpo puede quedar vacío. Devuelve el conteo y el estado de la inscripción. |
+| `DELETE /api/tournaments/:id/individual-registrations/me` | Una cuenta autenticada retira su propia inscripción. Devuelve el nuevo conteo y el estado de la inscripción. |
+
+Las escrituras son idempotentes. Solo se aceptan mientras el torneo individual
+está abierto. El cupo lleno y el inicio del torneo responden `409 Conflict`.
+La cancelación libera el cupo y conserva el registro para futuras inscripciones.
+El sorteo toma las inscripciones activas de cuentas habilitadas.
+
 ## Limitaciones actuales
 
-- Los torneos individuales admiten configuración. Las rutas de inscripción
-  aceptan equipos con su plantel.
 - Las rutas iniciales de partidas y clasificaciones están deshabilitadas
   mientras se completa su integración.
 - Esta referencia y la colección de Postman describen el contrato disponible.

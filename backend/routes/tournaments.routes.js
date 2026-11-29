@@ -9,16 +9,20 @@ import { downloadTournamentReportHandler } from "../controllers/tournament-repor
 import {
   createTournamentHandler,
   deleteTournamentHandler,
+  getIndividualRegistrationsHandler,
   getTournamentByIdHandler,
+  getTournamentInitialDrawHandler,
   listMyTournamentsHandler,
   listTournamentsHandler,
+  setIndividualRegistrationHandler,
   updateTournamentHandler,
   updateTournamentStatusHandler,
 } from "../controllers/tournaments.controller.js";
-import { allowGuest } from "../middlewares/auth.middleware.js";
+import { allowGuest, requireSession } from "../middlewares/auth.middleware.js";
 import {
   loadCompetitionRole,
   requireCompetitionManager,
+  requireTournamentParticipant,
 } from "../middlewares/competition-access.middleware.js";
 import { requireTournamentManager } from "../middlewares/tournament-access.middleware.js";
 
@@ -40,6 +44,28 @@ tournamentsRouter.get(
   allowGuest,
   loadCompetitionRole,
   getTournamentByIdHandler,
+);
+tournamentsRouter.get(
+  "/:id/draw",
+  allowGuest,
+  loadCompetitionRole,
+  getTournamentInitialDrawHandler,
+);
+tournamentsRouter.get(
+  "/:id/individual-registrations",
+  allowGuest,
+  loadCompetitionRole,
+  getIndividualRegistrationsHandler,
+);
+tournamentsRouter.put(
+  "/:id/individual-registrations/me",
+  requireTournamentParticipant,
+  setIndividualRegistrationHandler("registered"),
+);
+tournamentsRouter.delete(
+  "/:id/individual-registrations/me",
+  requireSession,
+  setIndividualRegistrationHandler("withdrawn"),
 );
 tournamentsRouter.get(
   "/:id/report",

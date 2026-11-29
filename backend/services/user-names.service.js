@@ -7,7 +7,7 @@ import User from "../models/user.js";
  * Devuelve un Map<idUsuario, nombre> para enriquecer respuestas
  * sin exponer el resto de los datos del usuario.
  */
-export async function getUserNamesByIds(ids) {
+export async function getUserNamesByIds(ids, { transaction } = {}) {
   const uniqueIds = [
     ...new Set((ids ?? []).filter((id) => id !== null && id !== undefined)),
   ];
@@ -20,6 +20,7 @@ export async function getUserNamesByIds(ids) {
     attributes: ["idUsuario", "nombre"],
     where: { idUsuario: { [Op.in]: uniqueIds } },
     raw: true,
+    ...(transaction && { transaction }),
   });
 
   return new Map(users.map((user) => [user.idUsuario, user.nombre]));

@@ -1,6 +1,8 @@
 import { Op } from "sequelize";
 
 import Tournament from "../models/Tournament.js";
+import { saveTournamentInitialDraw } from "./tournament-initial-draws.service.js";
+import { withLockedTournament } from "./tournament-transaction.js";
 import { getUserNamesByIds } from "./user-names.service.js";
 
 export const publicTournamentStatuses = Object.freeze(["open", "in_progress"]);
@@ -84,13 +86,13 @@ export function listTournaments(
 
 export async function getTournamentById(
   tournamentId,
-  { publicOnly = false } = {},
+  { publicOnly = false, organizerAccountId: viewerId } = {},
 ) {
   const tournament = publicOnly
     ? await Tournament.findOne({
         where: {
           id: tournamentId,
-          status: { [Op.in]: publicTournamentStatuses },
+          ...tournamentVisibility(viewerId, publicTournamentStatuses),
         },
       })
     : await Tournament.findByPk(tournamentId);
@@ -110,81 +112,81 @@ export async function getTournamentById(
   return tournament;
 }
 
-export async function updateTournament(tournamentId, tournamentData) {
-  const tournament = await Tournament.findByPk(tournamentId);
+export function updateTournament(tournamentId, tournamentData) {
+  return withLockedTournament(tournamentId, async (tournament, transaction) => {
+    const formatConfigurationChanged = [
+      "playoffSpots",
+      "groupCount",
+      "maxParticipantsPerGroup",
+    ].some(
+      (field) =>
+        Object.hasOwn(tournamentData, field) &&
+        tournament[field] !== tournamentData[field],
+    );
+    const swissRoundsChanged =
+      Object.hasOwn(tournamentData, "swissRounds") &&
+      tournament.swissRounds !== tournamentData.swissRounds;
+    const participationChanged =
+      tournament.modality !== tournamentData.modality ||
+      tournament.maxParticipants !== tournamentData.maxParticipants ||
+      formatConfigurationChanged ||
+      tournament.isTeamTournament !== tournamentData.isTeamTournament ||
+      tournament.minTeamMembers !== tournamentData.minTeamMembers ||
+      tournament.maxTeamMembers !== tournamentData.maxTeamMembers;
 
-  if (!tournament) {
-    return { outcome: "not_found" };
-  }
+    if (tournament.status !== "draft" && participationChanged) {
+      return { outcome: "participation_locked" };
+    }
 
-  const formatConfigurationChanged = [
-    "playoffSpots",
-    "groupCount",
-    "maxParticipantsPerGroup",
-  ].some(
-    (field) =>
-      Object.hasOwn(tournamentData, field) &&
-      tournament[field] !== tournamentData[field],
-  );
-  const swissRoundsChanged =
-    Object.hasOwn(tournamentData, "swissRounds") &&
-    tournament.swissRounds !== tournamentData.swissRounds;
-  const participationChanged =
-    tournament.modality !== tournamentData.modality ||
-    tournament.maxParticipants !== tournamentData.maxParticipants ||
-    formatConfigurationChanged ||
-    tournament.isTeamTournament !== tournamentData.isTeamTournament ||
-    tournament.minTeamMembers !== tournamentData.minTeamMembers ||
-    tournament.maxTeamMembers !== tournamentData.maxTeamMembers;
+    if (
+      ["in_progress", "finished", "cancelled"].includes(tournament.status) &&
+      swissRoundsChanged
+    ) {
+      return { outcome: "participation_locked" };
+    }
 
-  if (tournament.status !== "draft" && participationChanged) {
-    return { outcome: "participation_locked" };
-  }
+    const updatedTournament = await tournament.update(tournamentData, {
+      transaction,
+    });
 
-  if (
-    ["in_progress", "finished", "cancelled"].includes(tournament.status) &&
-    swissRoundsChanged
-  ) {
-    return { outcome: "participation_locked" };
-  }
-
-  const updatedTournament = await tournament.update(tournamentData);
-
-  return { outcome: "updated", tournament: updatedTournament };
+    return { outcome: "updated", tournament: updatedTournament };
+  });
 }
 
-export async function updateTournamentStatus(tournamentId, nextStatus) {
-  const tournament = await Tournament.findByPk(tournamentId);
+export function updateTournamentStatus(tournamentId, nextStatus) {
+  return withLockedTournament(tournamentId, async (tournament, transaction) => {
+    if (tournament.status === nextStatus) {
+      return { outcome: "updated", tournament };
+    }
 
-  if (!tournament) {
-    return { outcome: "not_found" };
-  }
+    if (!allowedStatusTransitions[tournament.status]?.includes(nextStatus)) {
+      return { outcome: "invalid_transition" };
+    }
 
-  if (tournament.status === nextStatus) {
-    return { outcome: "updated", tournament };
-  }
+    if (nextStatus === "in_progress") {
+      const { error } = await saveTournamentInitialDraw(
+        tournament,
+        transaction,
+      );
+      if (error) return { outcome: "draw_unavailable", message: error };
+    }
 
-  if (!allowedStatusTransitions[tournament.status]?.includes(nextStatus)) {
-    return { outcome: "invalid_transition" };
-  }
-
-  const updatedTournament = await tournament.update({ status: nextStatus });
-
-  return { outcome: "updated", tournament: updatedTournament };
+    const updatedTournament = await tournament.update(
+      { status: nextStatus },
+      { transaction },
+    );
+    return { outcome: "updated", tournament: updatedTournament };
+  });
 }
 
-export async function deleteTournament(tournamentId) {
-  const tournament = await Tournament.findByPk(tournamentId);
+export function deleteTournament(tournamentId) {
+  return withLockedTournament(tournamentId, async (tournament, transaction) => {
+    if (tournament.status !== "draft") {
+      return { outcome: "not_deletable" };
+    }
 
-  if (!tournament) {
-    return { outcome: "not_found" };
-  }
+    await tournament.destroy({ transaction });
 
-  if (tournament.status !== "draft") {
-    return { outcome: "not_deletable" };
-  }
-
-  await tournament.destroy();
-
-  return { outcome: "deleted" };
+    return { outcome: "deleted" };
+  });
 }

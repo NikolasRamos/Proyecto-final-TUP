@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -75,20 +76,23 @@ describe("App", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Título X" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Descripción X")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Buscar torneos" }),
-    ).toHaveAttribute("href", "/tournaments");
-    expect(
-      screen.getByRole("link", { name: "Buscar equipos" }),
-    ).toHaveAttribute("href", "/teams");
+      screen.getByRole("link", { name: "TorneX, inicio" }),
+    ).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Ver todos" })).toHaveAttribute(
+      "href",
+      "/tournaments",
+    );
+    expect(screen.getByRole("link", { name: "Ver equipos" })).toHaveAttribute(
+      "href",
+      "/teams",
+    );
     expect(
       screen.queryByRole("link", { name: /Crear (torneo|equipo)/ }),
     ).not.toBeInTheDocument();
     expect(
-      await screen.findByText("Todavía no hay torneos para mostrar."),
+      await screen.findByText(
+        "Estás viendo una vista de ejemplo con torneos ficticios.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -135,9 +139,8 @@ describe("App", () => {
     },
   );
 
-  it("muestra esqueletos accesibles mientras carga los datos", () => {
+  it("muestra indicadores accesibles mientras carga los torneos", () => {
     vi.mocked(listTournaments).mockReturnValue(new Promise(() => undefined));
-    vi.mocked(listTeams).mockReturnValue(new Promise(() => undefined));
 
     render(
       <MemoryRouter>
@@ -145,19 +148,24 @@ describe("App", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText("Cargando torneos…")).toBeInTheDocument();
-    expect(screen.getByText("Cargando equipos…")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Cargando torneos…");
+    expect(screen.getByLabelText("Cargando torneos")).toBeInTheDocument();
   });
 
-  it("muestra los torneos y equipos obtenidos desde la API", async () => {
-    vi.mocked(listTournaments).mockResolvedValue({
-      data: [tournament],
-      pagination: { page: 1, limit: 5, total: 1, totalPages: 1 },
-    });
-    vi.mocked(listTeams).mockResolvedValue({
-      data: [team],
-      pagination: { page: 1, limit: 5, total: 1, totalPages: 1 },
-    });
+  it("destaca el torneo en curso y muestra los torneos reales sin repetir tarjetas en el listado", async () => {
+    const liveTournament = {
+      ...tournament,
+      id: 102,
+      name: "Copa en curso",
+      status: "in_progress" as const,
+    };
+    vi.mocked(listTournaments).mockImplementation(async (filters) => ({
+      data:
+        filters?.status === "in_progress"
+          ? [liveTournament]
+          : [tournament, { ...liveTournament, status: "open" }],
+      pagination: { page: 1, limit: 20, total: 2, totalPages: 1 },
+    }));
 
     render(
       <MemoryRouter>
@@ -165,47 +173,85 @@ describe("App", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("Torneo Apertura")).toBeInTheDocument();
-    expect(await screen.findByText("Los Halcones")).toBeInTheDocument();
-    expect(
-      screen.getByText("Torneos vigentes").nextElementSibling,
-    ).toHaveTextContent("1");
-    expect(
-      screen.getByText("Equipos registrados").nextElementSibling,
-    ).toHaveTextContent("1");
-  });
-
-  it("informa cuando una consulta a la API falla", async () => {
-    vi.mocked(listTournaments).mockRejectedValue(
-      new Error("El servidor no responde"),
+    const featured = within(
+      screen.getByRole("region", { name: "Torneos en curso" }),
     );
-
-    render(
-      <MemoryRouter>
-        <App />
-      </MemoryRouter>,
-    );
-
     expect(
-      await screen.findByText(/No se pudieron cargar los torneos/),
-    ).toHaveTextContent("El servidor no responde");
-    expect(
-      await screen.findByText("Todavía no hay equipos para mostrar."),
+      await featured.findByRole("heading", { name: "Copa en curso" }),
     ).toBeInTheDocument();
+    const list = within(screen.getByRole("region", { name: "Más torneos" }));
+    expect(
+      list.getByRole("link", { name: "Abrir el torneo Torneo Apertura" }),
+    ).toHaveAttribute("href", "/tournaments/101");
+    expect(
+      list.getByRole("link", { name: "Abrir el torneo Copa en curso" }),
+    ).toHaveAttribute("href", "/tournaments/102");
+    expect(screen.queryByText(/torneos ficticios/)).not.toBeInTheDocument();
   });
 
-  it("traduce los errores de conexión del navegador", async () => {
+  it("muestra los resultados disponibles si una consulta falla y permite reintentar", async () => {
+    const user = userEvent.setup();
+    const openPage = {
+      data: [tournament],
+      pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    };
+    vi.mocked(listTournaments)
+      .mockRejectedValueOnce(new Error("El servidor no responde"))
+      .mockResolvedValue(openPage);
+
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No se pudieron cargar los torneos en curso.",
+    );
+    expect(
+      screen.getByRole("link", { name: "Abrir el torneo Torneo Apertura" }),
+    ).toHaveAttribute("href", "/tournaments/101");
+    expect(screen.queryByText(/torneos ficticios/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(
+      await screen.findByRole("link", {
+        name: "Abrir el torneo Torneo Apertura",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("muestra un error cuando no se puede cargar ningún catálogo de torneos", async () => {
+    vi.mocked(listTournaments).mockRejectedValue(
+      new TypeError("Failed to fetch"),
+    );
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No se pudieron cargar los torneos.",
+    );
+    expect(
+      screen.queryByText(/torneos ficticios|Failed to fetch/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("traduce los errores de conexión en el listado de equipos", async () => {
     vi.mocked(listTeams).mockRejectedValue(new TypeError("Failed to fetch"));
 
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/teams"]}>
         <App />
       </MemoryRouter>,
     );
 
-    expect(
-      await screen.findByText(/No se pudieron cargar los equipos/),
-    ).toHaveTextContent("No pudimos conectarnos con el servidor.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No pudimos conectarnos con el servidor.",
+    );
     expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument();
   });
 });

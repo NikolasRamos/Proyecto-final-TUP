@@ -48,6 +48,12 @@ export const requireCompetitionManager = [
   authorizeRole(canManageCompetition),
 ];
 
+export const requireTournamentParticipant = [
+  requireSession,
+  loadCompetitionRole,
+  authorizeRole((role) => role === "participante"),
+];
+
 export const requireTeamCreator = [
   requireSession,
   loadCompetitionRole,

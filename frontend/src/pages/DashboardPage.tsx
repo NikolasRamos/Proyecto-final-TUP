@@ -99,8 +99,7 @@ export default function DashboardPage() {
     <main className="app-shell">
       <section className="hero" aria-labelledby="page-title">
         {token && <span className="eyebrow">Panel interno</span>}
-        <h1 id="page-title">Título X</h1>
-        <p>Descripción X</p>
+        <h1 id="page-title">TorneX</h1>
         <div className="hero-actions">
           <Link
             className="primary-link"

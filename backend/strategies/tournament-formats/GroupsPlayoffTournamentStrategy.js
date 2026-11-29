@@ -53,4 +53,26 @@ export default class GroupsPlayoffTournamentStrategy extends TournamentFormatStr
 
     return issues;
   }
+
+  initialDraw(tournament, teamIds) {
+    const { groupCount, playoffSpots } = tournament;
+    if (teamIds.length < playoffSpots) {
+      const entrants =
+        tournament.isTeamTournament === false
+          ? "participantes inscritos"
+          : "equipos inscritos";
+      return {
+        error: `Se necesitan ${playoffSpots} ${entrants} para cubrir los lugares del playoff`,
+      };
+    }
+
+    const groups = Array.from({ length: groupCount }, () => []);
+    teamIds.forEach((id, index) => groups[index % groupCount].push(id));
+    return {
+      sections: groups.map((group, index) => ({
+        title: `Grupo ${index + 1}`,
+        slots: [{ kind: "group", teamIds: group }],
+      })),
+    };
+  }
 }

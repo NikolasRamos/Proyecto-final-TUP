@@ -138,6 +138,10 @@ describe("Acceso del organizador a torneos", () => {
   });
 
   it("permite gestionar un torneo de la cuenta", async () => {
+    const transaction = { LOCK: { UPDATE: "UPDATE" } };
+    vi.spyOn(database, "transaction").mockImplementation((work) =>
+      work(transaction),
+    );
     const update = vi.fn().mockResolvedValue({ id: 1, status: "open" });
     vi.spyOn(Tournament, "findByPk").mockResolvedValue({
       organizerAccountId: 1,
@@ -150,7 +154,7 @@ describe("Acceso del organizador a torneos", () => {
       .send({ status: "open" })
       .expect(200);
 
-    expect(update).toHaveBeenCalledWith({ status: "open" });
+    expect(update).toHaveBeenCalledWith({ status: "open" }, { transaction });
   });
 
   it.each(

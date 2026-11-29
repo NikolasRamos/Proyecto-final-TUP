@@ -47,6 +47,21 @@ erDiagram
         timestamp updated_at
     }
 
+    TOURNAMENT_INITIAL_DRAWS {
+        int tournament_id PK, FK
+        jsonb draw
+        timestamp created_at
+    }
+
+    TOURNAMENT_INDIVIDUAL_REGISTRATIONS {
+        int id PK
+        int tournament_id FK
+        int user_id "Vínculo lógico a usuario"
+        varchar status
+        timestamp created_at
+        timestamp updated_at
+    }
+
     TEAMS {
         int id PK
         varchar name
@@ -140,6 +155,8 @@ erDiagram
 
     ROL ||--o{ USUARIO : "define permisos"
     TOURNAMENTS ||--o{ TOURNAMENT_REGISTRATIONS : "recibe inscripciones"
+    TOURNAMENTS ||--o| TOURNAMENT_INITIAL_DRAWS : "guarda el inicio"
+    TOURNAMENTS ||--o{ TOURNAMENT_INDIVIDUAL_REGISTRATIONS : "admite participantes"
     TOURNAMENT_REGISTRATIONS ||--o{ TOURNAMENT_REGISTRATION_MEMBERS : "selecciona plantel"
     TEAMS ||--o{ TEAM_MEMBERSHIP_REQUESTS : "recibe trámites"
     TEAM_MEMBERSHIP_REQUESTS ||--o{ TEAM_NOTIFICATION_READS : "registra lecturas"
@@ -160,6 +177,8 @@ erDiagram
 - `tournament_registrations.team_id` referencia a `teams.id`.
 - La combinación de torneo y equipo es única en
   `tournament_registrations`.
+- La combinación de torneo y cuenta es única en
+  `tournament_individual_registrations`.
 - La combinación de equipo y usuario es única en `team_members`.
 - Cada partido relaciona un torneo con dos equipos diferentes.
 - `results.match_id` es único, por lo que cada partido tiene como máximo un

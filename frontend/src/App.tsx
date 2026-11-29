@@ -7,7 +7,7 @@ import {
   useAuthSession,
 } from "./auth/auth-session";
 import SessionBar from "./components/SessionBar";
-import DashboardPage from "./pages/DashboardPage";
+import PublicHomePage from "./pages/PublicHomePage";
 import CreateTeamPage from "./pages/CreateTeamPage";
 import CreateTournamentPage from "./pages/CreateTournamentPage";
 import LoginPage from "./pages/LoginPage";
@@ -62,7 +62,7 @@ function AppRoutes() {
     <Routes
       key={session.status === "signedIn" ? session.user.idUsuario : "guest"}
     >
-      <Route path="/" element={<DashboardPage />} />
+      <Route path="/" element={<PublicHomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/teams" element={<TeamsPage />} />

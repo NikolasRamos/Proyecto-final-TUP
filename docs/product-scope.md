@@ -36,11 +36,12 @@ Cualquier cuenta con sesión puede usar **Mis equipos**, **Solicitudes** y **Not
 - Liga, Eliminación simple, Grupos + Playoff, Suizo, Free-for-all y Gauntlet validan sus cupos y su configuración mediante [Strategy y reglas compartidas](design-patterns.md).
 - Grupos + Playoff deriva el cupo total de la cantidad de grupos y su tamaño. Suizo limita las rondas a la cantidad de rivales distintos.
 - Las inscripciones de equipos se gestionan mientras el torneo está abierto. Un retiro libera el cupo y conserva la fila con estado `withdrawn`.
+- El organizador a cargo y los administradores pueden iniciar torneos individuales o por equipos. El inicio guarda el sorteo según el formato y cierra las inscripciones. El detalle muestra esa distribución.
 - Los pedidos e invitaciones pendientes son únicos por cuenta y equipo. La aprobación registra o vincula la membresía.
-- Los torneos individuales se pueden configurar. La inscripción disponible en esta versión es por equipos.
+- Una cuenta participante puede inscribirse o retirarse de un torneo individual mientras esté abierto. Su inscripción ocupa un cupo y se incluye en el sorteo si sigue activa.
 
 ## Funcionalidades pendientes
 
-- Inscripción de participantes individuales y controles de interfaz para las transiciones posteriores a la apertura de inscripciones.
-- Integración del calendario de Liga y de sus resultados y posiciones. El repositorio contiene su trabajo inicial y el esquema de datos. Las rutas de partidas permanecen deshabilitadas mientras se completa la integración.
-- Generación de enfrentamientos de los demás formatos, estadísticas y reportes con resultados.
+- Controles de interfaz para finalizar o cancelar torneos.
+- Calendarios completos y generación de las rondas posteriores al sorteo inicial.
+- Carga de resultados, posiciones, estadísticas y reportes con resultados.

@@ -22,7 +22,9 @@ import {
   getCompetitionManagerToken,
   useAuthSession,
 } from "../auth/auth-session";
+import IndividualRegistrationsPanel from "../components/IndividualRegistrationsPanel";
 import ResourceListSkeleton from "../components/ResourceListSkeleton";
+import TournamentMatchesLive from "../components/TournamentMatchesLive";
 import TournamentRegistrationsPanel from "../components/TournamentRegistrationsPanel";
 import {
   getGroupsPlayoffConfigurationError,
@@ -283,7 +285,9 @@ export default function TournamentDetailPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isOpeningRegistrations, setIsOpeningRegistrations] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState<
+    "open" | "in_progress" | null
+  >(null);
   const [isExporting, setIsExporting] = useState(false);
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -559,18 +563,18 @@ export default function TournamentDetailPage() {
     }
   }
 
-  async function handleOpenRegistrations() {
-    if (!token || state.status !== "success") {
+  async function handleStatusChange(nextStatus: "open" | "in_progress") {
+    if (!token || state.status !== "success" || pendingStatus) {
       return;
     }
 
-    setIsOpeningRegistrations(true);
+    setPendingStatus(nextStatus);
     setNotice(null);
 
     try {
       const response = await updateTournamentStatus(
         tournamentId,
-        "open",
+        nextStatus,
         token,
       );
       setResult({
@@ -580,17 +584,25 @@ export default function TournamentDetailPage() {
       });
       setForm(toFormData(response.data));
       setShowDeleteConfirmation(false);
-      setNotice({ type: "success", message: response.message });
+      setNotice({
+        type: "success",
+        message:
+          nextStatus === "in_progress"
+            ? "Torneo iniciado y sorteo guardado."
+            : response.message,
+      });
     } catch (error) {
       setNotice({
         type: "error",
         message:
           error instanceof ApiError
             ? error.message
-            : "No se pudieron abrir las inscripciones.",
+            : nextStatus === "open"
+              ? "No se pudieron abrir las inscripciones."
+              : "No se pudo iniciar el torneo.",
       });
     } finally {
-      setIsOpeningRegistrations(false);
+      setPendingStatus(null);
     }
   }
 
@@ -706,6 +718,19 @@ export default function TournamentDetailPage() {
 
             {token && !isEditing && (
               <div className="detail-actions">
+                {state.tournament.status === "open" && (
+                  <button
+                    className="primary-button"
+                    type="button"
+                    onClick={() => void handleStatusChange("in_progress")}
+                    disabled={pendingStatus !== null}
+                    aria-describedby="tournament-start-note"
+                  >
+                    {pendingStatus === "in_progress"
+                      ? "Sorteando…"
+                      : "Iniciar torneo y sortear"}
+                  </button>
+                )}
                 <button
                   className="secondary-button"
                   type="button"
@@ -733,6 +758,13 @@ export default function TournamentDetailPage() {
               </div>
             )}
           </header>
+
+          {token && !isEditing && state.tournament.status === "open" && (
+            <p className="detail-rule-note" id="tournament-start-note">
+              Al iniciar el torneo se cierran las inscripciones y se guarda el
+              sorteo.
+            </p>
+          )}
 
           {notice && (
             <div
@@ -1327,6 +1359,14 @@ export default function TournamentDetailPage() {
             </section>
           )}
 
+          {!isEditing && (
+            <TournamentMatchesLive
+              id={tournamentId}
+              status={state.tournament.status}
+              token={viewToken}
+            />
+          )}
+
           {token && !isEditing && state.tournament.isTeamTournament && (
             <TournamentRegistrationsPanel
               token={token}
@@ -1335,19 +1375,24 @@ export default function TournamentDetailPage() {
               maxParticipants={state.tournament.maxParticipants}
               minTeamMembers={state.tournament.minTeamMembers}
               maxTeamMembers={state.tournament.maxTeamMembers}
-              isOpening={isOpeningRegistrations}
-              onOpenRegistrations={handleOpenRegistrations}
+              isOpening={pendingStatus === "open"}
+              onOpenRegistrations={() => handleStatusChange("open")}
             />
           )}
 
-          {token && !isEditing && !state.tournament.isTeamTournament && (
-            <section className="detail-card" aria-label="Inscripciones">
-              <h2>Inscripciones individuales</h2>
-              <p className="detail-rule-note">
-                La gestión de participantes individuales se incorporará en el
-                próximo bloque de inscripciones.
-              </p>
-            </section>
+          {!isEditing && !state.tournament.isTeamTournament && (
+            <IndividualRegistrationsPanel
+              key={`${tournamentId}:${session.status === "signedIn" ? session.user.idUsuario : "guest"}`}
+              tournament={state.tournament}
+              token={session.status === "signedIn" ? session.token : undefined}
+              canManage={Boolean(token)}
+              canRegister={
+                session.status === "signedIn" &&
+                session.user.role === "participante"
+              }
+              isOpening={pendingStatus === "open"}
+              onOpen={() => handleStatusChange("open")}
+            />
           )}
         </>
       )}

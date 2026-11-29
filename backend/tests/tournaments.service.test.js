@@ -24,6 +24,19 @@ vi.mock("../models/user.js", () => ({
   default: { findAll: vi.fn() },
 }));
 
+const { transaction, lock } = vi.hoisted(() => {
+  const lock = "UPDATE";
+  return { transaction: { LOCK: { UPDATE: lock } }, lock };
+});
+
+vi.mock("../config/database.js", async (importOriginal) => {
+  const { default: database } = await importOriginal();
+  vi.spyOn(database, "transaction").mockImplementation((work) =>
+    work(transaction),
+  );
+  return { default: database };
+});
+
 describe("tournaments service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -145,8 +158,13 @@ describe("tournaments service", () => {
       outcome: "updated",
       tournament: updatedTournament,
     });
-    expect(Tournament.findByPk).toHaveBeenCalledWith(tournamentId);
-    expect(tournament.update).toHaveBeenCalledWith(tournamentData);
+    expect(Tournament.findByPk).toHaveBeenCalledWith(tournamentId, {
+      transaction,
+      lock,
+    });
+    expect(tournament.update).toHaveBeenCalledWith(tournamentData, {
+      transaction,
+    });
   });
 
   it("no intenta actualizar un torneo inexistente", async () => {
@@ -232,7 +250,9 @@ describe("tournaments service", () => {
       outcome: "updated",
       tournament: updatedTournament,
     });
-    expect(tournament.update).toHaveBeenCalledWith(tournamentData);
+    expect(tournament.update).toHaveBeenCalledWith(tournamentData, {
+      transaction,
+    });
   });
 
   it("permite ajustar las rondas de un torneo Suizo abierto", async () => {
@@ -262,7 +282,9 @@ describe("tournaments service", () => {
       outcome: "updated",
       tournament: updatedTournament,
     });
-    expect(tournament.update).toHaveBeenCalledWith(tournamentData);
+    expect(tournament.update).toHaveBeenCalledWith(tournamentData, {
+      transaction,
+    });
   });
 
   it("bloquea cambios de rondas Suizas cuando el torneo ya comenzo", async () => {
@@ -304,7 +326,10 @@ describe("tournaments service", () => {
       outcome: "updated",
       tournament: updatedTournament,
     });
-    expect(tournament.update).toHaveBeenCalledWith({ status: "open" });
+    expect(tournament.update).toHaveBeenCalledWith(
+      { status: "open" },
+      { transaction },
+    );
   });
 
   it("permite cancelar un torneo que no finalizo", async () => {
@@ -369,8 +394,8 @@ describe("tournaments service", () => {
     await expect(deleteTournament(101)).resolves.toEqual({
       outcome: "deleted",
     });
-    expect(Tournament.findByPk).toHaveBeenCalledWith(101);
-    expect(tournament.destroy).toHaveBeenCalledOnce();
+    expect(Tournament.findByPk).toHaveBeenCalledWith(101, { transaction, lock });
+    expect(tournament.destroy).toHaveBeenCalledExactlyOnceWith({ transaction });
   });
 
   it("no elimina un torneo que ya no esta en draft", async () => {

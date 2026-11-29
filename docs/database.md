@@ -69,6 +69,24 @@ torneos por equipos admiten límites opcionales para filas anteriores al cambio.
 - `organizer_id` y `organizer_account_id`;
 - `status`.
 
+### `tournament_initial_draws`
+
+La migración `018-create-tournament-initial-draws.cjs` incorpora un registro por
+torneo, identificado por `tournament_id`, con el formato y la distribución
+inicial en `draw` (`JSONB`) y la fecha del sorteo en `created_at`. El servidor
+lee las inscripciones activas y guarda el sorteo en la misma transacción que
+inicia el torneo. Los torneos ya iniciados al aplicar la migración conservan
+su estado y pueden carecer de sorteo.
+
+### `tournament_individual_registrations`
+
+La migración `019` registra una inscripción por combinación de torneo y
+cuenta. `tournament_id` referencia a `tournaments`. `user_id` identifica la
+cuenta que la API verifica con el sistema de autenticación. `status` distingue
+las inscripciones activas (`registered`) de los retiros (`withdrawn`). La API
+bloquea la fila del torneo al cambiar la inscripción o iniciar el sorteo para
+mantener el cupo y la lista sorteada consistentes.
+
 ### `teams` y `team_members`
 
 `teams` almacena el nombre, la descripción y el `captain_id` histórico.
