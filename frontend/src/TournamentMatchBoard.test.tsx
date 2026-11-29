@@ -27,7 +27,79 @@ function teamDraw(
   return { format, teams, sections, createdAt };
 }
 
+function mockMatchDialogs(onTestFinished: (cleanup: () => void) => void) {
+  const prototype = HTMLDialogElement.prototype;
+  Object.defineProperties(prototype, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(prototype, "showModal");
+    Reflect.deleteProperty(prototype, "close");
+  });
+}
+
 describe("tableros de partidas", () => {
+  it("carga puntajes de Free-for-All y limita el desempate a los líderes", async ({
+    onTestFinished,
+  }) => {
+    mockMatchDialogs(onTestFinished);
+    const save = vi.fn().mockResolvedValue(undefined);
+    const draw = teamDraw("free_for_all", [
+      {
+        title: "Partida inicial",
+        slots: [{ kind: "match", teamIds: [1, 2, 3] }],
+      },
+    ]);
+    render(
+      <TournamentMatchBoard
+        draw={draw}
+        settings={{ freeForAllWinMethod: "points" }}
+        freeForAllActions={{ save, finish: vi.fn(), refresh: vi.fn() }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cargar puntajes" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Halcones"), {
+      target: { value: "8" },
+    });
+    fireEvent.change(dialog.getByLabelText("Pumas"), {
+      target: { value: "8" },
+    });
+    fireEvent.change(dialog.getByLabelText("Cóndores"), {
+      target: { value: "0" },
+    });
+    expect(dialog.queryByRole("option", { name: "Cóndores" })).toBeNull();
+    fireEvent.change(dialog.getByLabelText("Ganador del desempate"), {
+      target: { value: "2" },
+    });
+    fireEvent.change(dialog.getByLabelText("Motivo del desempate"), {
+      target: { value: "Desempate presencial" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Guardar puntajes" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(save).toHaveBeenCalledWith({
+      kind: "scores",
+      expectedRevision: 0,
+      scores: [
+        { entrantId: 1, points: 8 },
+        { entrantId: 2, points: 8 },
+        { entrantId: 3, points: 0 },
+      ],
+      tieBreak: { winnerId: 2, reason: "Desempate presencial" },
+    });
+  });
+
   it("coloca el pase directo en la ronda siguiente de la llave", () => {
     const draw = teamDraw("single_elimination", [
       {
@@ -72,25 +144,7 @@ describe("tableros de partidas", () => {
   it("muestra ambos grupos y permite guardar el marcador de uno y desempatar el otro", async ({
     onTestFinished,
   }) => {
-    const prototype = HTMLDialogElement.prototype;
-    Object.defineProperties(prototype, {
-      showModal: {
-        configurable: true,
-        value(this: HTMLDialogElement) {
-          this.open = true;
-        },
-      },
-      close: {
-        configurable: true,
-        value(this: HTMLDialogElement) {
-          this.open = false;
-        },
-      },
-    });
-    onTestFinished(() => {
-      Reflect.deleteProperty(prototype, "showModal");
-      Reflect.deleteProperty(prototype, "close");
-    });
+    mockMatchDialogs(onTestFinished);
     const draw = {
       ...teamDraw("groups_playoff", [
         { title: "Grupo 1", slots: [{ kind: "group", teamIds: [1, 3] }] },

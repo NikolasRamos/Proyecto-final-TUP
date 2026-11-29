@@ -292,6 +292,12 @@ export async function updateTournamentHandler(request, response) {
       });
     }
 
+    if (result.outcome === "free_for_all_method_required") {
+      return response.status(400).json({
+        message: "Elegí el método de victoria de Free-for-All",
+      });
+    }
+
     return response.status(200).json({
       message: "Torneo actualizado correctamente",
       data: result.tournament,

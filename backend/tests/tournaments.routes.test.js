@@ -273,7 +273,13 @@ describe("POST /api/tournaments", () => {
   it.each(["league", "single_elimination", "free_for_all", "gauntlet"])(
     "acepta el formato %s",
     async (modality) => {
-      const payload = { ...validPayload, modality };
+      const payload = {
+        ...validPayload,
+        modality,
+        ...(modality === "free_for_all"
+          ? { freeForAllWinMethod: "points" }
+          : {}),
+      };
       const createdTournament = {
         id: nextTestId(),
         ...payload,
@@ -475,6 +481,19 @@ describe("POST /api/tournaments", () => {
           message: "Un torneo Free-for-all necesita al menos 3 participantes",
         }),
       ]),
+    );
+    expect(createTournament).not.toHaveBeenCalled();
+  });
+
+  it("exige el método de victoria al crear un Free-for-All", async () => {
+    const response = await authenticatedRequest()
+      .post("/api/tournaments")
+      .send({ ...validPayload, modality: "free_for_all" });
+    expect(response.status).toBe(400);
+    expect(response.body.errors).toContainEqual(
+      expect.objectContaining({
+        field: "freeForAllWinMethod",
+      }),
     );
     expect(createTournament).not.toHaveBeenCalled();
   });

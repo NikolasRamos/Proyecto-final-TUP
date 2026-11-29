@@ -1,4 +1,8 @@
 import type {
+  FreeForAllDecision,
+  FreeForAllResult,
+} from "../../../shared/free-for-all.ts";
+import type {
   ScoredMatchDecision,
   ScoredMatchResult,
 } from "../../../shared/scored-match.ts";
@@ -34,6 +38,7 @@ export type TournamentInitialDraw = {
   groupTieBreaks?: GroupTieBreak[];
   playoffSections?: FixtureSection[];
   swissTieBreaks?: SwissTieBreak[];
+  freeForAllResult?: FreeForAllResult;
 } & (
   | {
       teams: DrawEntrant[];
@@ -53,6 +58,18 @@ export function getTournamentInitialDraw(
   return apiGet<{ data: TournamentInitialDraw | null }>(
     `/api/tournaments/${tournamentId}/draw`,
     { token, signal },
+  );
+}
+
+export function updateFreeForAllResult(
+  tournamentId: number,
+  decision: FreeForAllDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, FreeForAllDecision>(
+    `/api/tournaments/${tournamentId}/draw/free-for-all-result`,
+    decision,
+    token,
   );
 }
 

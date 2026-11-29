@@ -1,5 +1,6 @@
 import { DataTypes, Model } from "sequelize";
 
+import { FREE_FOR_ALL_WIN_METHODS } from "../../shared/free-for-all.js";
 import {
   MIN_GROUP_COUNT,
   MIN_KNOCKOUT_SLOTS,
@@ -114,6 +115,12 @@ Tournament.init(
         isInt: true,
         min: MIN_SWISS_ROUNDS,
       },
+    },
+    freeForAllWinMethod: {
+      type: DataTypes.STRING(16),
+      allowNull: true,
+      field: "free_for_all_win_method",
+      validate: { isIn: [FREE_FOR_ALL_WIN_METHODS] },
     },
     isTeamTournament: {
       type: DataTypes.BOOLEAN,

@@ -160,6 +160,14 @@ describe("CreateTournamentPage", () => {
     expect(
       screen.getByText("Un Free-for-all necesita al menos 3 participantes."),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText("Método de victoria")).toBeRequired();
+    expect(screen.getByLabelText("Método de victoria")).toHaveValue("");
+    expect(screen.getByRole("option", { name: "Por puntos" })).toHaveValue(
+      "points",
+    );
+    expect(screen.getByRole("option", { name: "Por eliminación" })).toHaveValue(
+      "elimination",
+    );
   });
 
   it("muestra la configuracion y recomendacion del formato Suizo", async () => {

@@ -4,6 +4,7 @@ import type { ScoredMatchDecision } from "../../../shared/scored-match.ts";
 import { ApiError } from "../api/client";
 import {
   generateGroupPlayoff,
+  updateFreeForAllResult,
   updateGroupResult,
   updateTournamentMatchResult,
   updateLeagueResult,
@@ -177,6 +178,22 @@ function InitialDrawView({
                 }
               : undefined
           }
+          freeForAllActions={
+            managerToken && tournament.modality === "free_for_all"
+              ? {
+                  async save(decision) {
+                    const { data } = await updateFreeForAllResult(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  finish: finishTournament,
+                  refresh: reload,
+                }
+              : undefined
+          }
         />
       </div>
       {selection && (
@@ -213,6 +230,7 @@ export default function TournamentMatchesLive({
       modality === "league" ||
       modality === "swiss" ||
       modality === "groups_playoff" ||
+      modality === "free_for_all" ||
       modality === "gauntlet") &&
     session.status === "signedIn" &&
     (session.user.role === "administrador" ||

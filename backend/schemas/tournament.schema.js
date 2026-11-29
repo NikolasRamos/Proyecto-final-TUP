@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { FREE_FOR_ALL_WIN_METHODS } from "../../shared/free-for-all.js";
 import { MAX_TOURNAMENT_ARCHIVE_REASON_LENGTH } from "../../shared/tournament-archive.js";
 import {
   MIN_GROUP_COUNT,
@@ -82,6 +83,12 @@ const tournamentFields = {
     .number({ error: "La cantidad de rondas debe ser un numero" })
     .int("La cantidad de rondas debe ser un numero entero")
     .min(MIN_SWISS_ROUNDS, MIN_SWISS_ROUNDS_MESSAGE)
+    .nullable()
+    .optional(),
+  freeForAllWinMethod: z
+    .enum(FREE_FOR_ALL_WIN_METHODS, {
+      error: "El método de victoria debe ser por puntos o por eliminación",
+    })
     .nullable()
     .optional(),
   isTeamTournament: z.boolean({
@@ -193,6 +200,7 @@ function validateTournamentFormat(
   {
     allowUnsetGroupConfiguration = false,
     allowUnsetSwissConfiguration = false,
+    allowUnsetFreeForAllMethod = false,
   } = {},
 ) {
   const groupConfigurationFields = [
@@ -203,6 +211,28 @@ function validateTournamentFormat(
   const groupConfigurationIsUnset = groupConfigurationFields.every(
     (field) => tournament[field] === null || tournament[field] === undefined,
   );
+
+  if (tournament.modality === "free_for_all") {
+    if (
+      !tournament.freeForAllWinMethod &&
+      !(
+        allowUnsetFreeForAllMethod &&
+        tournament.freeForAllWinMethod === undefined
+      )
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["freeForAllWinMethod"],
+        message: "Elegí el método de victoria de Free-for-All",
+      });
+    }
+  } else if (tournament.freeForAllWinMethod != null) {
+    context.addIssue({
+      code: "custom",
+      path: ["freeForAllWinMethod"],
+      message: "Este método de victoria solo corresponde a Free-for-All",
+    });
+  }
 
   if (tournament.modality !== "groups_playoff") {
     for (const field of groupConfigurationFields) {
@@ -273,6 +303,7 @@ function validateTournamentUpdate(tournament, context) {
   validateTournamentFormat(tournament, context, {
     allowUnsetGroupConfiguration: true,
     allowUnsetSwissConfiguration: true,
+    allowUnsetFreeForAllMethod: true,
   });
 }
 

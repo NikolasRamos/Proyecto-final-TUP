@@ -14,6 +14,7 @@ import {
 import type { MatchScore } from "../../../shared/scored-match.ts";
 import type { TournamentInitialDraw } from "../api/matches.api";
 import type { Tournament } from "../types/tournament";
+import FreeForAllBoard, { type FreeForAllActions } from "./FreeForAllBoard";
 import GroupStage, { type GroupStageActions } from "./GroupStage";
 import LeagueMatchBoard, { type LeagueBoardActions } from "./LeagueMatchBoard";
 import type { ScoredMatchSelection } from "./ScoredMatchDialog";
@@ -24,7 +25,10 @@ import "./TournamentMatchBoard.css";
 
 type Entrant = { id: number; name: string };
 type Slot = { kind: "match" | "bye" | "group" | "queue"; entrants: Entrant[] };
-type BoardSettings = Pick<Tournament, "playoffSpots" | "swissRounds">;
+type BoardSettings = Pick<
+  Tournament,
+  "playoffSpots" | "swissRounds" | "freeForAllWinMethod"
+>;
 
 function EntrantTable({
   entrants,
@@ -348,6 +352,7 @@ export default function TournamentMatchBoard({
   scoredFinish,
   leagueActions,
   groupActions,
+  freeForAllActions,
   swissTieBreakActions,
 }: {
   draw: TournamentInitialDraw;
@@ -356,6 +361,7 @@ export default function TournamentMatchBoard({
   scoredFinish?: { onFinish: () => Promise<void>; onRefresh: () => void };
   leagueActions?: LeagueBoardActions;
   groupActions?: GroupStageActions;
+  freeForAllActions?: FreeForAllActions;
   swissTieBreakActions?: SwissTieBreakActions;
 }) {
   if (draw.format === "league") {
@@ -385,8 +391,6 @@ export default function TournamentMatchBoard({
       ),
     })),
   }));
-  const firstRound = sections[0]?.slots ?? [];
-
   switch (draw.format) {
     case "single_elimination":
     case "groups_playoff": {
@@ -476,19 +480,12 @@ export default function TournamentMatchBoard({
       );
     case "free_for_all":
       return (
-        <section className="match-free-for-all">
-          <div className="match-panel match-ffa-intro">
-            <h3>Partida única</h3>
-            <p>Todos los inscritos compiten en el mismo enfrentamiento.</p>
-          </div>
-          <EntrantTable
-            entrants={firstRound[0]?.entrants ?? entrants}
-            caption={
-              teamTournament ? "Equipos en partida" : "Participantes en partida"
-            }
-            teamTournament={teamTournament}
-          />
-        </section>
+        <FreeForAllBoard
+          draw={draw}
+          method={settings.freeForAllWinMethod ?? undefined}
+          finished={settings.status === "finished"}
+          actions={freeForAllActions}
+        />
       );
     case "gauntlet":
       return (

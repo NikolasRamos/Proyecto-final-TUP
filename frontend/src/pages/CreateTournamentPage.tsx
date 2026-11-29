@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 
+import type { FreeForAllWinMethod } from "../../../shared/free-for-all.ts";
 import {
   getGroupsPlayoffCapacity,
   getMaxSwissRounds,
@@ -15,6 +16,7 @@ import {
   getCompetitionManagerToken,
   useAuthSession,
 } from "../auth/auth-session";
+import FreeForAllWinMethodField from "../components/FreeForAllWinMethodField";
 import {
   getGroupsPlayoffConfigurationError,
   getRecommendedSwissRounds,
@@ -39,6 +41,7 @@ interface TournamentFormData {
   groupCount: number;
   maxParticipantsPerGroup: number;
   swissRounds: number;
+  freeForAllWinMethod: FreeForAllWinMethod | null;
   isTeamTournament: boolean;
   minTeamMembers: number;
   maxTeamMembers: number;
@@ -62,6 +65,7 @@ const initialForm: TournamentFormData = {
   groupCount: 4,
   maxParticipantsPerGroup: 4,
   swissRounds: 3,
+  freeForAllWinMethod: null,
   isTeamTournament: true,
   minTeamMembers: 2,
   maxTeamMembers: 2,
@@ -118,6 +122,9 @@ function validateFormat(form: TournamentFormData) {
 
   if (form.modality === "swiss") {
     return getSwissConfigurationError(form);
+  }
+  if (form.modality === "free_for_all" && !form.freeForAllWinMethod) {
+    return "Elegí el método de victoria de Free-for-All.";
   }
 
   return null;
@@ -221,6 +228,7 @@ export default function CreateTournamentPage() {
       groupCount,
       maxParticipantsPerGroup,
       swissRounds,
+      freeForAllWinMethod,
       ...commonForm
     } = form;
     const payload: CreateTournamentInput = {
@@ -233,6 +241,7 @@ export default function CreateTournamentPage() {
         ? { playoffSpots, groupCount, maxParticipantsPerGroup }
         : {}),
       ...(form.modality === "swiss" ? { swissRounds } : {}),
+      ...(form.modality === "free_for_all" ? { freeForAllWinMethod } : {}),
     };
 
     setSubmitState({ status: "submitting" });
@@ -350,6 +359,14 @@ export default function CreateTournamentPage() {
               ))}
             </select>
           </div>
+
+          {form.modality === "free_for_all" && (
+            <FreeForAllWinMethodField
+              value={form.freeForAllWinMethod}
+              onChange={(method) => updateField("freeForAllWinMethod", method)}
+              disabled={isSubmitting}
+            />
+          )}
 
           {isGroupsPlayoff && (
             <fieldset className="format-configuration field-full">

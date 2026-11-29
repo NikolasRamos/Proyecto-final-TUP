@@ -1,5 +1,9 @@
 import { Op } from "sequelize";
 
+import {
+  DEFAULT_FREE_FOR_ALL_WIN_METHOD,
+  freeForAllWinner,
+} from "../../shared/free-for-all.js";
 import { gauntletStepsFromDraw } from "../../shared/gauntlet-ladder.js";
 import { knockoutRoundsFromDraw } from "../../shared/knockout-bracket.js";
 import { isLeagueComplete } from "../../shared/league-results.js";
@@ -154,13 +158,31 @@ export function updateTournament(tournamentId, tournamentData) {
     }
 
     if (
+      tournamentData.modality === "free_for_all" &&
+      tournament.modality !== "free_for_all" &&
+      !tournamentData.freeForAllWinMethod
+    ) {
+      return { outcome: "free_for_all_method_required" };
+    }
+
+    const methodChanged =
+      tournamentData.modality === "free_for_all" &&
+      tournamentData.freeForAllWinMethod !== undefined &&
+      tournamentData.freeForAllWinMethod !==
+        (tournament.freeForAllWinMethod ?? DEFAULT_FREE_FOR_ALL_WIN_METHOD);
+    if (
       ["in_progress", "finished", "cancelled"].includes(tournament.status) &&
-      swissRoundsChanged
+      (swissRoundsChanged || methodChanged)
     ) {
       return { outcome: "participation_locked" };
     }
 
-    const updatedTournament = await tournament.update(tournamentData, {
+    const changes =
+      tournament.modality === "free_for_all" &&
+      tournamentData.modality !== "free_for_all"
+        ? { ...tournamentData, freeForAllWinMethod: null }
+        : tournamentData;
+    const updatedTournament = await tournament.update(changes, {
       transaction,
     });
 
@@ -236,6 +258,19 @@ export function updateTournamentStatus(tournamentId, nextStatus) {
           outcome: "draw_unavailable",
           message:
             "Confirmá el ganador del último desafío para finalizar Gauntlet",
+        };
+      }
+    }
+
+    if (nextStatus === "finished" && tournament.modality === "free_for_all") {
+      const draw = await getTournamentInitialDraw(tournamentId, transaction);
+      if (
+        draw?.format !== "free_for_all" ||
+        freeForAllWinner(draw.sections, draw.freeForAllResult) === null
+      ) {
+        return {
+          outcome: "draw_unavailable",
+          message: "Definí el ganador de la partida para finalizar el torneo",
         };
       }
     }

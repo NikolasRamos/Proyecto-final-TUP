@@ -1,5 +1,6 @@
 import { Router } from "express";
 
+import { updateFreeForAllResultHandler } from "../controllers/free-for-all-results.controller.js";
 import { setTournamentMatchResultHandler } from "../controllers/tournament-match-results.controller.js";
 import {
   generateGroupPlayoffHandler,
@@ -84,6 +85,11 @@ tournamentsRouter.patch(
   "/:id/draw/group-results",
   requireTournamentManager,
   setGroupResultHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/free-for-all-result",
+  requireTournamentManager,
+  updateFreeForAllResultHandler,
 );
 tournamentsRouter.patch(
   "/:id/draw/playoff",

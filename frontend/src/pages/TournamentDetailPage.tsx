@@ -2,6 +2,11 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import {
+  DEFAULT_FREE_FOR_ALL_WIN_METHOD,
+  FREE_FOR_ALL_WIN_METHOD_LABELS,
+  type FreeForAllWinMethod,
+} from "../../../shared/free-for-all.ts";
+import {
   getGroupsPlayoffCapacity,
   getMaxSwissRounds,
   MIN_GROUP_COUNT,
@@ -23,6 +28,7 @@ import {
   useAuthSession,
 } from "../auth/auth-session";
 import IndividualRegistrationsPanel from "../components/IndividualRegistrationsPanel";
+import FreeForAllWinMethodField from "../components/FreeForAllWinMethodField";
 import ResourceListSkeleton from "../components/ResourceListSkeleton";
 import TournamentArchiveAction from "../components/TournamentArchiveAction";
 import TournamentDetailHero from "../components/TournamentDetailHero";
@@ -61,6 +67,7 @@ interface TournamentFormData {
   groupCount: number | null;
   maxParticipantsPerGroup: number | null;
   swissRounds: number | null;
+  freeForAllWinMethod: FreeForAllWinMethod | null;
   isTeamTournament: boolean;
   minTeamMembers: number | null;
   maxTeamMembers: number | null;
@@ -147,6 +154,10 @@ function toFormData(
     groupCount,
     maxParticipantsPerGroup,
     swissRounds,
+    freeForAllWinMethod:
+      tournament.modality === "free_for_all"
+        ? (tournament.freeForAllWinMethod ?? DEFAULT_FREE_FOR_ALL_WIN_METHOD)
+        : null,
     isTeamTournament: tournament.isTeamTournament,
     minTeamMembers: tournament.minTeamMembers,
     maxTeamMembers: tournament.maxTeamMembers,
@@ -198,6 +209,9 @@ function validateFormat(form: TournamentFormData) {
     return participantError;
   }
 
+  if (form.modality === "free_for_all" && !form.freeForAllWinMethod) {
+    return "Elegí el método de victoria de Free-for-All.";
+  }
   if (form.modality === "swiss") {
     if (form.swissRounds === null) {
       return "Debés indicar la cantidad de rondas del torneo Suizo.";
@@ -506,8 +520,9 @@ export default function TournamentDetailPage() {
       return;
     }
 
+    const { freeForAllWinMethod, ...commonForm } = form;
     const payload: UpdateTournamentInput = {
-      ...form,
+      ...commonForm,
       name: form.name.trim(),
       description: form.description.trim() || null,
       playoffSpots:
@@ -518,6 +533,7 @@ export default function TournamentDetailPage() {
           ? form.maxParticipantsPerGroup
           : null,
       swissRounds: form.modality === "swiss" ? form.swissRounds : null,
+      ...(form.modality === "free_for_all" ? { freeForAllWinMethod } : {}),
     };
 
     setIsSaving(true);
@@ -1091,6 +1107,19 @@ export default function TournamentDetailPage() {
                   </fieldset>
                 )}
 
+                {form.modality === "free_for_all" && (
+                  <FreeForAllWinMethodField
+                    value={form.freeForAllWinMethod}
+                    onChange={(method) =>
+                      updateField("freeForAllWinMethod", method)
+                    }
+                    disabled={
+                      isSaving ||
+                      !["draft", "open"].includes(state.tournament.status)
+                    }
+                  />
+                )}
+
                 {isSwiss && (
                   <fieldset className="format-configuration field-full">
                     <legend>Configuración del sistema Suizo</legend>
@@ -1453,6 +1482,19 @@ export default function TournamentDetailPage() {
                       </dd>
                     </div>
                   </>
+                )}
+                {state.tournament.modality === "free_for_all" && (
+                  <div>
+                    <dt>Método de victoria</dt>
+                    <dd>
+                      {
+                        FREE_FOR_ALL_WIN_METHOD_LABELS[
+                          state.tournament.freeForAllWinMethod ??
+                            DEFAULT_FREE_FOR_ALL_WIN_METHOD
+                        ]
+                      }
+                    </dd>
+                  </div>
                 )}
                 {state.tournament.modality === "swiss" && (
                   <div>

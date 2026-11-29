@@ -151,7 +151,8 @@ Reglas principales:
   `maxParticipants` debe ser `groupCount * maxParticipantsPerGroup`;
 - si el formato es `swiss`, se requiere `swissRounds`, un entero entre 1 y la
   cantidad de rivales distintos disponibles (`maxParticipants - 1`);
-- si el formato es `free_for_all`, el cupo mínimo es 3;
+- si el formato es `free_for_all`, el cupo mínimo es 3. Al crearlo se requiere
+  `freeForAllWinMethod` con `points` o `elimination`;
 - si el formato es `gauntlet`, el cupo mínimo es 2;
 - el cierre de inscripción no puede ser posterior al inicio;
 - la finalización no puede ser anterior al inicio;
@@ -406,6 +407,29 @@ Cualquier corrección de grupos invalida la llave pendiente. Una vez jugado
 un cruce de playoff, primero hay que deshacer los resultados de la llave.
 Para avanzar el playoff se usa `/draw/results`. El cierre requiere un
 ganador en la final. Ambos cambios requieren permiso de gestión del torneo.
+
+### Confirmar el resultado de Free-for-All
+
+`PATCH /api/tournaments/:id/draw/free-for-all-result`
+
+El organizador a cargo o un administrador carga el resultado de la partida
+única mientras el torneo está en curso. El método se elige al crear el torneo
+y se puede editar hasta el inicio. Los torneos anteriores usan eliminación.
+La revisión inicial es cero. En cada solicitud, `expectedRevision` lleva
+la revisión visible de `data.freeForAllResult`. Una revisión desactualizada
+devuelve `409 Conflict`.
+
+- Por puntos, enviá `kind: "scores"` y un objeto `{ entrantId, points }`
+  en `scores` por cada inscripción sorteada. Los valores son enteros no
+  negativos. Gana el puntaje mayor. Si hay empate en el primer puesto,
+  incluí `tieBreak: { winnerId, reason }` y elegí entre quienes empataron.
+- Por eliminación, enviá `kind: "eliminate"` con el `entrantId` que sale.
+  Gana el último que quede en juego. `kind: "undo_elimination"` revierte
+  la eliminación más reciente.
+
+La respuesta devuelve el sorteo actualizado. Se pueden corregir puntajes o
+revertir eliminaciones hasta el cierre. El estado `finished` requiere un
+ganador confirmado.
 
 ### Eliminar
 
