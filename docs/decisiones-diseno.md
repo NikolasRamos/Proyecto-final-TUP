@@ -169,10 +169,11 @@ cuentas ajenas, torneos del prototipo y el filtro de Mis torneos.
 - **Command (comportamiento):** reconsiderar si las acciones deben encolarse,
   reintentarse, auditarse o deshacerse.
 - **Strategy (comportamiento):** aplicado a las reglas de creación de Liga,
-  Eliminación simple, Grupos + Playoff, Suizo, Free-for-all y Gauntlet;
-  pendiente para la generación de enfrentamientos.
-- **Factory (creacional):** podría seleccionar la estrategia de generación
-  cuando existan varias implementaciones reales.
+  Eliminación simple, Grupos + Playoff, Suizo, Free-for-all y Gauntlet, y a
+  sus sorteos iniciales.
+- **Factory (creacional):** el registro selecciona una estrategia existente.
+  Evaluar una factoría si la creación de las estrategias pasa a requerir
+  dependencias o distinta configuración.
 - **Observer (comportamiento):** candidato para actualizar posiciones,
   estadísticas y notificaciones después de registrar resultados.
 - **Builder (creacional):** no es necesario mientras cada entidad tenga un
@@ -196,8 +197,8 @@ Se decidió mantener la solución actual con estas reglas:
 5. Retiro lógico mediante `withdrawn`, conservando el historial.
 6. Resultados `outcome` para situaciones esperables y excepciones para fallas
    inesperadas.
-7. Strategy se aplica donde ya existe una variación concreta: las validaciones
-   específicas de las seis modalidades disponibles.
+7. Strategy encapsula las validaciones y el sorteo inicial de las seis
+   modalidades disponibles.
 
 La decisión evita sobreingeniería y cubre las reglas actuales. Si el flujo
 incorpora pagos, aprobaciones, eventos o procesamiento en segundo plano, deberá
@@ -415,16 +416,17 @@ selecciona la implementación usando `modality`.
 Liga exige un mínimo de tres participantes, sean personas o equipos. No se
 exige paridad ni potencia de dos porque todos contra todos puede programarse con
 cualquier cantidad mayor o igual a tres. Eliminación simple acepta cupos de 2,
-4, 8, 16 y sucesivos, porque así la llave queda completa sin partidos libres.
-Permitir cantidades intermedias requerirá definir y generar `byes`; esa variante
-se reevaluará al implementar las partidas.
+4, 8, 16 y sucesivos. Si al iniciar hay menos inscripciones que el cupo,
+la llave usa pases libres para cubrir la potencia de dos más pequeña que
+admite a todos los inscritos.
 
 Grupos + Playoff define `playoffSpots`, `groupCount` y
 `maxParticipantsPerGroup`. Los lugares del playoff deben ser potencia de dos y
 divisibles por la cantidad de grupos. Los clasificados por grupo se derivan de
 esa división y el cupo total se calcula multiplicando grupos por máximo del
-grupo. La aplicación no decide criterios deportivos ni desempates; esa libertad
-permanece en el coordinador. La creación y la edición en borrador calculan el
+grupo. Las posiciones usan puntos, diferencia y tantos a favor. Cuando los
+criterios empatan en el corte, el coordinador define quién pasa y registra
+el motivo. La creación y la edición en borrador calculan el
 cupo automáticamente, y la configuración queda bloqueada al abrir
 inscripciones. Los registros anteriores con configuración vacía conservan
 compatibilidad para editar datos no estructurales.
@@ -435,11 +437,11 @@ Suizo admite cupos pares o impares desde cuatro participantes. Define
 rivales distintos. La interfaz recomienda `ceil(log2(maxParticipants))`, pero
 no la impone: el coordinador mantiene la decisión deportiva. Las rondas pueden
 ajustarse mientras el torneo está en `draft` u `open` y se bloquean desde
-`in_progress`. Los descansos, emparejamientos por puntaje, desempates y rivales
-repetidos se posponen deliberadamente al módulo de partidas. Free-for-all exige
-un mínimo de tres participantes porque con dos sería un enfrentamiento directo;
-la cantidad concreta de competidores y clasificados de cada encuentro se
-definirá con las partidas. Gauntlet exige al menos dos participantes. Aunque
+`in_progress`. El tablero genera las rondas sucesivas según el puntaje, asigna
+descansos cuando corresponde y evita repetir rivales. Free-for-All exige
+un mínimo de tres participantes. El organizador elige por puntos o por
+eliminación y cada método resuelve un ganador para la partida única.
+Gauntlet exige al menos dos participantes. Aunque
 este límite coincide con el mínimo general, su Strategy propia permite agregar
 el orden de entrada y la permanencia del ganador sin condicionar otros formatos.
 
@@ -457,7 +459,10 @@ el orden de entrada y la permanencia del ganador sin condicionar otros formatos.
   rondas, además de un Free-for-all con cupo 2, aunque la petición no provenga
   del formulario.
 - La suite completa aprobó **24 archivos y 313 pruebas** después de completar
-  las Strategies de las seis modalidades.
+  las Strategies de las seis modalidades en esa etapa.
+
+El [registro de patrones](design-patterns.md) documenta el avance de las
+partidas y sus decisiones posteriores al catálogo inicial.
 
 El beneficio principal es extender cada formato sin modificar un bloque
 central de condicionales. El costo es agregar clases, un registro y pruebas por
@@ -542,7 +547,7 @@ auditoría de comandos.
 **¿Qué patrón utilizan para los formatos?**
 Strategy encapsula las reglas de cada formato. Las seis modalidades poseen una
 implementación concreta y un registro selecciona la correspondiente mediante
-`modality`. El siguiente paso será extenderlas para generar partidas.
+`modality`. Esa implementación valida el torneo y genera su sorteo inicial.
 
 **¿Por qué el identificador anterior no otorga permisos de organizador?**
 

@@ -129,6 +129,19 @@ que evita repetir rivales o dejar cruces sin posibilidad de completarse.
 El costo es que se puede enfrentar a participantes con puntos distintos
 cuando la combinación más cercana se reservó o ya se jugó.
 
+## Resolución de la partida de Free-for-All
+
+`FreeForAllTournamentStrategy` genera una partida con todos los inscritos.
+El formulario guarda el método de victoria y
+`backend/services/free-for-all-results.service.js` aplica las dos reglas.
+Puntos compara los puntajes y guarda el desempate con su motivo. Eliminación
+guarda el orden de salida y obtiene el ganador de los inscritos que quedan.
+`shared/free-for-all.ts` comparte ese cálculo con el tablero.
+
+Ambos métodos comparten una revisión de resultado y el bloqueo del torneo.
+Con dos decisiones sobre un mismo registro, el servicio reutiliza la
+transacción y rechaza cambios basados en una revisión anterior.
+
 ## Posibles usos futuros
 
 Estas posibilidades no representan patrones aplicados. Deben volver a
@@ -136,7 +149,7 @@ evaluarse cuando aparezca el problema correspondiente.
 
 | Patrón   | Posible problema futuro                                          |
 | -------- | ---------------------------------------------------------------- |
-| Strategy | Extender el avance de partidas a más formatos.                  |
+| Strategy | Incorporar formatos o reglas de avance que agregue el equipo.   |
 | Factory  | Seleccionar la estrategia correspondiente al formato solicitado. |
 | Observer | Actualizar posiciones, estadísticas y notificaciones.            |
 | Facade   | Coordinar inscripciones con pagos, cupos y aprobaciones.         |

@@ -73,6 +73,8 @@ independiente. No implica por sí sola la aplicación de un patrón GoF.
 | `/tournaments`, `/tournaments/:id`              | Listado y detalle de torneos. La gestión y las inscripciones se muestran según los permisos del torneo. | Según la visibilidad de cada torneo                            |
 | `/tournaments/new`                              | Crear torneo                                                                                            | Organizador o administrador                                    |
 | `/my-tournaments`                               | Listado de torneos de la cuenta                                                                         | Organizador o administrador                                    |
+| `/tournaments/:id/matches`                       | Tablero de partidas, resultados y cierre según el formato                                             | Lectura según la visibilidad del torneo. Gestionan el organizador a cargo y los administradores. |
+| `/tournaments/archived`                          | Listado de torneos retirados y acceso a su restauración                                                  | Administrador |
 | `/teams`, `/teams/:id`                          | Listado y detalle de equipos                                                                            | Público. Las acciones requieren los permisos correspondientes. |
 | `/teams/new`                                    | Crear equipo                                                                                            | Participante, organizador o administrador                      |
 | `/my-teams`, `/team-requests`, `/notifications` | Membresías, trámites y avisos de la cuenta                                                              | Sesión válida                                                  |
@@ -133,8 +135,10 @@ Proyecto-final-TUP/
 - Docker Compose espera que PostgreSQL esté saludable, ejecuta las migraciones
   en un contenedor de una sola ejecución y solo después habilita la API y el
   frontend servido por Nginx.
-- Partidas, resultados y posiciones tienen esquema y modelos. Las rutas
-  iniciales de partidos de Liga siguen fuera del conjunto servido por Express.
+- Las rutas de gestión del tablero se sirven bajo `/api/tournaments/:id/draw` y usan
+  el registro `tournament_initial_draws`. Los acumulados y las llaves se
+  reconstruyen a partir de los marcadores guardados. Las tablas relacionales
+  `matches`, `results` y `standings` corresponden a una implementación anterior.
 
 ## Decisiones relacionadas
 

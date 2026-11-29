@@ -42,9 +42,16 @@ cupo total coincida con `group_count * max_participants_per_group`.
 La migración `013-add-swiss-rounds.cjs` agrega `swiss_rounds`. La columna es
 opcional para conservar torneos Suizos anteriores, pero cuando tiene un valor la
 base exige que la modalidad sea `swiss`, que exista al menos una ronda y que no
-supere `max_participants - 1`. Este último límite evita prometer más rondas que
-rivales distintos; la lógica concreta de emparejamientos se implementará con las
-partidas.
+supere `max_participants - 1`. El emparejamiento del tablero usa ese límite
+para completar las rondas sin repetir rivales.
+
+La migración `020-add-tournament-archive.cjs` agrega `is_archived` y
+`archive_record`. El retiro administrativo conserva el estado del torneo y
+registra el motivo, la fecha y el ID de quien lo realizó.
+
+La migración `021-add-free-for-all-win-method.cjs` agrega
+`free_for_all_win_method`. La base admite `points` o `elimination` en
+Free-for-All. Un valor nulo en un torneo anterior se interpreta como eliminación.
 
 Valores actuales de `modality`:
 
@@ -78,12 +85,19 @@ lee las inscripciones activas y guarda el sorteo en la misma transacción que
 inicia el torneo. Los torneos ya iniciados al aplicar la migración conservan
 su estado y pueden carecer de sorteo.
 
-Para Eliminación simple, el documento `draw` también guarda `results`, una
-lista de resultados por ronda y posición. Los IDs apuntan a los inscritos
-guardados en el sorteo. La llave se recalcula a partir de ese sorteo y los
-resultados. El bloqueo de la fila del torneo serializa las confirmaciones y
-los retiros de resultados. Los torneos con sorteos anteriores comienzan con
-la lista de resultados vacía.
+El mismo documento conserva la evolución del tablero. Los IDs apuntan a
+equipos o a inscripciones individuales del sorteo.
+
+| Formato | Datos guardados además de la distribución inicial |
+| --- | --- |
+| Liga | `leagueResults` con marcadores por fecha y cruce. |
+| Eliminación simple y Gauntlet | `results` con el ganador, marcador y motivo de desempate cuando corresponde. |
+| Suizo | Las rondas que se habilitan, `results` y los desempates de la clasificación en `swissTieBreaks`. |
+| Grupos + Playoff | `groupResults`, `groupTieBreaks`, `playoffSections` y `results` de la llave. Las fechas de grupos se calculan a partir del sorteo. |
+| Free-for-All | `freeForAllResult` con puntajes y ganador o el orden de las eliminaciones. Incluye la revisión para detectar cambios simultáneos. |
+
+Las posiciones y el avance de las llaves se calculan a partir de estos
+datos. El bloqueo de la fila del torneo coordina las escrituras y el cierre.
 
 ### `tournament_individual_registrations`
 
@@ -134,6 +148,10 @@ referencia a `tournament_registrations.id` con borrado en cascada y el par
 plantel anterior.
 
 ### `matches`
+
+Las tablas `matches`, `results` y `standings` siguen en el esquema de una
+implementación anterior. El tablero actual persiste sus datos en
+`tournament_initial_draws`.
 
 Almacena los partidos programados para un torneo, los equipos local y
 visitante, la ronda, la fecha y su estado.

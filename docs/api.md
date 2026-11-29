@@ -178,8 +178,9 @@ Ejemplo de configuración de Grupos + Playoff:
 }
 ```
 
-En este caso clasifican 2 participantes por grupo. La API no decide todavía
-cómo se distribuyen las inscripciones ni aplica criterios de desempate.
+En este caso clasifican 2 participantes por grupo. Al iniciar, la API reparte
+las inscripciones al azar en grupos equilibrados. La fase usa los criterios de
+Liga y pide una decisión justificada cuando un empate afecta el corte.
 
 Ejemplo de configuración del sistema Suizo:
 
@@ -192,23 +193,24 @@ Ejemplo de configuración del sistema Suizo:
 ```
 
 La interfaz recomienda `ceil(log2(maxParticipants))` rondas, pero el coordinador
-puede elegir otra cantidad válida. Los emparejamientos, descansos para cantidades
-impares, desempates y control de rivales repetidos pertenecen al futuro módulo
-de partidas.
+puede elegir otra cantidad válida. El tablero empareja según el puntaje,
+evita repetir rivales y asigna descansos cuando la cantidad es impar.
 
 La misma configuración puede modificarse mediante `PUT` mientras el torneo esté
 en `draft`. Una vez abiertas las inscripciones, cambiar formato, cupo, grupos o
 lugares del playoff responde con conflicto. Los torneos anteriores que aún
 tengan los tres campos en `null` pueden seguir actualizando datos no
 estructurales. Las rondas Suizas pueden ajustarse en `draft` y `open`; quedan
-bloqueadas desde `in_progress` para no invalidar partidas generadas.
+bloqueadas desde `in_progress` para no invalidar partidas generadas. El método
+de victoria de Free-for-All se puede ajustar en esos mismos estados.
 
 ### Actualizar datos
 
 `PUT /api/tournaments/:id`
 
-Requiere todos los campos editables utilizados al crear, excepto
-`organizerId`. No modifica identificador, organizador ni estado.
+Recibe los campos editables del torneo según su formato y estado. El
+identificador, el organizador y el estado se gestionan por separado. En un
+Free-for-All existente, omitir `freeForAllWinMethod` conserva su método.
 
 ### Actualizar estado
 
@@ -237,6 +239,9 @@ sortea el inicio según el formato y guarda el resultado junto con el cambio de
 estado. Desde ese momento se cierran las inscripciones. Si la configuración o
 la cantidad de inscritos impiden hacer el sorteo, devuelve `409 Conflict` y el
 torneo se mantiene abierto. Repetir la solicitud conserva el sorteo guardado.
+Para finalizar se exige completar el calendario o las rondas en Liga y Suizo,
+o confirmar el ganador en Eliminación simple, Grupos + Playoff, Gauntlet y
+Free-for-All.
 
 ### Consultar el sorteo inicial
 
@@ -251,16 +256,19 @@ Si el torneo es individual, la respuesta usa `participants` y `participantIds`
 en esos lugares. Los IDs individuales identifican inscripciones. El correo de
 la cuenta no forma parte del sorteo.
 
-Cuando se cargan resultados en Eliminación simple, Suizo o Gauntlet, `data.results` enumera los
+En Eliminación simple, Suizo, Gauntlet y la llave de Grupos + Playoff, `data.results` enumera los
 ganadores confirmados con `roundIndex`, `matchIndex` y `winnerId`. Los
 marcadores nuevos incluyen `score` y, si hubo empate, `tieBreakReason`. Los
 ganadores confirmados con la versión anterior siguen siendo válidos.
+Liga devuelve `leagueResults`, Grupos + Playoff devuelve `groupFixtures` y
+`groupResults` para la fase de grupos, y Free-for-All devuelve
+`freeForAllResult` cuando se registra un resultado.
 
 | Formato | Sorteo inicial |
 | --- | --- |
 | Liga | Calendario de todos contra todos a una vuelta. Con un total impar, cada inscrito tiene una fecha libre. Las ligas anteriores conservan sus cruces de apertura. |
 | Eliminación simple | Primera ronda con pases directos para completar la llave más chica que admite a todos los inscritos. |
-| Grupos + Playoff | Grupos equilibrados dentro del cupo configurado. Debe haber suficientes inscripciones para cubrir los lugares del playoff. |
+| Grupos + Playoff | Grupos equilibrados identificados con letras y fechas de todos contra todos. Las inscripciones activas deben cubrir los cupos del playoff. |
 | Suizo | Cruces de la primera ronda. Los marcadores confirmados habilitan las rondas sucesivas, hasta el límite configurado. |
 | Free-for-all | Una partida inicial con todas las inscripciones activas. |
 | Gauntlet | Primer duelo y orden de entrada de los demás participantes o equipos. |
@@ -691,6 +699,22 @@ Las rutas de usuarios y las operaciones que modifican roles requieren una
 sesión de administrador. Los tres roles base se conservan como parte de la
 configuración del sistema.
 
+### Consultar y administrar cuentas y roles
+
+| Método y ruta | Acceso y operación |
+| --- | --- |
+| `GET /api/users?page=1&limit=10` | Administrador. Lista cuentas activas con paginación. |
+| `GET /api/users/:id` | Administrador. Consulta una cuenta activa. |
+| `PUT /api/users/:id` | Administrador. Actualiza `nombre` o `email`. |
+| `DELETE /api/users/:id` | Administrador. Da de baja la cuenta de forma lógica. |
+| `GET /api/roles` y `GET /api/roles/:id` | Consultas públicas del catálogo de roles. |
+| `POST /api/roles` | Administrador. Crea un rol con `nombre`. |
+| `PUT /api/roles/:id` | Administrador. Actualiza el `nombre` de un rol adicional. |
+| `DELETE /api/roles/:id` | Administrador. Elimina un rol adicional. |
+
+Modificar o eliminar `administrador`, `organizador` o `participante` devuelve
+`409`. Los permisos de la aplicación se definen a partir de esos roles base.
+
 #### Primera cuenta administradora
 
 Después de desplegar esta versión, registrar una cuenta del grupo y habilitarla
@@ -739,8 +763,7 @@ está abierto. El cupo lleno y el inicio del torneo responden `409 Conflict`.
 La cancelación libera el cupo y conserva el registro para futuras inscripciones.
 El sorteo toma las inscripciones activas de cuentas habilitadas.
 
-## Limitaciones actuales
+## Colección de Postman
 
-- Las rutas iniciales de partidas y clasificaciones están deshabilitadas
-  mientras se completa su integración.
-- Esta referencia y la colección de Postman describen el contrato disponible.
+La colección reúne los endpoints montados por Express y ofrece ejemplos de
+las operaciones con cuerpos alternativos. [Importar la colección](../postman/README.md).

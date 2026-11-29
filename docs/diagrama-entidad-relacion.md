@@ -37,19 +37,22 @@ erDiagram
         int group_count "Opcional"
         int max_participants_per_group "Opcional"
         int swiss_rounds "Opcional"
+        varchar free_for_all_win_method "Puntos o eliminación en Free-for-All"
         date registration_deadline
         date start_date
         date end_date
         varchar status
         int organizer_id "Identificador histórico"
         int organizer_account_id "Vínculo lógico opcional a usuario"
+        boolean is_archived "Retiro administrativo"
+        jsonb archive_record "Último retiro administrativo"
         timestamp created_at
         timestamp updated_at
     }
 
     TOURNAMENT_INITIAL_DRAWS {
         int tournament_id PK, FK
-        jsonb draw
+        jsonb draw "Distribución, resultados y desempates del tablero"
         timestamp created_at
     }
 
@@ -190,5 +193,6 @@ erDiagram
 - Las solicitudes e invitaciones comparten un índice único parcial por equipo
   y cuenta mientras están pendientes. Las lecturas se identifican por trámite,
   cuenta y evento.
-- Las tablas de partidas, resultados y posiciones forman parte del esquema.
-  Su integración en la API sigue pendiente.
+- El tablero de los seis formatos guarda el sorteo y sus resultados en
+  `tournament_initial_draws.draw`. Las tablas `matches`, `results` y
+  `standings` corresponden al esquema de la implementación anterior.

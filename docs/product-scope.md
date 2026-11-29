@@ -9,7 +9,7 @@ El registro público crea una cuenta con rol participante. La API usa la cuenta 
 | Perfil        | Acciones disponibles                                                                                                                                                                                                                                              |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Invitado      | Buscar y consultar torneos abiertos o en curso y consultar el catálogo de equipos.                                                                                                                                                                                |
-| Participante  | Además de consultar los catálogos, puede crear un equipo como capitán, pedir ingreso a otro equipo y responder sus invitaciones.                                                                                                                                  |
+| Participante  | Además de consultar los catálogos, puede inscribirse en torneos individuales abiertos, crear un equipo como capitán, pedir ingreso a otro equipo y responder sus invitaciones. |
 | Organizador   | Crea torneos a nombre de su cuenta y ve sus torneos privados junto con los torneos públicos del catálogo. Puede gestionar sus propios torneos, sus inscripciones y su reporte. El rol también habilita la edición de equipos y la gestión directa de integrantes. |
 | Administrador | Puede gestionar todos los torneos y equipos, vincular capitanes a cuentas activas y asignar roles a cuentas participantes mediante la API.                                                                                                                        |
 
@@ -25,8 +25,9 @@ Cualquier cuenta con sesión puede usar **Mis equipos**, **Solicitudes** y **Not
 | Equipos            | Catálogo, detalle, creación, edición, eliminación, integrantes y asignación de capitanes. El catálogo admite búsqueda y paginación.       |
 | Membresías         | Solicitudes e invitaciones con aceptación o rechazo. **Mis equipos** muestra las membresías vinculadas a la cuenta.                       |
 | Notificaciones     | Bandeja privada con avisos de solicitudes e invitaciones, estado de lectura y acceso al trámite.                                          |
-| Inscripciones      | Alta, listado y retiro de equipos desde el detalle del torneo. El organizador selecciona el plantel que representa al equipo.             |
-| Reportes           | PDF con datos del torneo, ocupación y equipos activos.                                                                                    |
+| Inscripciones      | Alta, listado y retiro de equipos con selección de plantel. En torneos individuales, cada participante gestiona su inscripción. |
+| Partidas           | Sorteo, tablero, resultados, avance y cierre para los seis formatos. |
+| Reportes           | PDF con datos del torneo, ocupación e inscripciones activas, individuales o por equipos. |
 | Usuarios           | Registro, inicio y cierre de sesión, consulta de la cuenta y asignación de roles desde Postman.                                           |
 | Entorno de entrega | Aplicación pública en [Vercel](https://proyecto-final-tup.vercel.app/) con PostgreSQL administrado en Neon.                               |
 
@@ -36,16 +37,17 @@ Cualquier cuenta con sesión puede usar **Mis equipos**, **Solicitudes** y **Not
 - Liga, Eliminación simple, Grupos + Playoff, Suizo, Free-for-all y Gauntlet validan sus cupos y su configuración mediante [Strategy y reglas compartidas](design-patterns.md).
 - Grupos + Playoff deriva el cupo total de la cantidad de grupos y su tamaño. Suizo limita las rondas a la cantidad de rivales distintos.
 - Las inscripciones de equipos se gestionan mientras el torneo está abierto. Un retiro libera el cupo y conserva la fila con estado `withdrawn`.
-- El organizador a cargo y los administradores pueden iniciar torneos individuales o por equipos. El inicio guarda el sorteo según el formato y cierra las inscripciones. El detalle enlaza al tablero del torneo (`/tournaments/:id/matches`). Liga presenta el calendario completo y la tabla actualizada. Eliminación simple y Grupos + Playoff presentan llaves. Suizo presenta la primera ronda y las rondas pendientes. Free-for-all reúne a los inscritos en una partida. Gauntlet muestra el duelo inicial y sus desafiantes en orden.
+- El organizador a cargo y los administradores pueden iniciar torneos individuales o por equipos. El inicio guarda el sorteo según el formato y cierra las inscripciones. El detalle enlaza al tablero del torneo (`/tournaments/:id/matches`).
 - Los pedidos e invitaciones pendientes son únicos por cuenta y equipo. La aprobación registra o vincula la membresía.
 - Una cuenta participante puede inscribirse o retirarse de un torneo individual mientras esté abierto. Su inscripción ocupa un cupo y se incluye en el sorteo si sigue activa.
 - En Eliminación simple, el organizador a cargo o un administrador anota los puntos y confirma el marcador de cada cruce. La llave hace avanzar al participante con mayor puntaje. Si hay empate, se elige al ganador y se registra el motivo. Se puede deshacer un resultado mientras el cruce siguiente siga pendiente. Con un ganador confirmado en la final, se puede cerrar el torneo desde el tablero.
 - En Liga, el organizador a cargo o un administrador puede cargar, corregir o deshacer marcadores. La tabla se recalcula con cada cambio. Cerrar la Liga requiere todos los resultados y bloquea la edición de marcadores.
+- En Grupos + Playoff, los grupos A, B, C y sucesivos juegan todos contra todos y usan los criterios de Liga. Al completar los grupos, el organizador genera la llave con los clasificados y justifica los empates que afectan el último cupo. El playoff avanza por Eliminación simple y se cierra después de la final.
 - En Suizo, cada victoria o descanso suma un punto. Todos los inscritos siguen jugando. Cada ronda completada habilita los cruces siguientes sin repetir rivales. La clasificación final desempata por tantos a favor. Si ambos criterios coinciden, el puesto se comparte o el organizador puede ordenar el grupo con una justificación antes del cierre.
 - En Gauntlet, el ganador confirmado enfrenta al siguiente desafiante del sorteo. En caso de empate, el organizador elige al ganador y registra el motivo. El último ganador se queda con el torneo y el organizador puede finalizarlo.
+- Free-for-All reúne a todos los inscritos en una partida. El método se elige al crear el torneo. Por puntos gana el puntaje más alto y los empates en el primer puesto requieren una decisión justificada. Por eliminación gana la última inscripción en juego. Los torneos anteriores usan eliminación.
 
 ## Funcionalidades pendientes
 
-- Controles de interfaz para cancelar torneos y finalizar Grupos + Playoff y Free-for-all.
-- Calendario completo y generación de rondas de Grupos + Playoff.
-- Resultados y posiciones de los formatos pendientes, y reportes con resultados.
+- Control en la interfaz para cancelar torneos. La transición está disponible por API.
+- Incorporar marcadores y clasificaciones al reporte PDF.

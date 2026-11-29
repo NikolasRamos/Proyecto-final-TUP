@@ -1,9 +1,8 @@
 # Despliegue y migración de Render a Vercel
 
-Para la entrega del prototipo, crear una base nueva en Neon con los datos de
-demostración del repositorio. Las instrucciones de respaldo y restauración
-quedan disponibles si en otro despliegue se necesitan conservar los datos de
-Render.
+La entrega usa el proyecto de Vercel y la base Neon existentes. Esta guía
+incluye el proceso de publicación, la preparación de una base nueva y la
+restauración de un respaldo de Render para futuras instalaciones.
 
 ## Publicación del prototipo
 
@@ -199,8 +198,8 @@ consulta `/api` en el mismo dominio. Tampoco son necesarios `DB_HOST`,
 `DB_PORT`, `DB_NAME`, `DB_USER` o `DB_PASSWORD` cuando existe `DATABASE_URL`.
 
 Si Vercel/Neon inyecta automáticamente varias direcciones, seleccionar para
-`DATABASE_URL` la conexión con pool. Las migraciones y restauraciones se hacen
-con la conexión directa desde una terminal controlada.
+`DATABASE_URL` la conexión con pool. Para restauraciones y migraciones desde
+una terminal autorizada se usa la conexión directa.
 
 ## 8. Desplegar y validar
 
@@ -216,8 +215,11 @@ con la conexión directa desde una terminal controlada.
    ```
 
 3. Si el commit incluye migraciones, aplicalas en Neon y verificá el estado
-   del esquema antes de activar la versión. [Aplicar migraciones](#5-aplicar-migraciones-pendientes).
-4. Cuando la compilación esté lista, reemplazá `URL_DEL_DESPLIEGUE` por la URL
+   del esquema antes de probar la versión. PostgreSQL local y Neon registran
+   las migraciones por separado. [Aplicar migraciones](#5-aplicar-migraciones-pendientes).
+4. En la URL de la compilación comprobá `/api/health` y un listado que consulte
+   Neon. Si el despliegue está protegido, usá `vercel curl` con una sesión
+   autorizada. Después reemplazá `URL_DEL_DESPLIEGUE` por la URL
    informada por Vercel y activala en el dominio público.
 
    ```powershell
@@ -231,9 +233,20 @@ con la conexión directa desde una terminal controlada.
 6. Abrí una URL interna directamente. La API de **Mis torneos** debe responder
    `401` si se consulta sin sesión. Con una cuenta organizadora, comprobá que
    aparezcan sus torneos y que una segunda cuenta no pueda editarlos.
-7. Probá **Mis equipos**, solicitudes y notificaciones con cuentas de
-   demostración preparadas para el ambiente publicado. Revisá los registros del
-   backend en Vercel si falla una operación.
+7. Probá **Mis equipos**, solicitudes, notificaciones y el tablero con cuentas
+   y torneos de demostración del ambiente que se está verificando. Revisá los
+   registros del backend en Vercel si falla una operación.
+
+### Migración cuando la conexión de producción está protegida
+
+Vercel permite que la compilación use secretos de producción. El valor queda
+oculto al ejecutar `vercel env run` desde una terminal local. En la publicación
+de Free-for-All se usó una compilación de producción sin dominio para aplicar
+y comprobar la migración `021`. Se ejecutó el comando de migración con la
+conexión del entorno, se verificó que solo estuviera pendiente el cambio
+previsto y se comprobó el listado de torneos antes de promover la versión.
+La configuración de esa compilación fue temporal.
+[Variables secretas en Vercel](https://vercel.com/changelog/environment-variables-now-use-config-and-secret-types).
 
 Para repetir las consultas en Postman, usá un ambiente `Vercel` con la URL del
 sitio como `baseUrl`. [Guía de Postman](../postman/README.md).

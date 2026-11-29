@@ -12,14 +12,14 @@ inscripciones desde una única plataforma. Es un proyecto académico del
 
 ## Estado actual
 
-- Torneos con seis formatos, búsqueda, filtros, paginación, detalle y gestión por organizador. [Alcance funcional](docs/product-scope.md).
-- Equipos, integrantes, capitanes e inscripciones con selección de plantel y reporte PDF.
+- Torneos con seis formatos, búsqueda, filtros, paginación, edición y retiro administrativo. [Alcance funcional](docs/product-scope.md).
+- Inscripciones individuales o por equipos, con selección de plantel y reporte PDF de inscripciones.
+- Tablero de partidas para los seis formatos, con sorteo, marcadores, avance, desempates según el formato y cierre.
+- Equipos, integrantes y gestión de capitanes.
 - Registro, inicio de sesión y permisos por rol. Las cuentas pueden usar **Mis equipos**, **Solicitudes** y **Notificaciones**. Organizadores y administradores también tienen **Mis torneos**.
 - PostgreSQL con migraciones, datos de demostración y pruebas del backend y el frontend.
 
 La rama de integración del grupo es `dev`. El sitio público se publica desde esa rama y usa PostgreSQL administrado en Neon. [Aplicación en Vercel](https://proyecto-final-tup.vercel.app/) · [Guía de despliegue](docs/deployment-vercel.md).
-
-La generación de partidas, los resultados y las clasificaciones siguen en integración.
 
 ## Tecnologías principales
 
@@ -199,6 +199,8 @@ Proyecto-final-TUP/
 | [`docs/design-patterns.md`](docs/design-patterns.md)                     | Patrones aplicados, descartados y candidatos futuros                   |
 | [`docs/decisiones-diseno.md`](docs/decisiones-diseno.md)                 | Diagnóstico, alternativas, decisiones, evidencia y trade-offs          |
 | [`postman/README.md`](postman/README.md)                                 | Importación, variables y recorrido recomendado de la colección         |
+
+[Colección Postman v2.1](postman/Gestion-Torneos.postman_collection.json) · [Propuesta inicial del Grupo 16](output/pdf/Propuesta-Tecnica-Sistema-Gestion-Torneos.pdf).
 
 La documentación debe actualizarse junto con el código cuando cambien los
 comandos, contratos, variables o decisiones que describe.

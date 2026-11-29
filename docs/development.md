@@ -150,7 +150,9 @@ npm run docker:up
 | `npm run db:migrate`        | Aplicar migraciones pendientes                                |
 | `npm run db:migrate:status` | Consultar las migraciones aplicadas                           |
 | `npm run db:seed`           | Cargar ejemplos, roles y cuentas de prueba locales            |
-| `npm run db:seed:demo`      | Cargar ejemplos y roles                                       |
+| `npm run db:seed:demo`       | Cargar ejemplos y roles                                       |
+| `npm run db:seed:local`      | Cargar la demo local con cuentas vinculadas                    |
+| `npm run db:seed:local:undo` | Retirar los casos de la demo local                            |
 | `npm run db:seed:undo`      | Revertir todos los seeders ejecutados en la base seleccionada |
 
 ## Verificación antes de integrar
@@ -188,6 +190,11 @@ distintas.
 | Crear un torneo como organizador y abrirlo con otra cuenta organizadora      | El creador lo ve en **Mis torneos** y puede editarlo. Si lo abre a inscripciones, la otra cuenta puede consultarlo y su edición devuelve `403`.                          |
 | Inscribir y retirar un equipo en un torneo abierto y descargar el reporte    | La inscripción conserva el plantel elegido. El retiro aparece en el historial y el PDF refleja los equipos activos.                                                      |
 | Vincular un capitán a un equipo de ejemplo como administrador                | El equipo aparece en **Mis equipos** de la cuenta elegida y queda habilitada para sus tareas de capitán.                                                                 |
+| Abrir un torneo individual y anotarse desde las cuentas participantes | Cada cuenta activa ocupa un cupo y aparece en el sorteo si sigue inscrita al iniciar. |
+| Iniciar un torneo y abrir **Partidas** | Se conserva el sorteo y se muestran los controles de resultados a las cuentas que gestionan el torneo. |
+| Completar los grupos y generar el playoff | Cada grupo se muestra en su propio bloque. Al completar los marcadores se puede armar la llave con los clasificados. |
+| Resolver un Free-for-All con cada método | El ganador surge del mayor puntaje o de la última inscripción en juego. Un empate de puntaje en la cima pide motivo. |
+| Retirar y restaurar un torneo como administrador | El torneo aparece en **Torneos retirados** con su motivo. Al restaurarlo conserva su estado y resultados. |
 
 ### Demo local con cuentas vinculadas
 
