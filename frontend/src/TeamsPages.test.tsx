@@ -156,11 +156,9 @@ describe("pantallas principales de equipos", () => {
       testToken,
     );
     expect(
-      await screen.findByText("Equipo creado correctamente"),
+      await screen.findByRole("heading", { name: "Los Halcones" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Ver equipo creado" }),
-    ).toHaveAttribute("href", "/teams/201");
+    expect(getTeam).toHaveBeenCalledWith(201);
   });
 
   it("muestra el detalle completo del equipo", async () => {

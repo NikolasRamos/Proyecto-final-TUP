@@ -146,8 +146,8 @@ describe("Permisos del participante en React", () => {
     await user.click(screen.getByRole("button", { name: "Crear equipo" }));
 
     expect(
-      await screen.findByRole("link", { name: "Ver equipo creado" }),
-    ).toHaveAttribute("href", "/teams/42");
+      await screen.findByRole("heading", { name: "Equipo propio" }),
+    ).toBeInTheDocument();
     const postRequest = fetchMock.mock.calls.find(
       ([, options]) => options?.method === "POST",
     );
