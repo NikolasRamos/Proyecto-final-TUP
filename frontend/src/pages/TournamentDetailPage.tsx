@@ -674,7 +674,7 @@ export default function TournamentDetailPage() {
     return (
       <main className="app-shell detail-page">
         <Link className="back-link" to="/tournaments">
-          ← Volver a torneos
+          Torneos
         </Link>
         <div className="feedback-message feedback-error" role="alert">
           El identificador del torneo no es válido.
@@ -686,7 +686,7 @@ export default function TournamentDetailPage() {
   return (
     <main className="app-shell detail-page">
       <Link className="back-link" to="/tournaments">
-        ← Volver a torneos
+        Torneos
       </Link>
 
       {state.status === "loading" && (
