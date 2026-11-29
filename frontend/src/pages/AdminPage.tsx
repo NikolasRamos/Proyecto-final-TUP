@@ -15,7 +15,7 @@ import {
   type UserRole,
 } from "../api/users.api";
 import { ApiError } from "../api/client";
-import { useAuthSession } from "../auth/auth-session";
+import { notifyRolesChanged, useAuthSession } from "../auth/auth-session";
 import AccountPagination from "../components/AccountPagination";
 import type { PaginatedResponse } from "../types/api";
 
@@ -60,6 +60,7 @@ export default function AdminPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [userPages, setUserPages] = useState(0);
   const [usersLoaded, setUsersLoaded] = useState(false);
+  const [usersRevision, setUsersRevision] = useState(0);
   const [roles, setRoles] = useState<Role[]>([]);
   const [userFeedback, setUserFeedback] = useState("");
   const [userError, setUserError] = useState("");
@@ -109,7 +110,7 @@ export default function AdminPage() {
       },
     );
     return () => controller.abort();
-  }, [search, userPage, token]);
+  }, [search, userPage, token, usersRevision]);
 
   useEffect(() => {
     if (!token) return;
@@ -184,6 +185,10 @@ export default function AdminPage() {
             }
           : current,
       );
+      if (next === "accepted") {
+        setUsersRevision((revision) => revision + 1);
+        notifyRolesChanged();
+      }
     } catch (failure) {
       setRequestError(
         failure instanceof ApiError
