@@ -269,7 +269,7 @@ ganadores confirmados con la versión anterior siguen siendo válidos.
 `PATCH /api/tournaments/:id/draw/results`
 
 El organizador a cargo o un administrador puede actualizar un cruce de
-Eliminación simple, Suizo o Gauntlet mientras el torneo está en curso. Las rondas y cruces se
+Eliminación simple, Suizo, Gauntlet o la llave de Grupos + Playoff mientras el torneo está en curso. Las rondas y cruces se
 numeran desde cero. `entrantIds` contiene los dos identificadores que se
 mostraron al confirmar el cruce, en el mismo orden. `expectedWinnerId`
 indica el resultado que la persona tenía a la vista. `score` contiene dos
@@ -369,6 +369,43 @@ El organizador a cargo o un administrador puede pasar la Liga a `finished`
 desde la ruta de cambio de estado cuando todos los cruces tienen resultado.
 Después del cierre, la tabla queda disponible según los permisos de lectura
 del torneo y se bloquean los cambios de marcadores.
+
+### Avanzar Grupos + Playoff
+
+`PATCH /api/tournaments/:id/draw/group-results`
+
+Usa el mismo cuerpo de Liga con un `groupIndex` adicional. Los índices
+empiezan en cero, incluidas las posiciones de descanso en `groupFixtures`.
+El sorteo devuelve las fechas por grupo en `data.groupFixtures` y los
+marcadores guardados en `data.groupResults`.
+
+`PATCH /api/tournaments/:id/draw/playoff`
+
+Se habilita cuando todos los cruces de grupos tienen resultado. Cada grupo
+aporta `playoffSpots / groupCount` clasificados según los criterios de Liga.
+Enviá `{"tieBreaks":[]}` cuando la tabla alcanza para decidir los cupos.
+Si hay un empate exacto en el corte, la lista incluye una decisión por cada
+grupo afectado. Elegí tantos IDs como cupos queden en ese grupo e incluí el
+motivo usado por la organización.
+
+```json
+{
+  "tieBreaks": [
+    {
+      "groupIndex": 0,
+      "entrantIds": [21],
+      "reason": "Ganó el desempate presencial."
+    }
+  ]
+}
+```
+
+La respuesta guarda `data.playoffSections` y `data.groupTieBreaks`. Con dos
+grupos y cuatro cupos, el primero de cada grupo cruza con el segundo del otro.
+Cualquier corrección de grupos invalida la llave pendiente. Una vez jugado
+un cruce de playoff, primero hay que deshacer los resultados de la llave.
+Para avanzar el playoff se usa `/draw/results`. El cierre requiere un
+ganador en la final. Ambos cambios requieren permiso de gestión del torneo.
 
 ### Eliminar
 

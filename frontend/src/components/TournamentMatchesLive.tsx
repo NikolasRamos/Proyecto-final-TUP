@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { ScoredMatchDecision } from "../../../shared/scored-match.ts";
 import { ApiError } from "../api/client";
 import {
+  generateGroupPlayoff,
+  updateGroupResult,
   updateTournamentMatchResult,
   updateLeagueResult,
   updateSwissTieBreak,
@@ -35,6 +37,7 @@ function InitialDrawView({
   const scoredFormat =
     tournament.modality === "single_elimination" ||
     tournament.modality === "swiss" ||
+    tournament.modality === "groups_playoff" ||
     tournament.modality === "gauntlet";
   const { state, reload, replaceDraw } = useTournamentDraw(id, token);
   const [selection, setSelection] = useState<ScoredMatchSelection | null>(null);
@@ -151,6 +154,29 @@ function InitialDrawView({
                 }
               : undefined
           }
+          groupActions={
+            managerToken && tournament.modality === "groups_playoff"
+              ? {
+                  async saveResult(decision) {
+                    const { data } = await updateGroupResult(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  async generatePlayoff(decision) {
+                    const { data } = await generateGroupPlayoff(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  refresh: reload,
+                }
+              : undefined
+          }
         />
       </div>
       {selection && (
@@ -186,6 +212,7 @@ export default function TournamentMatchesLive({
     (modality === "single_elimination" ||
       modality === "league" ||
       modality === "swiss" ||
+      modality === "groups_playoff" ||
       modality === "gauntlet") &&
     session.status === "signedIn" &&
     (session.user.role === "administrador" ||

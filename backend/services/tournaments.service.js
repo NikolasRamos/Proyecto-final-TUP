@@ -198,11 +198,12 @@ export function updateTournamentStatus(tournamentId, nextStatus) {
 
     if (
       nextStatus === "finished" &&
-      tournament.modality === "single_elimination"
+      (tournament.modality === "single_elimination" ||
+        tournament.modality === "groups_playoff")
     ) {
       const draw = await getTournamentInitialDraw(tournamentId, transaction);
       if (
-        draw?.format !== "single_elimination" ||
+        draw?.format !== tournament.modality ||
         knockoutRoundsFromDraw(draw).at(-1)?.[0]?.winnerId == null
       ) {
         return {

@@ -1,7 +1,11 @@
 import { Router } from "express";
 
 import { setTournamentMatchResultHandler } from "../controllers/tournament-match-results.controller.js";
-import { setLeagueResultHandler } from "../controllers/league-results.controller.js";
+import {
+  generateGroupPlayoffHandler,
+  setGroupResultHandler,
+  setLeagueResultHandler,
+} from "../controllers/league-results.controller.js";
 import {
   createRegistrationHandler,
   listRegistrationsHandler,
@@ -75,6 +79,16 @@ tournamentsRouter.patch(
   "/:id/draw/league-results",
   requireTournamentManager,
   setLeagueResultHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/group-results",
+  requireTournamentManager,
+  setGroupResultHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/playoff",
+  requireTournamentManager,
+  generateGroupPlayoffHandler,
 );
 tournamentsRouter.patch(
   "/:id/draw/swiss-tie-breaks",

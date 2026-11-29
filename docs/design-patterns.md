@@ -106,6 +106,18 @@ o deshacer un marcador, la tabla se vuelve a calcular sin mantener una segunda
 copia de las posiciones en la base. El servidor verifica el cierre y usa
 el bloqueo del torneo para coordinar actualizaciones concurrentes.
 
+## Reutilización del calendario y la llave en Grupos + Playoff
+
+`groups-playoff-fixtures.js` aplica la rotación de Liga a cada grupo del
+sorteo guardado. `shared/league-results.ts` calcula la tabla con los mismos
+criterios tanto para la pantalla como para la clasificación del servidor.
+Al generar la llave, `groups-playoff.service.js` guarda los cruces iniciales
+y las decisiones de desempate que afectaron el corte. El avance posterior
+usa `shared/knockout-bracket.ts` y el servicio de resultados de Eliminación
+simple. Esto mantiene las dos etapas en un mismo sorteo y evita duplicar
+reglas. Corregir un marcador de grupos invalida una llave sin resultados
+y su desempate guardado. El bloqueo del torneo coordina ambas etapas.
+
 ## Emparejamientos sucesivos del Suizo
 
 `SwissTournamentStrategy` prepara la primera ronda. Después, el servicio de

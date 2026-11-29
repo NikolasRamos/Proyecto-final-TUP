@@ -73,11 +73,15 @@ export function buildKnockoutRounds(
 }
 
 export function knockoutRoundsFromDraw(draw: {
+  format?: string;
   sections: readonly { slots: readonly DrawSlot[] }[];
+  playoffSections?: readonly { slots: readonly DrawSlot[] }[];
   results?: readonly ScoredMatchResult[];
 }) {
+  const sections =
+    draw.format === "groups_playoff" ? draw.playoffSections : draw.sections;
   return buildKnockoutRounds(
-    knockoutSeedsFromDraw(draw.sections[0]?.slots ?? []),
+    knockoutSeedsFromDraw(sections?.[0]?.slots ?? []),
     draw.results,
   );
 }

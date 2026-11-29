@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import TournamentMatchBoard from "./components/TournamentMatchBoard";
@@ -61,6 +67,92 @@ describe("tableros de partidas", () => {
     );
     expect(bracket.getAllByText("Por clasificar")).toHaveLength(4);
     expect(bracket.queryByText("Halcones")).not.toBeInTheDocument();
+  });
+
+  it("muestra las posiciones por grupo y pide confirmación con motivo en el corte del playoff", async ({
+    onTestFinished,
+  }) => {
+    const prototype = HTMLDialogElement.prototype;
+    Object.defineProperties(prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(prototype, "showModal");
+      Reflect.deleteProperty(prototype, "close");
+    });
+    const draw = {
+      ...teamDraw("groups_playoff", [
+        { title: "Grupo 1", slots: [{ kind: "group", teamIds: [1, 3] }] },
+        { title: "Grupo 2", slots: [{ kind: "group", teamIds: [2, 4] }] },
+      ]),
+      groupFixtures: [
+        [{ title: "Fecha 1", slots: [{ kind: "match", teamIds: [1, 3] }] }],
+        [{ title: "Fecha 1", slots: [{ kind: "match", teamIds: [2, 4] }] }],
+      ],
+      groupResults: [
+        {
+          groupIndex: 0,
+          roundIndex: 0,
+          matchIndex: 0,
+          score: [0, 0] as [number, number],
+        },
+        {
+          groupIndex: 1,
+          roundIndex: 0,
+          matchIndex: 0,
+          score: [0, 2] as [number, number],
+        },
+      ],
+    };
+    const generatePlayoff = vi.fn().mockResolvedValue(undefined);
+    render(
+      <TournamentMatchBoard
+        draw={draw}
+        settings={{ playoffSpots: 2 }}
+        groupActions={{
+          generatePlayoff,
+          saveResult: vi.fn(),
+          refresh: vi.fn(),
+        }}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Elegir grupo"), {
+      target: { value: "1" },
+    });
+    expect(
+      within(screen.getByRole("table", { name: "Grupo 2" })).getAllByRole(
+        "rowheader",
+      )[0],
+    ).toHaveTextContent("Lobos");
+    fireEvent.click(screen.getByRole("button", { name: "Generar playoff" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.click(dialog.getByRole("checkbox", { name: "Cóndores" }));
+    fireEvent.change(dialog.getByLabelText("Motivo del desempate"), {
+      target: { value: "Ganó el desempate presencial" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Confirmar playoff" }));
+    await waitFor(() =>
+      expect(generatePlayoff).toHaveBeenCalledWith({
+        tieBreaks: [
+          {
+            groupIndex: 0,
+            entrantIds: [3],
+            reason: "Ganó el desempate presencial",
+          },
+        ],
+      }),
+    );
   });
 
   it("muestra los cruces iniciales del Suizo y deja las demás rondas pendientes", () => {

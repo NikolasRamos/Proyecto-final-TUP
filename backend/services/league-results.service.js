@@ -1,11 +1,7 @@
+import { leagueScoresMatch } from "../../shared/league-results.js";
 import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import { withLeagueFixture } from "../strategies/tournament-formats/league-fixture.js";
 import { withLockedTournament } from "./tournament-transaction.js";
-
-function scoresMatch(left, right) {
-  if (left === null || right === null) return left === right;
-  return left[0] === right[0] && left[1] === right[1];
-}
 
 export function setLeagueResult(id, decision) {
   return withLockedTournament(id, async (tournament, transaction) => {
@@ -43,13 +39,13 @@ export function setLeagueResult(id, decision) {
       result.roundIndex === roundIndex && result.matchIndex === matchIndex;
     const currentScore = results.find(sameMatch)?.score ?? null;
 
-    if (scoresMatch(currentScore, score)) {
+    if (leagueScoresMatch(currentScore, score)) {
       return {
         outcome: "updated",
         data: { ...draw, createdAt: saved.createdAt },
       };
     }
-    if (!scoresMatch(currentScore, expectedScore)) {
+    if (!leagueScoresMatch(currentScore, expectedScore)) {
       return {
         outcome: "conflict",
         message: "El marcador cambió. Recargá el tablero antes de modificarlo",

@@ -7,6 +7,10 @@ import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import User from "../models/user.js";
 import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
 import { setLeagueResult } from "../services/league-results.service.js";
+import {
+  generateGroupPlayoff,
+  setGroupResult,
+} from "../services/groups-playoff.service.js";
 import { setSwissTieBreak } from "../services/swiss-tie-breaks.service.js";
 import { getTournamentInitialDraw } from "../services/tournament-initial-draws.service.js";
 import {
@@ -496,6 +500,167 @@ describe("tournaments service", () => {
       outcome: "conflict",
     });
     expect(saved.draw.sections[0]).toEqual(first);
+  });
+
+  it("avanza los grupos de un sorteo existente a la llave y permite corregir resultados en orden", async () => {
+    const groups = [
+      {
+        title: "Grupo 1",
+        slots: [{ kind: "group", participantIds: [11, 12, 13] }],
+      },
+      {
+        title: "Grupo 2",
+        slots: [{ kind: "group", participantIds: [14, 15, 16] }],
+      },
+    ];
+    const saved = {
+      draw: {
+        format: "groups_playoff",
+        sections: groups,
+        participants: [11, 12, 13, 14, 15, 16].map((id) => ({
+          id,
+          name: `Jugador ${id}`,
+        })),
+      },
+      update: vi.fn(async ({ draw }) => {
+        saved.draw = draw;
+      }),
+    };
+    const tournament = {
+      modality: "groups_playoff",
+      playoffSpots: 4,
+      status: "in_progress",
+      update: vi.fn(async (changes) => Object.assign(tournament, changes)),
+    };
+    Tournament.findByPk.mockResolvedValue(tournament);
+    TournamentInitialDraw.findByPk.mockResolvedValue(saved);
+
+    const initial = await getTournamentInitialDraw(101);
+    expect(initial.groupFixtures.map((group) => group.length)).toEqual([3, 3]);
+    expect(saved.update).not.toHaveBeenCalled();
+    expect(await generateGroupPlayoff(101, { tieBreaks: [] })).toMatchObject({
+      outcome: "conflict",
+    });
+    expect(await updateTournamentStatus(101, "finished")).toMatchObject({
+      outcome: "draw_unavailable",
+    });
+    expect(
+      await setGroupResult(101, {
+        groupIndex: 0,
+        roundIndex: 0,
+        matchIndex: 0,
+        score: [4, 0],
+        expectedScore: null,
+      }),
+    ).toMatchObject({ outcome: "conflict" });
+
+    for (const [groupIndex, fixture] of initial.groupFixtures.entries()) {
+      for (const [roundIndex, { slots }] of fixture.entries()) {
+        const matchIndex = slots.findIndex(({ kind }) => kind === "match");
+        const [left, right] = slots[matchIndex].participantIds;
+        const score =
+          groupIndex === 0 && left !== 11 && right !== 11
+            ? [0, 0]
+            : left < right
+              ? [3, 1]
+              : [1, 3];
+        expect(
+          await setGroupResult(101, {
+            groupIndex,
+            roundIndex,
+            matchIndex,
+            score,
+            expectedScore: null,
+          }),
+        ).toMatchObject({ outcome: "updated" });
+      }
+    }
+    expect(await generateGroupPlayoff(101, { tieBreaks: [] })).toMatchObject({
+      outcome: "conflict",
+    });
+    const tieBreak = {
+      groupIndex: 0,
+      entrantIds: [13],
+      reason: "Ganó el desempate presencial",
+    };
+    expect(
+      await generateGroupPlayoff(101, {
+        tieBreaks: [{ ...tieBreak, entrantIds: [11] }],
+      }),
+    ).toMatchObject({ outcome: "conflict" });
+    const playoff = { tieBreaks: [tieBreak] };
+    expect(await generateGroupPlayoff(101, playoff)).toMatchObject({
+      outcome: "updated",
+      data: { groupTieBreaks: [tieBreak] },
+    });
+    expect(
+      saved.draw.playoffSections[0].slots.map(
+        ({ participantIds }) => participantIds,
+      ),
+    ).toEqual([
+      [11, 15],
+      [14, 13],
+    ]);
+
+    const opening = saved.draw.groupResults.find(
+      ({ groupIndex, roundIndex }) => groupIndex === 0 && roundIndex === 0,
+    );
+    expect(
+      await setGroupResult(101, {
+        ...opening,
+        score: null,
+        expectedScore: opening.score,
+      }),
+    ).toMatchObject({ outcome: "updated" });
+    expect(saved.draw.playoffSections).toBeUndefined();
+    expect(saved.draw.groupTieBreaks).toBeUndefined();
+    await setGroupResult(101, { ...opening, expectedScore: null });
+    await generateGroupPlayoff(101, playoff);
+
+    const semifinal = {
+      roundIndex: 0,
+      matchIndex: 0,
+      entrantIds: [11, 15],
+      winnerId: 11,
+      score: [2, 0],
+      expectedWinnerId: null,
+    };
+    expect(await setTournamentMatchResult(101, semifinal)).toMatchObject({
+      outcome: "updated",
+      data: { groupFixtures: initial.groupFixtures },
+    });
+    expect(
+      await setGroupResult(101, {
+        ...opening,
+        score: null,
+        expectedScore: opening.score,
+      }),
+    ).toMatchObject({ outcome: "conflict" });
+    expect(await updateTournamentStatus(101, "finished")).toMatchObject({
+      outcome: "draw_unavailable",
+    });
+    await setTournamentMatchResult(101, {
+      ...semifinal,
+      matchIndex: 1,
+      entrantIds: [14, 13],
+      winnerId: 14,
+    });
+    expect(
+      await setTournamentMatchResult(101, {
+        ...semifinal,
+        roundIndex: 1,
+        entrantIds: [11, 14],
+        score: [1, 1],
+        winnerId: 14,
+        tieBreakReason: "Ganó en penales",
+      }),
+    ).toMatchObject({ outcome: "updated" });
+    expect(await updateTournamentStatus(101, "finished")).toMatchObject({
+      outcome: "updated",
+      tournament: { status: "finished" },
+    });
+    expect(saved.draw.sections).toEqual(groups);
+    expect(saved.draw.groupFixtures).toBeUndefined();
   });
 
   it("valida el ganador según el marcador y guarda el motivo de un desempate", async () => {

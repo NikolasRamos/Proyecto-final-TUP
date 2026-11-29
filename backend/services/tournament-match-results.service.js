@@ -11,6 +11,7 @@ import {
   swissSlotIds,
 } from "../../shared/swiss-results.js";
 import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
+import { withGroupFixtures } from "../strategies/tournament-formats/groups-playoff-fixtures.js";
 import { nextSwissSection } from "../strategies/tournament-formats/swiss-pairings.js";
 import { withLockedTournament } from "./tournament-transaction.js";
 
@@ -22,19 +23,26 @@ export function setTournamentMatchResult(id, decision) {
   return withLockedTournament(id, async (tournament, transaction) => {
     const swiss = tournament.modality === "swiss";
     const gauntlet = tournament.modality === "gauntlet";
-    const knockout = tournament.modality === "single_elimination";
+    const groupsPlayoff = tournament.modality === "groups_playoff";
+    const knockout =
+      tournament.modality === "single_elimination" || groupsPlayoff;
     if (
       tournament.status !== "in_progress" ||
       !(swiss || gauntlet || knockout)
     ) {
       return conflict(
-        "Solo se registran ganadores de Eliminación simple, Suizo o Gauntlet mientras el torneo está en curso",
+        "Solo se registran ganadores de Eliminación simple, Suizo, Gauntlet o playoff mientras el torneo está en curso",
       );
     }
 
     const saved = await TournamentInitialDraw.findByPk(id, { transaction });
     if (!saved || saved.draw.format !== tournament.modality) {
       return conflict("El torneo todavía no tiene cruces guardados");
+    }
+    if (groupsPlayoff && !saved.draw.playoffSections) {
+      return conflict(
+        "Generá la llave de playoff antes de registrar resultados",
+      );
     }
 
     const {
@@ -113,7 +121,7 @@ export function setTournamentMatchResult(id, decision) {
     )
       return {
         outcome: "updated",
-        data: { ...saved.draw, createdAt: saved.createdAt },
+        data: { ...withGroupFixtures(saved.draw), createdAt: saved.createdAt },
       };
     if (expectedWinnerId !== currentWinner)
       return conflict("El resultado cambió. Volvé a revisar el tablero");
@@ -164,7 +172,7 @@ export function setTournamentMatchResult(id, decision) {
     await saved.update({ draw }, { transaction });
     return {
       outcome: "updated",
-      data: { ...draw, createdAt: saved.createdAt },
+      data: { ...withGroupFixtures(draw), createdAt: saved.createdAt },
     };
   });
 }

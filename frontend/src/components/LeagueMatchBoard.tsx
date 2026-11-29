@@ -2,20 +2,24 @@ import { type FormEvent, useId, useState } from "react";
 
 import {
   firstPendingLeagueRound,
+  fixtureSlotIds,
   isLeagueComplete,
   leagueMatchKey,
   leagueScoresByMatch,
+  leagueStandings,
   MAX_LEAGUE_SCORE,
+  type FixtureEntrant,
+  type FixtureSection,
+  type LeagueResult,
   type LeagueResultDecision,
   type LeagueScore,
 } from "../../../shared/league-results.ts";
 import { ApiError } from "../api/client";
-import type { TournamentInitialDraw } from "../api/matches.api";
 import MatchActionDialog from "./MatchActionDialog";
 
 export interface LeagueBoardActions {
   saveResult: (decision: LeagueResultDecision) => Promise<void>;
-  finish: () => Promise<void>;
+  finish?: () => Promise<void>;
   refresh: () => void;
 }
 
@@ -30,82 +34,20 @@ type MatchAction =
       score: LeagueScore | null;
     };
 
-function slotIds(
-  slot: TournamentInitialDraw["sections"][number]["slots"][number],
-) {
-  return "teamIds" in slot ? slot.teamIds : slot.participantIds;
-}
-
-function leagueStandings(
-  draw: TournamentInitialDraw,
-  scores: ReadonlyMap<string, LeagueScore>,
-) {
-  const entrants = "teams" in draw ? draw.teams : draw.participants;
-  const standings = new Map(
-    entrants.map((entrant) => [
-      entrant.id,
-      {
-        ...entrant,
-        played: 0,
-        won: 0,
-        drawn: 0,
-        lost: 0,
-        for: 0,
-        against: 0,
-        points: 0,
-      },
-    ]),
-  );
-
-  draw.sections.forEach(({ slots }, roundIndex) => {
-    slots.forEach((slot, matchIndex) => {
-      if (slot.kind !== "match") return;
-      const score = scores.get(leagueMatchKey(roundIndex, matchIndex));
-      const [leftId, rightId] = slotIds(slot);
-      const left = standings.get(leftId);
-      const right = standings.get(rightId);
-      if (!score || !left || !right) return;
-      const [leftScore, rightScore] = score;
-
-      left.played += 1;
-      right.played += 1;
-      left.for += leftScore;
-      left.against += rightScore;
-      right.for += rightScore;
-      right.against += leftScore;
-
-      if (leftScore === rightScore) {
-        left.drawn += 1;
-        right.drawn += 1;
-        left.points += 1;
-        right.points += 1;
-      } else {
-        const [winner, loser] =
-          leftScore > rightScore ? [left, right] : [right, left];
-        winner.won += 1;
-        winner.points += 3;
-        loser.lost += 1;
-      }
-    });
-  });
-
-  return [...standings.values()]
-    .map((entrant) => ({
-      ...entrant,
-      difference: entrant.for - entrant.against,
-    }))
-    .sort(
-      (a, b) =>
-        b.points - a.points || b.difference - a.difference || b.for - a.for,
-    );
-}
-
 export default function LeagueMatchBoard({
-  draw,
+  entrants,
+  sections,
+  results,
+  teamTournament,
+  caption,
   actions,
   finished = false,
 }: {
-  draw: TournamentInitialDraw;
+  entrants: FixtureEntrant[];
+  sections: FixtureSection[];
+  results?: LeagueResult[];
+  teamTournament: boolean;
+  caption?: string;
   actions?: LeagueBoardActions;
   finished?: boolean;
 }) {
@@ -118,17 +60,15 @@ export default function LeagueMatchBoard({
     refresh: boolean;
   } | null>(null);
   const [notice, setNotice] = useState("");
-  const scores = leagueScoresByMatch(draw.leagueResults);
-  const firstPending = firstPendingLeagueRound(draw.sections, scores);
+  const scores = leagueScoresByMatch(results);
+  const firstPending = firstPendingLeagueRound(sections, scores);
   const roundIndex =
     selectedRound ??
-    (firstPending === -1
-      ? Math.max(0, draw.sections.length - 1)
-      : firstPending);
-  const round = draw.sections[roundIndex];
-  const standings = leagueStandings(draw, scores);
+    (firstPending === -1 ? Math.max(0, sections.length - 1) : firstPending);
+  const round = sections[roundIndex];
+  const standings = leagueStandings(entrants, sections, scores);
   const names = new Map(standings.map(({ id, name }) => [id, name]));
-  const canFinish = isLeagueComplete(draw.sections, draw.leagueResults);
+  const canFinish = actions?.finish && isLeagueComplete(sections, results);
   const nameOf = (id: number) => names.get(id) ?? `Inscripción #${id}`;
 
   function startAction(next: MatchAction) {
@@ -145,6 +85,7 @@ export default function LeagueMatchBoard({
     setError(null);
     try {
       if (action.kind === "finish") {
+        if (!actions.finish) return;
         await actions.finish();
         setNotice("Liga finalizada.");
       } else {
@@ -190,16 +131,21 @@ export default function LeagueMatchBoard({
           className="match-table-wrap league-table-wrap"
           tabIndex={0}
           role="region"
-          aria-label="Posiciones de la liga"
+          aria-label={
+            caption ? `Posiciones de ${caption}` : "Posiciones de la liga"
+          }
         >
           <table className="match-table">
             <caption>
-              {finished ? "Tabla final de posiciones" : "Tabla de posiciones"}
+              {caption ??
+                (finished
+                  ? "Tabla final de posiciones"
+                  : "Tabla de posiciones")}
             </caption>
             <thead>
               <tr>
                 <th scope="col">
-                  {"teams" in draw ? "Equipo" : "Participante"}
+                  {teamTournament ? "Equipo" : "Participante"}
                 </th>
                 <th scope="col">
                   <abbr title="Partidas jugadas">PJ</abbr>
@@ -242,7 +188,7 @@ export default function LeagueMatchBoard({
           <section className="match-panel">
             <div className="league-round-heading">
               <h3>{round.title}</h3>
-              {draw.sections.length > 1 && (
+              {sections.length > 1 && (
                 <div className="league-round-select">
                   <label htmlFor={dateSelectId}>Elegir fecha</label>
                   <select
@@ -252,7 +198,7 @@ export default function LeagueMatchBoard({
                       setSelectedRound(Number(event.target.value))
                     }
                   >
-                    {draw.sections.map(({ title }, index) => (
+                    {sections.map(({ title }, index) => (
                       <option key={title} value={index}>
                         {title}
                       </option>
@@ -267,7 +213,7 @@ export default function LeagueMatchBoard({
             >
               {round.slots.map((slot, matchIndex) => {
                 if (slot.kind !== "match") return null;
-                const [leftId, rightId] = slotIds(slot);
+                const [leftId, rightId] = fixtureSlotIds(slot);
                 const left = nameOf(leftId);
                 const right = nameOf(rightId);
                 const score =
@@ -351,7 +297,7 @@ export default function LeagueMatchBoard({
           description={
             action.kind === "finish"
               ? "La tabla quedará como resultado final de la liga. Después del cierre se bloquea la edición de los marcadores."
-              : `${draw.sections[action.roundIndex].title} · ${action.left} contra ${action.right}`
+              : `${caption ? `${caption} · ` : ""}${sections[action.roundIndex].title} · ${action.left} contra ${action.right}`
           }
           onCancel={() => {
             if (!busy) setAction(null);

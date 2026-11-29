@@ -13,6 +13,7 @@ import {
 import type { MatchScore } from "../../../shared/scored-match.ts";
 import type { TournamentInitialDraw } from "../api/matches.api";
 import type { Tournament } from "../types/tournament";
+import GroupStage, { type GroupStageActions } from "./GroupStage";
 import LeagueMatchBoard, { type LeagueBoardActions } from "./LeagueMatchBoard";
 import type { ScoredMatchSelection } from "./ScoredMatchDialog";
 import SwissBoard from "./SwissBoard";
@@ -112,10 +113,12 @@ function Bracket({
   rounds,
   entrantsById,
   onDecision,
+  format = "single_elimination",
 }: {
   rounds: KnockoutMatch[][];
   entrantsById: Map<number, Entrant>;
   onDecision?: (selection: ScoredMatchSelection) => void;
+  format?: "single_elimination" | "groups_playoff";
 }) {
   if (!rounds.length) return null;
   const firstRound = rounds[0];
@@ -143,7 +146,7 @@ function Bracket({
                 function selectMatch() {
                   if (!onDecision || left === null || right === null) return;
                   onDecision({
-                    format: "single_elimination",
+                    format,
                     roundIndex: index,
                     matchIndex,
                     entrantIds: [left, right],
@@ -343,6 +346,7 @@ export default function TournamentMatchBoard({
   onDecision,
   scoredFinish,
   leagueActions,
+  groupActions,
   swissTieBreakActions,
 }: {
   draw: TournamentInitialDraw;
@@ -350,12 +354,16 @@ export default function TournamentMatchBoard({
   onDecision?: (selection: ScoredMatchSelection) => void;
   scoredFinish?: { onFinish: () => Promise<void>; onRefresh: () => void };
   leagueActions?: LeagueBoardActions;
+  groupActions?: GroupStageActions;
   swissTieBreakActions?: SwissTieBreakActions;
 }) {
   if (draw.format === "league") {
     return (
       <LeagueMatchBoard
-        draw={draw}
+        entrants={"teams" in draw ? draw.teams : draw.participants}
+        sections={draw.sections}
+        results={draw.leagueResults}
+        teamTournament={"teams" in draw}
         actions={leagueActions}
         finished={settings.status === "finished"}
       />
@@ -379,12 +387,30 @@ export default function TournamentMatchBoard({
   const firstRound = sections[0]?.slots ?? [];
 
   switch (draw.format) {
-    case "single_elimination": {
-      const rounds = knockoutRoundsFromDraw(draw);
+    case "single_elimination":
+    case "groups_playoff": {
+      const format = draw.format;
+      const grouped = format === "groups_playoff";
+      const spots = settings.playoffSpots ?? 0;
+      const awaitingPlayoff = grouped && !draw.playoffSections;
+      const rounds =
+        awaitingPlayoff && spots > 1 && spots <= entrants.length
+          ? buildKnockoutRounds(
+              Array.from({ length: spots / 2 }, () => ({
+                entrants: [null, null],
+                bye: false,
+              })),
+            )
+          : knockoutRoundsFromDraw(draw);
       const championId = rounds.at(-1)?.[0]?.winnerId;
-      return (
+      const bracket = (
         <section className="match-panel">
-          <h3>Llave de eliminación</h3>
+          <h3>{grouped ? "Llave de playoff" : "Llave de eliminación"}</h3>
+          {awaitingPlayoff && (
+            <p className="match-note">
+              La llave se completa después de la fase de grupos.
+            </p>
+          )}
           {settings.status === "finished" && (
             <p role="status">Torneo finalizado.</p>
           )}
@@ -404,45 +430,33 @@ export default function TournamentMatchBoard({
             rounds={rounds}
             entrantsById={entrantsById}
             onDecision={onDecision}
+            format={format}
           />
         </section>
       );
-    }
-    case "groups_playoff": {
-      const spots = settings.playoffSpots ?? 0;
-      return (
+      return grouped ? (
         <div className="match-groups-playoff">
-          <section>
-            <h3>Fase de grupos</h3>
-            <div className="match-groups">
-              {sections.map(({ title, slots }) => (
-                <EntrantTable
-                  key={title}
-                  entrants={slots.flatMap(({ entrants }) => entrants)}
-                  caption={title}
-                  teamTournament={teamTournament}
-                />
-              ))}
-            </div>
-          </section>
-          <section className="match-panel">
-            <h3>Llave de playoff</h3>
-            <p className="match-note">
-              La llave se completa después de la fase de grupos.
-            </p>
-            {spots > 1 && spots <= entrants.length && (
-              <Bracket
-                rounds={buildKnockoutRounds(
-                  Array.from({ length: spots / 2 }, () => ({
-                    entrants: [null, null],
-                    bye: false,
-                  })),
-                )}
-                entrantsById={entrantsById}
-              />
-            )}
-          </section>
+          {draw.groupFixtures && sections.length > 0 ? (
+            <GroupStage draw={draw} spots={spots} actions={groupActions} />
+          ) : (
+            <section>
+              <h3>Fase de grupos</h3>
+              <div className="match-groups">
+                {sections.map(({ title, slots }) => (
+                  <EntrantTable
+                    key={title}
+                    entrants={slots.flatMap(({ entrants }) => entrants)}
+                    caption={title}
+                    teamTournament={teamTournament}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {bracket}
         </div>
+      ) : (
+        bracket
       );
     }
     case "swiss":

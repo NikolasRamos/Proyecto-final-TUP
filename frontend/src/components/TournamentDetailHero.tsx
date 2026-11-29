@@ -40,7 +40,10 @@ function DrawPreview({ draw }: { draw: TournamentInitialDraw }) {
   const nameOf = (id: number | null) =>
     id === null ? "Por definir" : (names.get(id) ?? `Inscripción #${id}`);
 
-  if (draw.format === "single_elimination") {
+  if (
+    draw.format === "single_elimination" ||
+    (draw.format === "groups_playoff" && draw.playoffSections)
+  ) {
     const rounds = knockoutRoundsFromDraw(draw);
     if (!rounds.length) return <p>El sorteo no tiene cruces.</p>;
 

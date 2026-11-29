@@ -4,6 +4,7 @@ import { MIN_PARTICIPANTS_BY_FORMAT } from "../../shared/tournament-format-rules
 import Team from "../models/Team.js";
 import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import TournamentRegistration from "../models/TournamentRegistration.js";
+import { withGroupFixtures } from "../strategies/tournament-formats/groups-playoff-fixtures.js";
 import { withLeagueFixture } from "../strategies/tournament-formats/league-fixture.js";
 import { getTournamentFormatStrategy } from "../strategies/tournament-formats/tournament-format-strategy.registry.js";
 import { listActiveIndividualRegistrations } from "./individual-registrations.service.js";
@@ -20,7 +21,10 @@ export async function getTournamentInitialDraw(tournamentId, transaction) {
     transaction,
   });
   return saved
-    ? { ...withLeagueFixture(saved.draw), createdAt: saved.createdAt }
+    ? {
+        ...withGroupFixtures(withLeagueFixture(saved.draw)),
+        createdAt: saved.createdAt,
+      }
     : null;
 }
 

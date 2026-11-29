@@ -5,7 +5,14 @@ import type {
 import type {
   LeagueResult,
   LeagueResultDecision,
+  FixtureSection,
 } from "../../../shared/league-results.ts";
+import type {
+  GroupMatchDecision,
+  GroupMatchResult,
+  GroupTieBreak,
+  PlayoffDecision,
+} from "../../../shared/groups-playoff.ts";
 import type {
   SwissTieBreak,
   SwissTieBreakDecision,
@@ -22,6 +29,10 @@ export type TournamentInitialDraw = {
   createdAt: string;
   results?: ScoredMatchResult[];
   leagueResults?: LeagueResult[];
+  groupFixtures?: FixtureSection[][];
+  groupResults?: GroupMatchResult[];
+  groupTieBreaks?: GroupTieBreak[];
+  playoffSections?: FixtureSection[];
   swissTieBreaks?: SwissTieBreak[];
 } & (
   | {
@@ -76,6 +87,30 @@ export function updateSwissTieBreak(
 ) {
   return apiPatch<{ data: TournamentInitialDraw }, SwissTieBreakDecision>(
     `/api/tournaments/${tournamentId}/draw/swiss-tie-breaks`,
+    decision,
+    token,
+  );
+}
+
+export function updateGroupResult(
+  tournamentId: number,
+  decision: GroupMatchDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, GroupMatchDecision>(
+    `/api/tournaments/${tournamentId}/draw/group-results`,
+    decision,
+    token,
+  );
+}
+
+export function generateGroupPlayoff(
+  tournamentId: number,
+  decision: PlayoffDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, PlayoffDecision>(
+    `/api/tournaments/${tournamentId}/draw/playoff`,
     decision,
     token,
   );
