@@ -5,6 +5,7 @@ import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import app from "../app.js";
+import { setKnockoutResult } from "../services/knockout-results.service.js";
 import { setLeagueResult } from "../services/league-results.service.js";
 import {
   createTournament,
@@ -16,6 +17,10 @@ import {
 } from "../services/tournaments.service.js";
 
 const authenticatedRequest = useAuthenticatedRequests(app, "administrador");
+
+vi.mock("../services/knockout-results.service.js", () => ({
+  setKnockoutResult: vi.fn(),
+}));
 
 vi.mock("../services/league-results.service.js", () => ({
   setLeagueResult: vi.fn(),
@@ -899,6 +904,51 @@ describe("PATCH /api/tournaments/:id/status", () => {
     expect(response.status).toBe(500);
     expect(response.body).toEqual({
       message: "No se pudo actualizar el estado del torneo",
+    });
+  });
+});
+
+describe("PATCH /api/tournaments/:id/draw/results", () => {
+  const match = {
+    roundIndex: 0,
+    matchIndex: 0,
+    entrantIds: [21, 22],
+    expectedWinnerId: null,
+    winnerId: 21,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("exige puntajes enteros no negativos al registrar un ganador nuevo", async () => {
+    for (const payload of [
+      match,
+      { ...match, score: [-1, 0] },
+      { ...match, score: [1.5, 0] },
+    ]) {
+      const response = await authenticatedRequest()
+        .patch("/api/tournaments/101/draw/results")
+        .send(payload);
+      expect(response.status).toBe(400);
+    }
+    expect(setKnockoutResult).not.toHaveBeenCalled();
+  });
+
+  it("normaliza el motivo de un desempate", async () => {
+    setKnockoutResult.mockResolvedValue({ outcome: "updated", data: {} });
+    const response = await authenticatedRequest()
+      .patch("/api/tournaments/101/draw/results")
+      .send({
+        ...match,
+        score: [0, 0],
+        tieBreakReason: "  Ganó en penales.  ",
+      });
+    expect(response.status).toBe(200);
+    expect(setKnockoutResult).toHaveBeenCalledWith(101, {
+      ...match,
+      score: [0, 0],
+      tieBreakReason: "Ganó en penales.",
     });
   });
 });

@@ -123,7 +123,9 @@
 }
 
 .league-round-select select,
-.league-score-fields input {
+.match-score-fields input,
+.match-tie-break-fields select,
+.match-tie-break-fields textarea {
   min-width: 0;
   padding: 0.35rem 0.5rem;
   border: 1px solid #b3b8c3;
@@ -137,18 +139,25 @@
   margin-top: 0.65rem;
 }
 
-.league-score-fields {
+.match-score-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   margin: 1rem 0;
 }
 
-.league-score-fields label {
+.match-score-fields label,
+.match-tie-break-fields label {
   display: grid;
   gap: 0.35rem;
   overflow-wrap: anywhere;
   font-weight: 700;
+}
+
+.match-tie-break-fields {
+  display: grid;
+  gap: 0.7rem;
+  margin-bottom: 1rem;
 }
 
 .match-table {
@@ -434,7 +443,7 @@
   background: var(--match-accent-surface);
 }
 
-.match-choose-winner,
+.match-score-button,
 .match-undo {
   border: 1px solid var(--match-border);
   border-radius: 0.4rem;
@@ -445,26 +454,49 @@
   cursor: pointer;
 }
 
-.match-choose-winner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
+.match-score-button {
+  justify-self: start;
 }
 
-.match-choose-winner > :last-child,
+.match-score-button,
 .match-undo {
   color: var(--torne-red-dark);
   font-size: 0.78rem;
   font-weight: 750;
 }
 
-.match-choose-winner:hover,
+.match-score-button:hover,
 .match-undo:hover {
   border-color: var(--torne-red-dark);
 }
 .match-winner-label {
   margin-inline-start: 0.35rem;
+}
+
+.match-bracket-entrant {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.match-bracket-score {
+  color: var(--torne-red-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.match-tie-break {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.match-tie-break summary {
+  cursor: pointer;
+}
+
+.match-tie-break p {
+  margin: 0.35rem 0;
+  white-space: pre-wrap;
 }
 
 .match-champion {

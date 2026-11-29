@@ -359,7 +359,7 @@ export default function LeagueMatchBoard({
         >
           <form onSubmit={(event) => void confirm(event)}>
             {action.kind === "score" && (
-              <div className="league-score-fields">
+              <div className="match-score-fields">
                 <label>
                   {action.left}
                   <input

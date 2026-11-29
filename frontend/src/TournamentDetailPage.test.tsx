@@ -151,7 +151,7 @@ describe("TournamentDetailPage", () => {
     });
   });
 
-  it("pide confirmar el ganador, lo lleva a la final y permite deshacerlo", async () => {
+  it("confirma el marcador, lleva al ganador a la final y permite deshacerlo", async () => {
     const prototype = HTMLDialogElement.prototype;
     Object.defineProperties(prototype, {
       showModal: {
@@ -198,7 +198,9 @@ describe("TournamentDetailPage", () => {
       .mockResolvedValueOnce({
         data: {
           ...draw,
-          results: [{ roundIndex: 0, matchIndex: 1, winnerId: 202 }],
+          results: [
+            { roundIndex: 0, matchIndex: 1, winnerId: 202, score: [3, 1] },
+          ],
         },
       })
       .mockResolvedValueOnce({ data: { ...draw, results: [] } });
@@ -206,19 +208,36 @@ describe("TournamentDetailPage", () => {
     const view = renderPage("/tournaments/101/matches");
     try {
       const choose = await screen.findByRole("button", {
-        name: /Marcar ganador a Pumas en Semifinales/,
+        name: "Cargar marcador de Semifinales · cruce 2",
       });
       await user.click(choose);
       const prompt = within(
-        screen.getByRole("dialog", { name: /Confirmar ganador/ }),
+        screen.getByRole("dialog", { name: "Cargar marcador" }),
       );
-      expect(prompt.getByText("Pumas")).toBeInTheDocument();
+      expect(
+        prompt.getByRole("spinbutton", { name: "Puntos de Pumas" }),
+      ).toBeInTheDocument();
       await user.click(prompt.getByRole("button", { name: "Cancelar" }));
       expect(updateKnockoutResult).not.toHaveBeenCalled();
 
       await user.click(choose);
+      const scoring = within(
+        screen.getByRole("dialog", { name: "Cargar marcador" }),
+      );
+      await user.type(
+        scoring.getByRole("spinbutton", { name: "Puntos de Pumas" }),
+        "3",
+      );
+      await user.type(
+        scoring.getByRole("spinbutton", { name: "Puntos de Lobos" }),
+        "1",
+      );
+      expect(scoring.getByRole("status")).toHaveTextContent(
+        "Avanza Pumas al confirmar.",
+      );
+      expect(updateKnockoutResult).not.toHaveBeenCalled();
       await user.click(
-        screen.getByRole("button", { name: "Confirmar ganador" }),
+        scoring.getByRole("button", { name: "Confirmar resultado" }),
       );
       expect(updateKnockoutResult).toHaveBeenCalledWith(
         101,
@@ -226,6 +245,7 @@ describe("TournamentDetailPage", () => {
           roundIndex: 0,
           matchIndex: 1,
           winnerId: 202,
+          score: [3, 1],
           expectedWinnerId: null,
           entrantIds: [202, 203],
         },
@@ -233,9 +253,10 @@ describe("TournamentDetailPage", () => {
       );
       expect(
         await screen.findByRole("button", {
-          name: "Marcar ganador a Pumas en Final",
+          name: "Cargar marcador de Final",
         }),
       ).toBeInTheDocument();
+      expect(screen.getByLabelText("3 puntos")).toHaveTextContent("3");
       expect(
         screen.queryByRole("button", { name: "Finalizar torneo" }),
       ).not.toBeInTheDocument();
@@ -265,6 +286,115 @@ describe("TournamentDetailPage", () => {
       expect(
         await screen.findByText("Ganador del cruce 2"),
       ).toBeInTheDocument();
+    } finally {
+      view.unmount();
+      Reflect.deleteProperty(prototype, "showModal");
+      Reflect.deleteProperty(prototype, "close");
+    }
+  });
+
+  it("pide elegir ganador y justificar el empate antes de guardar", async () => {
+    const prototype = HTMLDialogElement.prototype;
+    Object.defineProperties(prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+    const user = userEvent.setup();
+    const draw: TournamentInitialDraw = {
+      format: "single_elimination",
+      createdAt: tournament.createdAt,
+      teams: [
+        { id: 201, name: "Halcones" },
+        { id: 202, name: "Pumas" },
+      ],
+      sections: [
+        {
+          title: "Primera ronda",
+          slots: [{ kind: "match", teamIds: [201, 202] }],
+        },
+      ],
+    };
+    vi.mocked(getTournament).mockResolvedValue({
+      data: {
+        ...tournament,
+        modality: "single_elimination",
+        status: "in_progress",
+      },
+    });
+    vi.mocked(getTournamentInitialDraw).mockResolvedValue({ data: draw });
+    vi.mocked(updateKnockoutResult).mockResolvedValue({
+      data: {
+        ...draw,
+        results: [
+          {
+            roundIndex: 0,
+            matchIndex: 0,
+            winnerId: 202,
+            score: [0, 0],
+            tieBreakReason: "Ganó en penales",
+          },
+        ],
+      },
+    });
+    const view = renderPage("/tournaments/101/matches");
+    try {
+      await user.click(
+        await screen.findByRole("button", { name: "Cargar marcador de Final" }),
+      );
+      const dialog = within(
+        screen.getByRole("dialog", { name: "Cargar marcador" }),
+      );
+      await user.type(
+        dialog.getByRole("spinbutton", { name: "Puntos de Halcones" }),
+        "0",
+      );
+      await user.type(
+        dialog.getByRole("spinbutton", { name: "Puntos de Pumas" }),
+        "0",
+      );
+      const confirm = dialog.getByRole("button", {
+        name: "Confirmar resultado",
+      });
+      expect(confirm).toBeDisabled();
+      await user.selectOptions(
+        dialog.getByRole("combobox", { name: "Ganador del desempate" }),
+        "202",
+      );
+      expect(confirm).toBeDisabled();
+      await user.type(
+        dialog.getByRole("textbox", { name: "Motivo del desempate" }),
+        "  Ganó en penales  ",
+      );
+      expect(dialog.getByRole("status")).toHaveTextContent(
+        "Avanza Pumas al confirmar.",
+      );
+      await user.click(confirm);
+      expect(updateKnockoutResult).toHaveBeenCalledWith(
+        101,
+        {
+          roundIndex: 0,
+          matchIndex: 0,
+          entrantIds: [201, 202],
+          expectedWinnerId: null,
+          winnerId: 202,
+          score: [0, 0],
+          tieBreakReason: "Ganó en penales",
+        },
+        testToken,
+      );
+      await user.click(await screen.findByText("Motivo del desempate"));
+      expect(screen.getByText("Ganó en penales")).toBeVisible();
+      expect(screen.getAllByLabelText("0 puntos")).toHaveLength(2);
     } finally {
       view.unmount();
       Reflect.deleteProperty(prototype, "showModal");

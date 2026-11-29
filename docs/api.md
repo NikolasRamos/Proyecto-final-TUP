@@ -251,7 +251,9 @@ en esos lugares. Los IDs individuales identifican inscripciones. El correo de
 la cuenta no forma parte del sorteo.
 
 Cuando se cargan resultados en Eliminación simple, `data.results` enumera los
-ganadores confirmados con `roundIndex`, `matchIndex` y `winnerId`.
+ganadores confirmados con `roundIndex`, `matchIndex` y `winnerId`. Los
+marcadores nuevos incluyen `score` y, si hubo empate, `tieBreakReason`. Los
+ganadores confirmados con la versión anterior siguen siendo válidos.
 
 | Formato | Sorteo inicial |
 | --- | --- |
@@ -262,7 +264,7 @@ ganadores confirmados con `roundIndex`, `matchIndex` y `winnerId`.
 | Free-for-all | Una partida inicial con todas las inscripciones activas. |
 | Gauntlet | Primer duelo y orden de entrada de los demás participantes o equipos. |
 
-### Confirmar o deshacer un ganador
+### Confirmar o deshacer un marcador de Eliminación simple
 
 `PATCH /api/tournaments/:id/draw/results`
 
@@ -270,7 +272,10 @@ El organizador a cargo o un administrador puede actualizar un cruce de
 Eliminación simple mientras el torneo está en curso. Las rondas y cruces se
 numeran desde cero. `entrantIds` contiene los dos identificadores que se
 mostraron al confirmar el cruce, en el mismo orden. `expectedWinnerId`
-indica el resultado que la persona tenía a la vista.
+indica el resultado que la persona tenía a la vista. `score` contiene dos
+enteros no negativos en el mismo orden que `entrantIds`. Con puntajes
+distintos, `winnerId` debe corresponder a quien obtuvo más puntos. Si hay
+empate, elegí uno de los dos IDs y completá `tieBreakReason` con el motivo.
 
 ```json
 {
@@ -278,12 +283,13 @@ indica el resultado que la persona tenía a la vista.
   "matchIndex": 0,
   "entrantIds": [21, 22],
   "expectedWinnerId": null,
-  "winnerId": 21
+  "winnerId": 21,
+  "score": [3, 1]
 }
 ```
 
 Para deshacer, enviá `winnerId: null` y el ID del ganador actual en
-`expectedWinnerId`. El servidor devuelve el sorteo actualizado. Una selección
+`expectedWinnerId`. Omití el marcador y el motivo. El servidor devuelve el sorteo actualizado. Una selección
 desactualizada o un cruce siguiente con resultado responde `409 Conflict`.
 Los pases directos se resuelven automáticamente. El ganador de la final
 aparece en la llave y el torneo conserva el estado `in_progress` para permitir

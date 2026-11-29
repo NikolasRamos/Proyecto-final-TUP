@@ -72,6 +72,8 @@ function DrawPreview({ draw }: { draw: TournamentInitialDraw }) {
                         data-winner={id !== null && id === match.winnerId}
                       >
                         {match.bye && seat === 1 ? "Pase libre" : nameOf(id)}
+                        {match.result?.score &&
+                          ` · ${match.result.score[seat]}`}
                       </li>
                     ))}
                   </ul>

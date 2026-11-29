@@ -4,7 +4,6 @@ import {
   buildKnockoutRounds,
   canUndoKnockoutResult,
   knockoutRoundsFromDraw,
-  type KnockoutDecision,
   type KnockoutMatch,
 } from "../../../shared/knockout-bracket.ts";
 import type { TournamentInitialDraw } from "../api/matches.api";
@@ -80,8 +79,11 @@ function FixtureList({ slots }: { slots: Slot[] }) {
 }
 
 export interface KnockoutSelection {
-  decision: KnockoutDecision;
-  name: string;
+  roundIndex: number;
+  matchIndex: number;
+  entrantIds: [number, number];
+  entrantNames: [string, string];
+  winnerId: number | null;
   matchLabel: string;
 }
 
@@ -132,6 +134,8 @@ function Bracket({
 }) {
   if (!rounds.length) return null;
   const firstRound = rounds[0];
+  const nameOf = (id: number) =>
+    entrantsById.get(id)?.name ?? `Inscripción #${id}`;
 
   return (
     <RoundScroll label="Llave eliminatoria" multiple={rounds.length > 1}>
@@ -143,7 +147,7 @@ function Bracket({
           <section className="match-bracket-round" key={index}>
             <h4>{roundTitle(round.length)}</h4>
             <ol className="match-bracket-slots">
-              {round.map(({ entrants, bye, winnerId }, matchIndex) => {
+              {round.map(({ entrants, bye, winnerId, result }, matchIndex) => {
                 const [left, right] = entrants;
                 const matchLabel =
                   round.length > 1
@@ -151,17 +155,14 @@ function Bracket({
                     : roundTitle(round.length);
                 const ready =
                   onDecision && !bye && left !== null && right !== null;
-                function choose(nextWinnerId: number | null, name: string) {
+                function selectMatch() {
                   if (!onDecision || left === null || right === null) return;
                   onDecision({
-                    decision: {
-                      roundIndex: index,
-                      matchIndex,
-                      winnerId: nextWinnerId,
-                      expectedWinnerId: winnerId,
-                      entrantIds: [left, right],
-                    },
-                    name,
+                    roundIndex: index,
+                    matchIndex,
+                    entrantIds: [left, right],
+                    entrantNames: [nameOf(left), nameOf(right)],
+                    winnerId,
                     matchLabel,
                   });
                 }
@@ -184,46 +185,54 @@ function Bracket({
                               ? index === 0
                                 ? "Por clasificar"
                                 : `Ganador del cruce ${2 * matchIndex + side + 1}`
-                              : (entrantsById.get(entrantId)?.name ??
-                                `Inscripción #${entrantId}`);
-                          if (
-                            ready &&
-                            winnerId === null &&
-                            entrantId !== null
-                          ) {
-                            return (
-                              <button
-                                key={side}
-                                className="match-choose-winner"
-                                type="button"
-                                aria-label={`Marcar ganador a ${label} en ${matchLabel}`}
-                                onClick={() => choose(entrantId, label)}
-                              >
-                                <span>{label}</span>
-                                <span>Elegir</span>
-                              </button>
-                            );
-                          }
+                              : nameOf(entrantId);
                           return (
-                            <span
-                              key={side}
-                              className={
-                                entrantId === null ? "match-pending" : undefined
-                              }
-                            >
-                              {label}
-                              {!bye &&
-                                entrantId !== null &&
-                                entrantId === winnerId && (
-                                  <span className="match-tag match-tag-accent match-winner-label">
-                                    Ganador
-                                  </span>
-                                )}
+                            <span key={side} className="match-bracket-entrant">
+                              <span
+                                className={
+                                  entrantId === null
+                                    ? "match-pending"
+                                    : undefined
+                                }
+                              >
+                                {label}
+                                {!bye &&
+                                  entrantId !== null &&
+                                  entrantId === winnerId && (
+                                    <span className="match-tag match-tag-accent match-winner-label">
+                                      Ganador
+                                    </span>
+                                  )}
+                              </span>
+                              {result?.score && (
+                                <strong
+                                  className="match-bracket-score"
+                                  aria-label={`${result.score[side]} puntos`}
+                                >
+                                  {result.score[side]}
+                                </strong>
+                              )}
                             </span>
                           );
                         },
                       )}
                       {bye && <span className="match-tag">Pasa de ronda</span>}
+                      {result?.tieBreakReason && (
+                        <details className="match-tie-break">
+                          <summary>Motivo del desempate</summary>
+                          <p>{result.tieBreakReason}</p>
+                        </details>
+                      )}
+                      {ready && winnerId === null && (
+                        <button
+                          className="match-score-button"
+                          type="button"
+                          aria-label={`Cargar marcador de ${matchLabel}`}
+                          onClick={selectMatch}
+                        >
+                          Cargar marcador
+                        </button>
+                      )}
                       {ready &&
                         winnerId !== null &&
                         (canUndoKnockoutResult(rounds, index, matchIndex) ? (
@@ -231,13 +240,7 @@ function Bracket({
                             className="match-undo"
                             type="button"
                             aria-label={`Deshacer resultado de ${matchLabel}`}
-                            onClick={() =>
-                              choose(
-                                null,
-                                entrantsById.get(winnerId)?.name ??
-                                  `Inscripción #${winnerId}`,
-                              )
-                            }
+                            onClick={selectMatch}
                           >
                             Deshacer resultado
                           </button>

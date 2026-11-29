@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import type { KnockoutDecision } from "../../../shared/knockout-bracket.ts";
 import { ApiError } from "../api/client";
 import { updateKnockoutResult, updateLeagueResult } from "../api/matches.api";
 import { updateTournamentStatus } from "../api/tournaments.api";
@@ -36,19 +37,15 @@ function InitialDrawView({
   );
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function confirmResult() {
+  async function confirmResult(decision: KnockoutDecision) {
     if (!selection || !managerToken || saving) return;
     setSaving(true);
     setResultError(null);
     try {
-      const { data } = await updateKnockoutResult(
-        id,
-        selection.decision,
-        managerToken,
-      );
+      const { data } = await updateKnockoutResult(id, decision, managerToken);
       replaceDraw(data);
       setNotice(
-        selection.decision.winnerId === null
+        decision.winnerId === null
           ? "Resultado deshecho."
           : "Ganador guardado.",
       );
@@ -138,7 +135,7 @@ function InitialDrawView({
           saving={saving}
           error={resultError}
           onCancel={() => setSelection(null)}
-          onConfirm={() => void confirmResult()}
+          onConfirm={(decision) => void confirmResult(decision)}
           onRefresh={() => {
             setSelection(null);
             reload();

@@ -4,6 +4,7 @@ import { Op } from "sequelize";
 import Tournament from "../models/Tournament.js";
 import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import User from "../models/user.js";
+import { setKnockoutResult } from "../services/knockout-results.service.js";
 import { setLeagueResult } from "../services/league-results.service.js";
 import { getTournamentInitialDraw } from "../services/tournament-initial-draws.service.js";
 import {
@@ -445,6 +446,78 @@ describe("tournaments service", () => {
       outcome: "conflict",
     });
     expect(saved.draw.sections[0]).toEqual(first);
+  });
+
+  it("valida el ganador según el marcador y guarda el motivo de un desempate", async () => {
+    const draw = {
+      format: "single_elimination",
+      teams: [
+        { id: 11, name: "Pumas" },
+        { id: 12, name: "Halcones" },
+      ],
+      sections: [
+        {
+          title: "Primera ronda",
+          slots: [{ kind: "match", teamIds: [11, 12] }],
+        },
+      ],
+    };
+    const saved = {
+      draw,
+      createdAt: new Date(),
+      update: vi.fn(async ({ draw: updated }) => {
+        saved.draw = updated;
+      }),
+    };
+    Tournament.findByPk.mockResolvedValue({
+      status: "in_progress",
+      modality: "single_elimination",
+    });
+    TournamentInitialDraw.findByPk.mockResolvedValue(saved);
+    const match = {
+      roundIndex: 0,
+      matchIndex: 0,
+      entrantIds: [11, 12],
+      expectedWinnerId: null,
+    };
+    await expect(
+      setKnockoutResult(101, { ...match, winnerId: 12, score: [3, 1] }),
+    ).resolves.toMatchObject({ outcome: "invalid_score" });
+    await expect(
+      setKnockoutResult(101, { ...match, winnerId: 12, score: [0, 0] }),
+    ).resolves.toMatchObject({ outcome: "invalid_score" });
+    expect(saved.update).not.toHaveBeenCalled();
+
+    const scored = {
+      ...match,
+      winnerId: 12,
+      score: [0, 0],
+      tieBreakReason: "Ganó en penales",
+    };
+    await expect(setKnockoutResult(101, scored)).resolves.toMatchObject({
+      outcome: "updated",
+    });
+    await expect(setKnockoutResult(101, scored)).resolves.toMatchObject({
+      outcome: "updated",
+    });
+    expect(saved.update).toHaveBeenCalledTimes(1);
+    expect(saved.draw.results).toEqual([
+      {
+        roundIndex: 0,
+        matchIndex: 0,
+        winnerId: 12,
+        score: [0, 0],
+        tieBreakReason: "Ganó en penales",
+      },
+    ]);
+    await expect(
+      setKnockoutResult(101, {
+        ...match,
+        winnerId: null,
+        expectedWinnerId: 12,
+      }),
+    ).resolves.toMatchObject({ outcome: "updated" });
+    expect(saved.draw.results).toEqual([]);
   });
 
   it("cierra una Eliminación simple ya jugada cuando la final tiene un ganador válido", async () => {
