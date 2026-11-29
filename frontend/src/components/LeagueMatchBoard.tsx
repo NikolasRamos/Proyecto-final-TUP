@@ -266,16 +266,9 @@ export default function LeagueMatchBoard({
               aria-label={`Cruces de ${round.title}`}
             >
               {round.slots.map((slot, matchIndex) => {
+                if (slot.kind !== "match") return null;
                 const [leftId, rightId] = slotIds(slot);
                 const left = nameOf(leftId);
-                if (slot.kind === "bye") {
-                  return (
-                    <li key={matchIndex} className="match-free">
-                      <strong>{left}</strong>
-                      <span className="match-tag">Libre</span>
-                    </li>
-                  );
-                }
                 const right = nameOf(rightId);
                 const score =
                   scores.get(leagueMatchKey(roundIndex, matchIndex)) ?? null;

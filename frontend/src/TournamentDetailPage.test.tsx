@@ -823,8 +823,8 @@ describe("TournamentDetailPage", () => {
           {
             title: "Fecha 1",
             slots: [
-              { kind: "match", teamIds: [201, 202] },
               { kind: "bye", teamIds: [203] },
+              { kind: "match", teamIds: [201, 202] },
             ],
           },
         ],
@@ -854,7 +854,8 @@ describe("TournamentDetailPage", () => {
     );
     expect(await within(summary).findByText("Halcones")).toBeInTheDocument();
     expect(within(summary).getByText("Pumas")).toBeInTheDocument();
-    expect(within(summary).getByText("Pase libre")).toBeInTheDocument();
+    expect(within(summary).queryByText("Pase libre")).not.toBeInTheDocument();
+    expect(within(summary).queryByText("Lobos")).not.toBeInTheDocument();
     expect(
       Array.from(summary.querySelectorAll("time"), (date) => date.dateTime),
     ).toEqual(["2026-11-05", "2026-12-10"]);
@@ -869,13 +870,17 @@ describe("TournamentDetailPage", () => {
     const board = within(
       await screen.findByRole("region", { name: "Partidas" }),
     );
+    const table = await board.findByRole("table", {
+      name: "Tabla de posiciones",
+    });
     expect(
-      await board.findByRole("table", { name: "Tabla de posiciones" }),
+      within(table).getByRole("rowheader", { name: "Lobos" }),
     ).toBeInTheDocument();
-    expect(board.getByText("Libre").closest("li")).toHaveTextContent("Lobos");
-    expect(board.getByText("vs.").closest("li")).toHaveTextContent(
-      /Halcones.*Pumas/,
+    const fixtures = within(
+      board.getByRole("list", { name: "Cruces de Fecha 1" }),
     );
+    expect(fixtures.getAllByRole("listitem")).toHaveLength(1);
+    expect(fixtures.getByRole("listitem")).toHaveTextContent(/Halcones.*Pumas/);
   });
 
   it("muestra el avance de la llave y la lista del sorteo individual", async () => {
@@ -1014,8 +1019,8 @@ describe("TournamentDetailPage", () => {
       ].map(([left, right, free], index) => ({
         title: `Fecha ${index + 1}`,
         slots: [
-          { kind: "match", participantIds: [left, right] },
           { kind: "bye", participantIds: [free] },
+          { kind: "match", participantIds: [left, right] },
         ],
       })),
     };
@@ -1077,6 +1082,11 @@ describe("TournamentDetailPage", () => {
         screen.queryByRole("button", { name: "Finalizar liga" }),
       ).not.toBeInTheDocument();
       await record("Alex", "Bela", [2, 0]);
+      expect(updateLeagueResult).toHaveBeenCalledWith(
+        101,
+        { roundIndex: 0, matchIndex: 1, score: [2, 0], expectedScore: null },
+        testToken,
+      );
       expect(dates).toHaveValue("1");
       expect(alexPoints()).toHaveTextContent("3");
 

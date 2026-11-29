@@ -109,25 +109,34 @@ function DrawPreview({ draw }: { draw: TournamentInitialDraw }) {
       {columns.map(({ title, slots }, columnIndex) => (
         <div className="draw-preview-column" key={columnIndex}>
           <span className="draw-preview-label">{title}</span>
-          {slots.slice(0, 2).map((slot, index) => {
-            const ids = "teamIds" in slot ? slot.teamIds : slot.participantIds;
-            const score = leagueScores.get(leagueMatchKey(previewRound, index));
-            return (
-              <ul className="draw-preview-card" key={index}>
-                {slot.kind === "queue" && (
-                  <li className="draw-preview-caption">Próximos desafíos</li>
-                )}
-                {ids.slice(0, 3).map((id, seat) => (
-                  <li key={id}>
-                    {nameOf(id)}
-                    {score ? ` · ${score[seat]}` : ""}
-                  </li>
-                ))}
-                {slot.kind === "bye" && <li>Pase libre</li>}
-                {ids.length > 3 && <li>+{ids.length - 3}</li>}
-              </ul>
-            );
-          })}
+          {slots
+            .map((slot, index) => ({ slot, index }))
+            .filter(
+              ({ slot }) => draw.format !== "league" || slot.kind === "match",
+            )
+            .slice(0, 2)
+            .map(({ slot, index }) => {
+              const ids =
+                "teamIds" in slot ? slot.teamIds : slot.participantIds;
+              const score = leagueScores.get(
+                leagueMatchKey(previewRound, index),
+              );
+              return (
+                <ul className="draw-preview-card" key={index}>
+                  {slot.kind === "queue" && (
+                    <li className="draw-preview-caption">Próximos desafíos</li>
+                  )}
+                  {ids.slice(0, 3).map((id, seat) => (
+                    <li key={id}>
+                      {nameOf(id)}
+                      {score ? ` · ${score[seat]}` : ""}
+                    </li>
+                  ))}
+                  {slot.kind === "bye" && <li>Pase libre</li>}
+                  {ids.length > 3 && <li>+{ids.length - 3}</li>}
+                </ul>
+              );
+            })}
         </div>
       ))}
     </div>
