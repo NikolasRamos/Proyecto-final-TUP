@@ -293,11 +293,21 @@ export default function TournamentsPage({
 
   async function submitOrganizerRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!sessionToken || submittingRequest) return;
+    if (!sessionToken || submittingRequest || requestState === "pending") return;
     setSubmittingRequest(true);
     setRequestError("");
     setRequestFeedback("");
     try {
+      const current = await getMyOrganizerRequest(sessionToken);
+      if (current.state === "pending") {
+        setRequestState("pending");
+        setShowOrganizerForm(false);
+        setOrganizerMessage("");
+        setRequestFeedback(
+          "Ya tenés una solicitud pendiente. Esperá la respuesta de un administrador.",
+        );
+        return;
+      }
       await createOrganizerRequest(organizerMessage.trim(), sessionToken);
       setRequestState("pending");
       setShowOrganizerForm(false);
