@@ -1,7 +1,11 @@
 import { Op } from "sequelize";
 
+import { isLeagueComplete } from "../../shared/league-results.js";
 import Tournament from "../models/Tournament.js";
-import { saveTournamentInitialDraw } from "./tournament-initial-draws.service.js";
+import {
+  getTournamentInitialDraw,
+  saveTournamentInitialDraw,
+} from "./tournament-initial-draws.service.js";
 import { withLockedTournament } from "./tournament-transaction.js";
 import { getUserNamesByIds } from "./user-names.service.js";
 
@@ -169,6 +173,16 @@ export function updateTournamentStatus(tournamentId, nextStatus) {
         transaction,
       );
       if (error) return { outcome: "draw_unavailable", message: error };
+    }
+
+    if (nextStatus === "finished" && tournament.modality === "league") {
+      const draw = await getTournamentInitialDraw(tournamentId, transaction);
+      if (!draw || !isLeagueComplete(draw.sections, draw.leagueResults)) {
+        return {
+          outcome: "draw_unavailable",
+          message: "Registrá todos los resultados para finalizar la liga",
+        };
+      }
     }
 
     const updatedTournament = await tournament.update(

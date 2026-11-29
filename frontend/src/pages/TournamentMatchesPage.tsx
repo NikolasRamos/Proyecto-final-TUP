@@ -57,7 +57,13 @@ function MatchesScreen({ id, token }: { id: number; token?: string }) {
       {state.status === "success" && (
         <>
           <h1>{state.tournament.name}</h1>
-          <TournamentMatchesLive tournament={state.tournament} token={token} />
+          <TournamentMatchesLive
+            tournament={state.tournament}
+            token={token}
+            onTournamentUpdated={(tournament) =>
+              setState({ status: "success", tournament })
+            }
+          />
         </>
       )}
     </>

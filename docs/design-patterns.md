@@ -91,6 +91,21 @@ Facade, Observer, Strategy o Command.
 - **Reconsiderar cuando:** las acciones deban procesarse en segundo plano,
   conservar una auditoría detallada o admitir reintentos y deshacer.
 
+## Strategy para completar el calendario de Liga
+
+`LeagueTournamentStrategy` genera todas las fechas con el método de rotación
+de todos contra todos. El servicio de sorteos conserva el contrato común de
+los formatos y reconstruye las ligas anteriores a partir de su primera fecha.
+Así puede reutilizarse el calendario de una liga existente para equipos o
+para inscripciones individuales. El costo es guardar un cruce por cada pareja
+de inscritos y compartir la misma numeración entre el calendario y los
+marcadores.
+
+El tablero calcula la tabla a partir de los marcadores guardados. Al corregir
+o deshacer un marcador, la tabla se vuelve a calcular sin mantener una segunda
+copia de las posiciones en la base. El servidor verifica el cierre y usa
+el bloqueo del torneo para coordinar actualizaciones concurrentes.
+
 ## Posibles usos futuros
 
 Estas posibilidades no representan patrones aplicados. Deben volver a
@@ -98,7 +113,7 @@ evaluarse cuando aparezca el problema correspondiente.
 
 | Patrón   | Posible problema futuro                                          |
 | -------- | ---------------------------------------------------------------- |
-| Strategy | Generar los enfrentamientos específicos de cada formato.         |
+| Strategy | Extender el avance de partidas a más formatos.                  |
 | Factory  | Seleccionar la estrategia correspondiente al formato solicitado. |
 | Observer | Actualizar posiciones, estadísticas y notificaciones.            |
 | Facade   | Coordinar inscripciones con pagos, cupos y aprobaciones.         |

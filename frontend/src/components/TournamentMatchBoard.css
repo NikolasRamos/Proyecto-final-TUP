@@ -94,6 +94,63 @@
 .match-table-wrap {
   overflow: hidden;
 }
+
+.league-table-wrap {
+  overflow-x: auto;
+}
+
+.league-table-wrap .match-table :is(td, th:not(:first-child)) {
+  padding-inline: 0.5rem;
+  white-space: nowrap;
+}
+
+.league-round-heading,
+.league-round-select,
+.league-fixture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.8rem;
+}
+
+.league-round-heading {
+  justify-content: space-between;
+}
+
+.league-round-select {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.league-round-select select,
+.league-score-fields input {
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #b3b8c3;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: inherit;
+}
+
+.league-fixture-actions {
+  justify-content: flex-end;
+  margin-top: 0.65rem;
+}
+
+.league-score-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.league-score-fields label {
+  display: grid;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
 .match-table {
   width: 100%;
   border-collapse: collapse;

@@ -4,6 +4,7 @@ import { MIN_PARTICIPANTS_BY_FORMAT } from "../../shared/tournament-format-rules
 import Team from "../models/Team.js";
 import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import TournamentRegistration from "../models/TournamentRegistration.js";
+import { withLeagueFixture } from "../strategies/tournament-formats/league-fixture.js";
 import { getTournamentFormatStrategy } from "../strategies/tournament-formats/tournament-format-strategy.registry.js";
 import { listActiveIndividualRegistrations } from "./individual-registrations.service.js";
 
@@ -14,9 +15,13 @@ function shuffle(entries) {
   }
 }
 
-export async function getTournamentInitialDraw(tournamentId) {
-  const saved = await TournamentInitialDraw.findByPk(tournamentId);
-  return saved ? { ...saved.draw, createdAt: saved.createdAt } : null;
+export async function getTournamentInitialDraw(tournamentId, transaction) {
+  const saved = await TournamentInitialDraw.findByPk(tournamentId, {
+    transaction,
+  });
+  return saved
+    ? { ...withLeagueFixture(saved.draw), createdAt: saved.createdAt }
+    : null;
 }
 
 async function listRegisteredTeams(tournamentId, transaction) {

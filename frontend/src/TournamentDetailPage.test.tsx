@@ -15,7 +15,9 @@ import {
 import IndividualRegistrationsPanel from "./components/IndividualRegistrationsPanel";
 import {
   getTournamentInitialDraw,
+  type TournamentInitialDraw,
   updateKnockoutResult,
+  updateLeagueResult,
 } from "./api/matches.api";
 import {
   listTournamentRegistrations,
@@ -40,6 +42,7 @@ vi.mock("./auth/AuthProvider", async () => {
 vi.mock("./api/matches.api", () => ({
   getTournamentInitialDraw: vi.fn(),
   updateKnockoutResult: vi.fn(),
+  updateLeagueResult: vi.fn(),
 }));
 vi.mock("./api/individual-registrations.api", () => ({
   getIndividualRegistrations: vi.fn(),
@@ -867,7 +870,7 @@ describe("TournamentDetailPage", () => {
       await screen.findByRole("region", { name: "Partidas" }),
     );
     expect(
-      await board.findByRole("table", { name: "Tabla inicial" }),
+      await board.findByRole("table", { name: "Tabla de posiciones" }),
     ).toBeInTheDocument();
     expect(board.getByText("Libre").closest("li")).toHaveTextContent("Lobos");
     expect(board.getByText("vs.").closest("li")).toHaveTextContent(
@@ -971,6 +974,157 @@ describe("TournamentDetailPage", () => {
     expect(
       screen.getByRole("link", { name: /Volver al detalle/ }),
     ).toHaveAttribute("href", "/tournaments/101");
+  });
+
+  it("avanza una liga individual y muestra su tabla final al cerrarla", async () => {
+    const prototype = HTMLDialogElement.prototype;
+    Object.defineProperties(prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+    const user = userEvent.setup();
+    const league = {
+      ...tournament,
+      isTeamTournament: false,
+      status: "in_progress" as const,
+    };
+    vi.mocked(getTournament).mockResolvedValue({ data: league });
+    const draw: TournamentInitialDraw = {
+      format: "league",
+      createdAt: "2026-11-05T10:00:00Z",
+      participants: [
+        { id: 21, name: "Alex" },
+        { id: 22, name: "Bela" },
+        { id: 23, name: "Cristi" },
+      ],
+      sections: [
+        [21, 22, 23],
+        [23, 21, 22],
+        [22, 23, 21],
+      ].map(([left, right, free], index) => ({
+        title: `Fecha ${index + 1}`,
+        slots: [
+          { kind: "match", participantIds: [left, right] },
+          { kind: "bye", participantIds: [free] },
+        ],
+      })),
+    };
+    vi.mocked(getTournamentInitialDraw).mockResolvedValue({ data: draw });
+    vi.mocked(updateLeagueResult).mockImplementation(async (_id, decision) => {
+      const { roundIndex, matchIndex, score } = decision;
+      draw.leagueResults = (draw.leagueResults ?? []).filter(
+        (item) =>
+          item.roundIndex !== roundIndex || item.matchIndex !== matchIndex,
+      );
+      if (score) draw.leagueResults.push({ roundIndex, matchIndex, score });
+      return { data: { ...draw } };
+    });
+    vi.mocked(updateTournamentStatus).mockResolvedValue({
+      message: "Liga finalizada",
+      data: { ...league, status: "finished" },
+    });
+
+    const view = renderPage("/tournaments/101/matches");
+    try {
+      const dates = await screen.findByRole("combobox", {
+        name: "Elegir fecha",
+      });
+      const positions = within(
+        screen.getByRole("table", { name: "Tabla de posiciones" }),
+      );
+      const alexPoints = () =>
+        within(positions.getByRole("row", { name: /^Alex/ }))
+          .getAllByRole("cell")
+          .at(-1);
+      async function record(
+        left: string,
+        right: string,
+        score: [number, number],
+        editing = false,
+      ) {
+        await user.click(
+          screen.getByRole("button", {
+            name: `${editing ? "Editar" : "Cargar"} marcador de ${left} contra ${right}`,
+          }),
+        );
+        const modal = within(
+          screen.getByRole("dialog", { name: "Confirmar marcador" }),
+        );
+        const scoreInputs = [
+          modal.getByRole("spinbutton", { name: left }),
+          modal.getByRole("spinbutton", { name: right }),
+        ];
+        for (const [index, input] of scoreInputs.entries()) {
+          await user.clear(input);
+          await user.type(input, String(score[index]));
+        }
+        await user.click(
+          modal.getByRole("button", { name: "Guardar resultado" }),
+        );
+      }
+
+      expect(
+        screen.queryByRole("button", { name: "Finalizar liga" }),
+      ).not.toBeInTheDocument();
+      await record("Alex", "Bela", [2, 0]);
+      expect(dates).toHaveValue("1");
+      expect(alexPoints()).toHaveTextContent("3");
+
+      await user.selectOptions(dates, "0");
+      await record("Alex", "Bela", [0, 0], true);
+      expect(alexPoints()).toHaveTextContent("1");
+      await user.click(
+        screen.getByRole("button", {
+          name: "Deshacer resultado de Alex contra Bela",
+        }),
+      );
+      const undo = within(
+        screen.getByRole("dialog", { name: "¿Deshacer resultado?" }),
+      );
+      await user.click(
+        undo.getByRole("button", { name: "Deshacer resultado" }),
+      );
+      expect(alexPoints()).toHaveTextContent("0");
+
+      await record("Alex", "Bela", [2, 0]);
+      await user.selectOptions(dates, "1");
+      await record("Cristi", "Alex", [0, 0]);
+      await user.selectOptions(dates, "2");
+      await record("Bela", "Cristi", [1, 0]);
+      expect(alexPoints()).toHaveTextContent("4");
+
+      await user.click(screen.getByRole("button", { name: "Finalizar liga" }));
+      await user.click(
+        within(
+          screen.getByRole("dialog", { name: "¿Finalizar la liga?" }),
+        ).getByRole("button", { name: "Confirmar cierre" }),
+      );
+      expect(updateTournamentStatus).toHaveBeenCalledWith(
+        101,
+        "finished",
+        testToken,
+      );
+      expect(
+        await screen.findByRole("table", { name: "Tabla final de posiciones" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Editar marcador/ }),
+      ).not.toBeInTheDocument();
+    } finally {
+      view.unmount();
+      Reflect.deleteProperty(prototype, "showModal");
+      Reflect.deleteProperty(prototype, "close");
+    }
   });
 
   it("inscribe un equipo disponible y actualiza el listado", async () => {

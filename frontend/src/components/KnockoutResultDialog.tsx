@@ -1,6 +1,5 @@
-import { useEffect, useId, useRef } from "react";
-
 import type { KnockoutSelection } from "./TournamentMatchBoard";
+import MatchActionDialog from "./MatchActionDialog";
 
 export interface KnockoutResultError {
   message: string;
@@ -22,33 +21,13 @@ export default function KnockoutResultDialog({
   onConfirm: () => void;
   onRefresh: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useId();
-  const description = useId();
   const undoing = selection.decision.winnerId === null;
 
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
-
   return (
-    <dialog
-      ref={dialog}
-      className="match-result-dialog"
-      aria-labelledby={title}
-      aria-describedby={description}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!saving) onCancel();
-      }}
-    >
-      <h3 id={title}>
-        {undoing ? "¿Deshacer resultado?" : "¿Confirmar ganador?"}
-      </h3>
-      <p id={description}>
-        {undoing ? (
+    <MatchActionDialog
+      title={undoing ? "¿Deshacer resultado?" : "¿Confirmar ganador?"}
+      description={
+        undoing ? (
           <>
             El resultado de <strong>{selection.name}</strong> en{" "}
             {selection.matchLabel} se quitará de la llave.
@@ -58,8 +37,12 @@ export default function KnockoutResultDialog({
             Vas a marcar a <strong>{selection.name}</strong> como ganador de{" "}
             {selection.matchLabel}.
           </>
-        )}
-      </p>
+        )
+      }
+      onCancel={() => {
+        if (!saving) onCancel();
+      }}
+    >
       {error && (
         <p className="feedback-message feedback-error" role="alert">
           {error.message}
@@ -93,6 +76,6 @@ export default function KnockoutResultDialog({
           </button>
         )}
       </div>
-    </dialog>
+    </MatchActionDialog>
   );
 }

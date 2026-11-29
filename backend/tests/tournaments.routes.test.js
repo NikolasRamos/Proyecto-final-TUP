@@ -1,9 +1,11 @@
 import { nextTestId } from "./test-id.js";
 
 import { useAuthenticatedRequests } from "./authenticated-request.js";
+import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import app from "../app.js";
+import { setLeagueResult } from "../services/league-results.service.js";
 import {
   createTournament,
   deleteTournament,
@@ -14,6 +16,10 @@ import {
 } from "../services/tournaments.service.js";
 
 const authenticatedRequest = useAuthenticatedRequests(app, "administrador");
+
+vi.mock("../services/league-results.service.js", () => ({
+  setLeagueResult: vi.fn(),
+}));
 
 vi.mock("../services/tournaments.service.js", () => ({
   createTournament: vi.fn(),
@@ -894,6 +900,45 @@ describe("PATCH /api/tournaments/:id/status", () => {
     expect(response.body).toEqual({
       message: "No se pudo actualizar el estado del torneo",
     });
+  });
+});
+
+describe("PATCH /api/tournaments/:id/draw/league-results", () => {
+  const decision = {
+    roundIndex: 0,
+    matchIndex: 1,
+    score: [0, 0],
+    expectedScore: null,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("requiere una sesión para cargar marcadores", async () => {
+    const response = await request(app)
+      .patch("/api/tournaments/101/draw/league-results")
+      .send(decision);
+    expect(response.status).toBe(401);
+    expect(setLeagueResult).not.toHaveBeenCalled();
+  });
+
+  it("acepta un empate sin tantos y rechaza marcadores negativos", async () => {
+    const data = { format: "league", leagueResults: [decision] };
+    setLeagueResult.mockResolvedValue({ outcome: "updated", data });
+
+    const invalid = await authenticatedRequest()
+      .patch("/api/tournaments/101/draw/league-results")
+      .send({ ...decision, score: [-1, 0] });
+    expect(invalid.status).toBe(400);
+    expect(setLeagueResult).not.toHaveBeenCalled();
+
+    const saved = await authenticatedRequest()
+      .patch("/api/tournaments/101/draw/league-results")
+      .send(decision);
+    expect(saved.status).toBe(200);
+    expect(saved.body.data).toEqual(data);
+    expect(setLeagueResult).toHaveBeenCalledWith(101, decision);
   });
 });
 

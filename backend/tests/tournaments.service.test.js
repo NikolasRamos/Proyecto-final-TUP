@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Op } from "sequelize";
 
 import Tournament from "../models/Tournament.js";
+import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import User from "../models/user.js";
+import { setLeagueResult } from "../services/league-results.service.js";
+import { getTournamentInitialDraw } from "../services/tournament-initial-draws.service.js";
 import {
   createTournament,
   deleteTournament,
@@ -22,6 +25,10 @@ vi.mock("../models/Tournament.js", () => ({
 
 vi.mock("../models/user.js", () => ({
   default: { findAll: vi.fn() },
+}));
+
+vi.mock("../models/TournamentInitialDraw.js", () => ({
+  default: { findByPk: vi.fn() },
 }));
 
 const { transaction, lock } = vi.hoisted(() => {
@@ -349,6 +356,97 @@ describe("tournaments service", () => {
     });
   });
 
+  it("mantiene la primera fecha al cargar, corregir y cerrar una Liga preexistente", async () => {
+    const createdAt = new Date("2026-11-20T12:00:00Z");
+    const first = {
+      title: "Fecha 1",
+      slots: [
+        { kind: "bye", participantIds: [31] },
+        { kind: "match", participantIds: [32, 33] },
+      ],
+    };
+    const saved = {
+      createdAt,
+      draw: { format: "league", sections: [first], participants: [] },
+      update: vi.fn(async ({ draw }) => {
+        saved.draw = draw;
+      }),
+    };
+    const tournament = {
+      modality: "league",
+      status: "in_progress",
+      update: vi.fn(async ({ status }) => {
+        tournament.status = status;
+        return tournament;
+      }),
+    };
+    Tournament.findByPk.mockResolvedValue(tournament);
+    TournamentInitialDraw.findByPk.mockResolvedValue(saved);
+
+    const fixture = await getTournamentInitialDraw(101);
+    expect(fixture.sections[0]).toEqual(first);
+    expect(fixture.sections).toHaveLength(3);
+    expect(saved.update).not.toHaveBeenCalled();
+    expect(await updateTournamentStatus(101, "finished")).toMatchObject({
+      outcome: "draw_unavailable",
+    });
+    expect(tournament.update).not.toHaveBeenCalled();
+
+    const opener = {
+      roundIndex: 0,
+      matchIndex: 1,
+      score: [2, 1],
+      expectedScore: null,
+    };
+    expect(
+      await setLeagueResult(101, { ...opener, matchIndex: 0 }),
+    ).toMatchObject({ outcome: "conflict" });
+    expect(await setLeagueResult(101, opener)).toMatchObject({
+      outcome: "updated",
+    });
+    expect(saved.draw.leagueResults).toEqual([
+      { roundIndex: 0, matchIndex: 1, score: [2, 1] },
+    ]);
+    expect(
+      await setLeagueResult(101, { ...opener, score: [1, 1] }),
+    ).toMatchObject({ outcome: "conflict" });
+    expect(
+      await setLeagueResult(101, {
+        ...opener,
+        score: [1, 1],
+        expectedScore: [2, 1],
+      }),
+    ).toMatchObject({ outcome: "updated" });
+    expect(
+      await setLeagueResult(101, {
+        ...opener,
+        score: null,
+        expectedScore: [1, 1],
+      }),
+    ).toMatchObject({ outcome: "updated" });
+    expect(saved.draw.leagueResults).toEqual([]);
+
+    for (const [roundIndex, { slots }] of fixture.sections.entries()) {
+      const matchIndex = slots.findIndex(({ kind }) => kind === "match");
+      expect(
+        await setLeagueResult(101, {
+          roundIndex,
+          matchIndex,
+          score: [0, 0],
+          expectedScore: null,
+        }),
+      ).toMatchObject({ outcome: "updated" });
+    }
+    expect(await updateTournamentStatus(101, "finished")).toMatchObject({
+      outcome: "updated",
+    });
+    expect(tournament.status).toBe("finished");
+    expect(await setLeagueResult(101, opener)).toMatchObject({
+      outcome: "conflict",
+    });
+    expect(saved.draw.sections[0]).toEqual(first);
+  });
+
   it("rechaza una transicion de estado no permitida", async () => {
     const tournament = {
       status: "finished",
@@ -394,7 +492,10 @@ describe("tournaments service", () => {
     await expect(deleteTournament(101)).resolves.toEqual({
       outcome: "deleted",
     });
-    expect(Tournament.findByPk).toHaveBeenCalledWith(101, { transaction, lock });
+    expect(Tournament.findByPk).toHaveBeenCalledWith(101, {
+      transaction,
+      lock,
+    });
     expect(tournament.destroy).toHaveBeenCalledExactlyOnceWith({ transaction });
   });
 

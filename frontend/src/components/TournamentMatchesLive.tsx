@@ -1,7 +1,8 @@
 import { useState } from "react";
 
 import { ApiError } from "../api/client";
-import { updateKnockoutResult } from "../api/matches.api";
+import { updateKnockoutResult, updateLeagueResult } from "../api/matches.api";
+import { updateTournamentStatus } from "../api/tournaments.api";
 import { useAuthSession } from "../auth/auth-session";
 import { useTournamentDraw } from "../hooks/useTournamentDraw";
 import {
@@ -19,10 +20,12 @@ function InitialDrawView({
   tournament,
   token,
   managerToken,
+  onTournamentUpdated,
 }: {
   tournament: Tournament;
   token?: string;
   managerToken?: string;
+  onTournamentUpdated: (tournament: Tournament) => void;
 }) {
   const { id } = tournament;
   const { state, reload, replaceDraw } = useTournamentDraw(id, token);
@@ -91,11 +94,34 @@ function InitialDrawView({
           draw={state.draw}
           settings={tournament}
           onDecision={
-            managerToken
+            managerToken && tournament.modality === "single_elimination"
               ? (choice) => {
                   setResultError(null);
                   setNotice(null);
                   setSelection(choice);
+                }
+              : undefined
+          }
+          leagueActions={
+            managerToken && tournament.modality === "league"
+              ? {
+                  async saveResult(decision) {
+                    const { data } = await updateLeagueResult(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  async finish() {
+                    const { data } = await updateTournamentStatus(
+                      id,
+                      "finished",
+                      managerToken,
+                    );
+                    onTournamentUpdated(data);
+                  },
+                  refresh: reload,
                 }
               : undefined
           }
@@ -121,15 +147,17 @@ function InitialDrawView({
 export default function TournamentMatchesLive({
   tournament,
   token,
+  onTournamentUpdated,
 }: {
   tournament: Tournament;
   token?: string;
+  onTournamentUpdated: (tournament: Tournament) => void;
 }) {
   const { id, modality, status } = tournament;
   const { session } = useAuthSession();
   const managerToken =
     status === "in_progress" &&
-    modality === "single_elimination" &&
+    (modality === "single_elimination" || modality === "league") &&
     session.status === "signedIn" &&
     (session.user.role === "administrador" ||
       (session.user.role === "organizador" &&
@@ -156,6 +184,7 @@ export default function TournamentMatchesLive({
           tournament={tournament}
           token={token}
           managerToken={managerToken}
+          onTournamentUpdated={onTournamentUpdated}
         />
       ) : (
         <p>El sorteo se realiza al iniciar el torneo.</p>

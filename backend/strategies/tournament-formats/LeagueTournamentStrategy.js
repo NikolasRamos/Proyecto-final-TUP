@@ -1,5 +1,6 @@
 import { MIN_PARTICIPANTS_BY_FORMAT } from "../../../shared/tournament-format-rules.js";
 import TournamentFormatStrategy from "./TournamentFormatStrategy.js";
+import { completeLeagueSections } from "./league-fixture.js";
 import { pairFirstRound } from "./pair-first-round.js";
 
 export const LEAGUE_MIN_PARTICIPANTS = MIN_PARTICIPANTS_BY_FORMAT.league;
@@ -23,6 +24,7 @@ export default class LeagueTournamentStrategy extends TournamentFormatStrategy {
   }
 
   initialDraw(tournament, teamIds) {
-    return { sections: [{ title: "Fecha 1", slots: pairFirstRound(teamIds) }] };
+    const firstSection = { title: "Fecha 1", slots: pairFirstRound(teamIds) };
+    return { sections: completeLeagueSections(firstSection, "teamIds") };
   }
 }

@@ -255,7 +255,7 @@ ganadores confirmados con `roundIndex`, `matchIndex` y `winnerId`.
 
 | Formato | Sorteo inicial |
 | --- | --- |
-| Liga | Cruces de la primera fecha y un participante o equipo libre si el total es impar. |
+| Liga | Calendario de todos contra todos a una vuelta. Con un total impar, cada inscrito tiene una fecha libre. Las ligas anteriores conservan sus cruces de apertura. |
 | Eliminación simple | Primera ronda con pases directos para completar la llave más chica que admite a todos los inscritos. |
 | Grupos + Playoff | Grupos equilibrados dentro del cupo configurado. Debe haber suficientes inscripciones para cubrir los lugares del playoff. |
 | Suizo | Cruces de la primera ronda y un participante o equipo libre si el total es impar. Se comprueba que las inscripciones activas admitan las rondas configuradas. |
@@ -288,6 +288,31 @@ desactualizada o un cruce siguiente con resultado responde `409 Conflict`.
 Los pases directos se resuelven automáticamente. El ganador de la final
 aparece en la llave y el torneo conserva el estado `in_progress` para permitir
 corregir el resultado mientras siga abierto a edición.
+
+### Cargar resultados de Liga
+
+`PATCH /api/tournaments/:id/draw/league-results`
+
+El organizador a cargo o un administrador puede guardar, corregir o deshacer
+el marcador de una Liga en curso. `roundIndex` y `matchIndex` indican la fecha
+y la posición dentro de `slots`, desde cero. `score` contiene dos enteros no
+negativos en el orden del cruce. Usá `null` para deshacer un marcador y
+`expectedScore` para indicar el marcador que estaba visible antes del cambio.
+
+```json
+{ "roundIndex": 0, "matchIndex": 1, "score": [2, 1], "expectedScore": null }
+```
+
+La respuesta devuelve el sorteo actualizado con los marcadores en
+`data.leagueResults`. Una fecha libre o un marcador desactualizado devuelve
+`409 Conflict`. La tabla suma 3, 1 y 0 puntos por victoria, empate y derrota.
+Se ordena por puntos, diferencia de marcador y tantos a favor. Si esos
+criterios coinciden, la tabla no designa un ganador único.
+
+El organizador a cargo o un administrador puede pasar la Liga a `finished`
+desde la ruta de cambio de estado cuando todos los cruces tienen resultado.
+Después del cierre, la tabla queda disponible según los permisos de lectura
+del torneo y se bloquean los cambios de marcadores.
 
 ### Eliminar
 

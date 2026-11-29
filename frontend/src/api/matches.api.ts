@@ -2,6 +2,10 @@ import type {
   KnockoutDecision,
   KnockoutResult,
 } from "../../../shared/knockout-bracket.ts";
+import type {
+  LeagueResult,
+  LeagueResultDecision,
+} from "../../../shared/league-results.ts";
 import type { TournamentModality } from "../types/tournament";
 import { apiGet, apiPatch } from "./client";
 
@@ -13,6 +17,7 @@ export type TournamentInitialDraw = {
   format: TournamentModality;
   createdAt: string;
   results?: KnockoutResult[];
+  leagueResults?: LeagueResult[];
 } & (
   | {
       teams: DrawEntrant[];
@@ -42,6 +47,18 @@ export function updateKnockoutResult(
 ) {
   return apiPatch<{ data: TournamentInitialDraw }, KnockoutDecision>(
     `/api/tournaments/${tournamentId}/draw/results`,
+    decision,
+    token,
+  );
+}
+
+export function updateLeagueResult(
+  tournamentId: number,
+  decision: LeagueResultDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, LeagueResultDecision>(
+    `/api/tournaments/${tournamentId}/draw/league-results`,
     decision,
     token,
   );

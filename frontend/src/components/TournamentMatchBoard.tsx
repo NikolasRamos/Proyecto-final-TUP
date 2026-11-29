@@ -9,6 +9,7 @@ import {
 } from "../../../shared/knockout-bracket.ts";
 import type { TournamentInitialDraw } from "../api/matches.api";
 import type { Tournament } from "../types/tournament";
+import LeagueMatchBoard, { type LeagueBoardActions } from "./LeagueMatchBoard";
 import "./TournamentMatchBoard.css";
 
 type Entrant = { id: number; name: string };
@@ -19,12 +20,10 @@ function EntrantTable({
   entrants,
   caption,
   teamTournament,
-  league = false,
 }: {
   entrants: Entrant[];
   caption: string;
   teamTournament: boolean;
-  league?: boolean;
 }) {
   return (
     <div className="match-table-wrap">
@@ -33,26 +32,12 @@ function EntrantTable({
         <thead>
           <tr>
             <th scope="col">{teamTournament ? "Equipo" : "Participante"}</th>
-            {league && (
-              <>
-                <th scope="col">
-                  <abbr title="Partidas jugadas">PJ</abbr>
-                </th>
-                <th scope="col">Pts.</th>
-              </>
-            )}
           </tr>
         </thead>
         <tbody>
           {entrants.map(({ id, name }) => (
             <tr key={id}>
               <th scope="row">{name}</th>
-              {league && (
-                <>
-                  <td>0</td>
-                  <td>0</td>
-                </>
-              )}
             </tr>
           ))}
         </tbody>
@@ -335,11 +320,23 @@ export default function TournamentMatchBoard({
   draw,
   settings,
   onDecision,
+  leagueActions,
 }: {
   draw: TournamentInitialDraw;
-  settings: BoardSettings;
+  settings: BoardSettings & Partial<Pick<Tournament, "status">>;
   onDecision?: (selection: KnockoutSelection) => void;
+  leagueActions?: LeagueBoardActions;
 }) {
+  if (draw.format === "league") {
+    return (
+      <LeagueMatchBoard
+        draw={draw}
+        actions={leagueActions}
+        finished={settings.status === "finished"}
+      />
+    );
+  }
+
   const teamTournament = "teams" in draw;
   const entrants = teamTournament ? draw.teams : draw.participants;
   const entrantsById = new Map(
@@ -355,24 +352,8 @@ export default function TournamentMatchBoard({
     })),
   }));
   const firstRound = sections[0]?.slots ?? [];
-  const firstTitle = sections[0]?.title;
 
   switch (draw.format) {
-    case "league":
-      return (
-        <div className="match-league">
-          <EntrantTable
-            entrants={entrants}
-            caption="Tabla inicial"
-            teamTournament={teamTournament}
-            league
-          />
-          <section className="match-panel">
-            <h3>{firstTitle ?? "Fecha 1"}</h3>
-            <FixtureList slots={firstRound} />
-          </section>
-        </div>
-      );
     case "single_elimination": {
       const rounds = buildKnockoutRounds(
         knockoutSeedsFromDraw(draw.sections[0]?.slots ?? []),
