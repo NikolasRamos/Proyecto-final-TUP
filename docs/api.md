@@ -250,6 +250,9 @@ Si el torneo es individual, la respuesta usa `participants` y `participantIds`
 en esos lugares. Los IDs individuales identifican inscripciones. El correo de
 la cuenta no forma parte del sorteo.
 
+Cuando se cargan resultados en Eliminación simple, `data.results` enumera los
+ganadores confirmados con `roundIndex`, `matchIndex` y `winnerId`.
+
 | Formato | Sorteo inicial |
 | --- | --- |
 | Liga | Cruces de la primera fecha y un participante o equipo libre si el total es impar. |
@@ -258,6 +261,33 @@ la cuenta no forma parte del sorteo.
 | Suizo | Cruces de la primera ronda y un participante o equipo libre si el total es impar. Se comprueba que las inscripciones activas admitan las rondas configuradas. |
 | Free-for-all | Una partida inicial con todas las inscripciones activas. |
 | Gauntlet | Primer duelo y orden de entrada de los demás participantes o equipos. |
+
+### Confirmar o deshacer un ganador
+
+`PATCH /api/tournaments/:id/draw/results`
+
+El organizador a cargo o un administrador puede actualizar un cruce de
+Eliminación simple mientras el torneo está en curso. Las rondas y cruces se
+numeran desde cero. `entrantIds` contiene los dos identificadores que se
+mostraron al confirmar el cruce, en el mismo orden. `expectedWinnerId`
+indica el resultado que la persona tenía a la vista.
+
+```json
+{
+  "roundIndex": 0,
+  "matchIndex": 0,
+  "entrantIds": [21, 22],
+  "expectedWinnerId": null,
+  "winnerId": 21
+}
+```
+
+Para deshacer, enviá `winnerId: null` y el ID del ganador actual en
+`expectedWinnerId`. El servidor devuelve el sorteo actualizado. Una selección
+desactualizada o un cruce siguiente con resultado responde `409 Conflict`.
+Los pases directos se resuelven automáticamente. El ganador de la final
+aparece en la llave y el torneo conserva el estado `in_progress` para permitir
+corregir el resultado mientras siga abierto a edición.
 
 ### Eliminar
 

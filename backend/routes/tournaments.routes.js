@@ -1,5 +1,6 @@
 import { Router } from "express";
 
+import { setKnockoutResultHandler } from "../controllers/knockout-results.controller.js";
 import {
   createRegistrationHandler,
   listRegistrationsHandler,
@@ -50,6 +51,11 @@ tournamentsRouter.get(
   allowGuest,
   loadCompetitionRole,
   getTournamentInitialDrawHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/results",
+  requireTournamentManager,
+  setKnockoutResultHandler,
 );
 tournamentsRouter.get(
   "/:id/individual-registrations",

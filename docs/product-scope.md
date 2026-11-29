@@ -39,9 +39,10 @@ Cualquier cuenta con sesión puede usar **Mis equipos**, **Solicitudes** y **Not
 - El organizador a cargo y los administradores pueden iniciar torneos individuales o por equipos. El inicio guarda el sorteo según el formato y cierra las inscripciones. El detalle muestra esa distribución y enlaza al tablero del torneo (`/tournaments/:id/matches`). Liga presenta la tabla inicial y la primera fecha. Eliminación simple y Grupos + Playoff presentan llaves. Suizo presenta la primera ronda y las rondas pendientes. Free-for-all reúne a los inscritos en una partida. Gauntlet muestra el duelo inicial y sus desafiantes en orden.
 - Los pedidos e invitaciones pendientes son únicos por cuenta y equipo. La aprobación registra o vincula la membresía.
 - Una cuenta participante puede inscribirse o retirarse de un torneo individual mientras esté abierto. Su inscripción ocupa un cupo y se incluye en el sorteo si sigue activa.
+- En Eliminación simple, el organizador a cargo o un administrador confirma el ganador de cada cruce. La llave ubica al ganador en la ronda siguiente. Se puede deshacer un resultado mientras el cruce siguiente siga pendiente.
 
 ## Funcionalidades pendientes
 
 - Controles de interfaz para finalizar o cancelar torneos.
-- Calendarios completos y generación de las rondas posteriores al sorteo inicial.
-- Carga de resultados, posiciones, estadísticas y reportes con resultados.
+- Calendarios completos y generación de rondas de Liga, Grupos + Playoff, Suizo y Gauntlet.
+- Marcadores, resultados de los demás formatos, posiciones, estadísticas y reportes con resultados.

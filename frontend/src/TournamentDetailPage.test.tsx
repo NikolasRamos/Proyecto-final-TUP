@@ -13,7 +13,10 @@ import {
   setIndividualRegistration,
 } from "./api/individual-registrations.api";
 import IndividualRegistrationsPanel from "./components/IndividualRegistrationsPanel";
-import { getTournamentInitialDraw } from "./api/matches.api";
+import {
+  getTournamentInitialDraw,
+  updateKnockoutResult,
+} from "./api/matches.api";
 import {
   listTournamentRegistrations,
   registerTeamInTournament,
@@ -34,7 +37,10 @@ vi.mock("./auth/AuthProvider", async () => {
   return { default: SignedInTestProvider };
 });
 
-vi.mock("./api/matches.api", () => ({ getTournamentInitialDraw: vi.fn() }));
+vi.mock("./api/matches.api", () => ({
+  getTournamentInitialDraw: vi.fn(),
+  updateKnockoutResult: vi.fn(),
+}));
 vi.mock("./api/individual-registrations.api", () => ({
   getIndividualRegistrations: vi.fn(),
   setIndividualRegistration: vi.fn(),
@@ -97,7 +103,7 @@ const swissTournament = {
 };
 
 function renderPage(path = "/tournaments/101") {
-  render(
+  return render(
     <MemoryRouter initialEntries={[path]}>
       <App />
     </MemoryRouter>,
@@ -140,6 +146,124 @@ describe("TournamentDetailPage", () => {
       data: [],
       pagination: { page: 1, limit: 100, total: 0, totalPages: 0 },
     });
+  });
+
+  it("pide confirmar el ganador, lo lleva a la final y permite deshacerlo", async () => {
+    const prototype = HTMLDialogElement.prototype;
+    Object.defineProperties(prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+    const user = userEvent.setup();
+    const draw = {
+      format: "single_elimination" as const,
+      createdAt: "2026-11-29T11:00:00.000Z",
+      teams: [
+        { id: 201, name: "Halcones" },
+        { id: 202, name: "Pumas" },
+        { id: 203, name: "Lobos" },
+      ],
+      sections: [
+        {
+          title: "Primera ronda",
+          slots: [
+            { kind: "bye" as const, teamIds: [201] },
+            { kind: "match" as const, teamIds: [202, 203] },
+          ],
+        },
+      ],
+    };
+    vi.mocked(getTournament).mockResolvedValue({
+      data: {
+        ...tournament,
+        modality: "single_elimination",
+        status: "in_progress",
+      },
+    });
+    vi.mocked(getTournamentInitialDraw).mockResolvedValue({ data: draw });
+    vi.mocked(updateKnockoutResult)
+      .mockResolvedValueOnce({
+        data: {
+          ...draw,
+          results: [{ roundIndex: 0, matchIndex: 1, winnerId: 202 }],
+        },
+      })
+      .mockResolvedValueOnce({ data: { ...draw, results: [] } });
+
+    const view = renderPage("/tournaments/101/matches");
+    try {
+      const choose = await screen.findByRole("button", {
+        name: /Marcar ganador a Pumas en Semifinales/,
+      });
+      await user.click(choose);
+      const prompt = within(
+        screen.getByRole("dialog", { name: /Confirmar ganador/ }),
+      );
+      expect(prompt.getByText("Pumas")).toBeInTheDocument();
+      await user.click(prompt.getByRole("button", { name: "Cancelar" }));
+      expect(updateKnockoutResult).not.toHaveBeenCalled();
+
+      await user.click(choose);
+      await user.click(
+        screen.getByRole("button", { name: "Confirmar ganador" }),
+      );
+      expect(updateKnockoutResult).toHaveBeenCalledWith(
+        101,
+        {
+          roundIndex: 0,
+          matchIndex: 1,
+          winnerId: 202,
+          expectedWinnerId: null,
+          entrantIds: [202, 203],
+        },
+        testToken,
+      );
+      expect(
+        await screen.findByRole("button", {
+          name: "Marcar ganador a Pumas en Final",
+        }),
+      ).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole("button", {
+          name: /Deshacer resultado de Semifinales/,
+        }),
+      );
+      const undo = within(
+        screen.getByRole("dialog", { name: /Deshacer resultado/ }),
+      );
+      await user.click(
+        undo.getByRole("button", { name: "Deshacer resultado" }),
+      );
+      expect(updateKnockoutResult).toHaveBeenLastCalledWith(
+        101,
+        {
+          roundIndex: 0,
+          matchIndex: 1,
+          winnerId: null,
+          expectedWinnerId: 202,
+          entrantIds: [202, 203],
+        },
+        testToken,
+      );
+      expect(
+        await screen.findByText("Ganador del cruce 2"),
+      ).toBeInTheDocument();
+    } finally {
+      view.unmount();
+      Reflect.deleteProperty(prototype, "showModal");
+      Reflect.deleteProperty(prototype, "close");
+    }
   });
 
   it("muestra todos los datos principales del torneo", async () => {

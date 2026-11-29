@@ -78,6 +78,13 @@ lee las inscripciones activas y guarda el sorteo en la misma transacción que
 inicia el torneo. Los torneos ya iniciados al aplicar la migración conservan
 su estado y pueden carecer de sorteo.
 
+Para Eliminación simple, el documento `draw` también guarda `results`, una
+lista de resultados por ronda y posición. Los IDs apuntan a los inscritos
+guardados en el sorteo. La llave se recalcula a partir de ese sorteo y los
+resultados. El bloqueo de la fila del torneo serializa las confirmaciones y
+los retiros de resultados. Los torneos con sorteos anteriores comienzan con
+la lista de resultados vacía.
+
 ### `tournament_individual_registrations`
 
 La migración `019` registra una inscripción por combinación de torneo y

@@ -1,5 +1,12 @@
 import type { CSSProperties, ReactNode } from "react";
 
+import {
+  buildKnockoutRounds,
+  canUndoKnockoutResult,
+  knockoutSeedsFromDraw,
+  type KnockoutDecision,
+  type KnockoutMatch,
+} from "../../../shared/knockout-bracket.ts";
 import type { TournamentInitialDraw } from "../api/matches.api";
 import type { Tournament } from "../types/tournament";
 import "./TournamentMatchBoard.css";
@@ -86,8 +93,11 @@ function FixtureList({ slots }: { slots: Slot[] }) {
   );
 }
 
-type BracketName = { label: string; pending?: true };
-type BracketMatch = { left: BracketName; right?: BracketName };
+export interface KnockoutSelection {
+  decision: KnockoutDecision;
+  name: string;
+  matchLabel: string;
+}
 
 function RoundScroll({
   label,
@@ -125,28 +135,17 @@ function roundTitle(matches: number) {
   return roundNames[matches] ?? `Ronda de ${matches * 2}`;
 }
 
-function Bracket({ firstRound }: { firstRound: BracketMatch[] }) {
-  if (!firstRound.length) return null;
-  const rounds = [firstRound];
-  let current = firstRound;
-  while (current.length > 1) {
-    const winners = current.map(({ left, right }, index): BracketName =>
-      right
-        ? {
-            label: `Ganador del cruce ${index + 1}`,
-            pending: true,
-          }
-        : left,
-    );
-    current = Array.from(
-      { length: Math.ceil(winners.length / 2) },
-      (_, index) => ({
-        left: winners[index * 2],
-        right: winners[index * 2 + 1],
-      }),
-    );
-    rounds.push(current);
-  }
+function Bracket({
+  rounds,
+  entrantsById,
+  onDecision,
+}: {
+  rounds: KnockoutMatch[][];
+  entrantsById: Map<number, Entrant>;
+  onDecision?: (selection: KnockoutSelection) => void;
+}) {
+  if (!rounds.length) return null;
+  const firstRound = rounds[0];
 
   return (
     <RoundScroll label="Llave eliminatoria" multiple={rounds.length > 1}>
@@ -158,35 +157,113 @@ function Bracket({ firstRound }: { firstRound: BracketMatch[] }) {
           <section className="match-bracket-round" key={index}>
             <h4>{roundTitle(round.length)}</h4>
             <ol className="match-bracket-slots">
-              {round.map(({ left, right }, matchIndex) => (
-                <li
-                  className="match-bracket-slot"
-                  key={matchIndex}
-                  style={{ gridRow: `span ${2 ** index}` }}
-                >
-                  <div className="match-bracket-card">
-                    {round.length > 1 && (
-                      <span className="match-bracket-label">
-                        Cruce {matchIndex + 1}
-                      </span>
-                    )}
-                    <span
-                      className={left.pending ? "match-pending" : undefined}
-                    >
-                      {left.label}
-                    </span>
-                    {right ? (
-                      <span
-                        className={right.pending ? "match-pending" : undefined}
-                      >
-                        {right.label}
-                      </span>
-                    ) : (
-                      <span className="match-tag">Pasa de ronda</span>
-                    )}
-                  </div>
-                </li>
-              ))}
+              {round.map(({ entrants, bye, winnerId }, matchIndex) => {
+                const [left, right] = entrants;
+                const matchLabel =
+                  round.length > 1
+                    ? `${roundTitle(round.length)} · cruce ${matchIndex + 1}`
+                    : roundTitle(round.length);
+                const ready =
+                  onDecision && !bye && left !== null && right !== null;
+                function choose(nextWinnerId: number | null, name: string) {
+                  if (!onDecision || left === null || right === null) return;
+                  onDecision({
+                    decision: {
+                      roundIndex: index,
+                      matchIndex,
+                      winnerId: nextWinnerId,
+                      expectedWinnerId: winnerId,
+                      entrantIds: [left, right],
+                    },
+                    name,
+                    matchLabel,
+                  });
+                }
+                return (
+                  <li
+                    className="match-bracket-slot"
+                    key={matchIndex}
+                    style={{ gridRow: `span ${2 ** index}` }}
+                  >
+                    <div className="match-bracket-card">
+                      {round.length > 1 && (
+                        <span className="match-bracket-label">
+                          Cruce {matchIndex + 1}
+                        </span>
+                      )}
+                      {(bye ? entrants.slice(0, 1) : entrants).map(
+                        (entrantId, side) => {
+                          const label =
+                            entrantId === null
+                              ? index === 0
+                                ? "Por clasificar"
+                                : `Ganador del cruce ${2 * matchIndex + side + 1}`
+                              : (entrantsById.get(entrantId)?.name ??
+                                `Inscripción #${entrantId}`);
+                          if (
+                            ready &&
+                            winnerId === null &&
+                            entrantId !== null
+                          ) {
+                            return (
+                              <button
+                                key={side}
+                                className="match-choose-winner"
+                                type="button"
+                                aria-label={`Marcar ganador a ${label} en ${matchLabel}`}
+                                onClick={() => choose(entrantId, label)}
+                              >
+                                <span>{label}</span>
+                                <span>Elegir</span>
+                              </button>
+                            );
+                          }
+                          return (
+                            <span
+                              key={side}
+                              className={
+                                entrantId === null ? "match-pending" : undefined
+                              }
+                            >
+                              {label}
+                              {!bye &&
+                                entrantId !== null &&
+                                entrantId === winnerId && (
+                                  <span className="match-tag match-tag-accent match-winner-label">
+                                    Ganador
+                                  </span>
+                                )}
+                            </span>
+                          );
+                        },
+                      )}
+                      {bye && <span className="match-tag">Pasa de ronda</span>}
+                      {ready &&
+                        winnerId !== null &&
+                        (canUndoKnockoutResult(rounds, index, matchIndex) ? (
+                          <button
+                            className="match-undo"
+                            type="button"
+                            aria-label={`Deshacer resultado de ${matchLabel}`}
+                            onClick={() =>
+                              choose(
+                                null,
+                                entrantsById.get(winnerId)?.name ??
+                                  `Inscripción #${winnerId}`,
+                              )
+                            }
+                          >
+                            Deshacer resultado
+                          </button>
+                        ) : (
+                          <span className="match-note">
+                            Deshacé primero el cruce siguiente.
+                          </span>
+                        ))}
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           </section>
         ))}
@@ -257,9 +334,11 @@ function GauntletBoard({ slots }: { slots: Slot[] }) {
 export default function TournamentMatchBoard({
   draw,
   settings,
+  onDecision,
 }: {
   draw: TournamentInitialDraw;
   settings: BoardSettings;
+  onDecision?: (selection: KnockoutSelection) => void;
 }) {
   const teamTournament = "teams" in draw;
   const entrants = teamTournament ? draw.teams : draw.participants;
@@ -294,24 +373,34 @@ export default function TournamentMatchBoard({
           </section>
         </div>
       );
-    case "single_elimination":
+    case "single_elimination": {
+      const rounds = buildKnockoutRounds(
+        knockoutSeedsFromDraw(draw.sections[0]?.slots ?? []),
+        draw.results,
+      );
+      const championId = rounds.at(-1)?.[0]?.winnerId;
       return (
         <section className="match-panel">
           <h3>Llave de eliminación</h3>
+          {championId != null && (
+            <p className="match-champion">
+              Ganador del torneo{" "}
+              <strong>
+                {entrantsById.get(championId)?.name ??
+                  `Inscripción #${championId}`}
+              </strong>
+            </p>
+          )}
           <Bracket
-            firstRound={firstRound.map(({ kind, entrants }) => ({
-              left: { label: entrants[0]?.name ?? "Por definir" },
-              right:
-                kind === "bye"
-                  ? undefined
-                  : { label: entrants[1]?.name ?? "Por definir" },
-            }))}
+            rounds={rounds}
+            entrantsById={entrantsById}
+            onDecision={onDecision}
           />
         </section>
       );
+    }
     case "groups_playoff": {
       const spots = settings.playoffSpots ?? 0;
-      const qualifier: BracketName = { label: "Por clasificar", pending: true };
       return (
         <div className="match-groups-playoff">
           <section>
@@ -334,10 +423,13 @@ export default function TournamentMatchBoard({
             </p>
             {spots > 1 && spots <= entrants.length && (
               <Bracket
-                firstRound={Array.from({ length: spots / 2 }, () => ({
-                  left: qualifier,
-                  right: qualifier,
-                }))}
+                rounds={buildKnockoutRounds(
+                  Array.from({ length: spots / 2 }, () => ({
+                    entrants: [null, null],
+                    bye: false,
+                  })),
+                )}
+                entrantsById={entrantsById}
               />
             )}
           </section>
