@@ -1,6 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 
+import { ApiError } from "../api/client";
+import {
+  createOrganizerRequest,
+  getMyOrganizerRequest,
+  type OrganizerRequestState,
+} from "../api/organizer-requests.api";
 import { listTournaments } from "../api/tournaments.api";
 import {
   getCompetitionManagerToken,
@@ -101,6 +107,9 @@ export default function TournamentsPage({
   const { session } = useAuthSession();
   const isAdministrator =
     session.status === "signedIn" && session.user.role === "administrador";
+  const isParticipant =
+    session.status === "signedIn" && session.user.role === "participante";
+  const sessionToken = session.status === "signedIn" ? session.token : undefined;
   const token = getCompetitionManagerToken(session);
   const visibleStatuses = token ? tournamentStatuses : publicTournamentStatuses;
   const location = useLocation();
@@ -256,6 +265,55 @@ export default function TournamentsPage({
     state.status === "success" ? state.pagination.totalPages : 0;
   const hasActiveFilters = Boolean(search || status || modality);
 
+  const [showOrganizerForm, setShowOrganizerForm] = useState(false);
+  const [organizerMessage, setOrganizerMessage] = useState("");
+  const [requestState, setRequestState] =
+    useState<OrganizerRequestState>("none");
+  const [requestLoaded, setRequestLoaded] = useState(false);
+  const [requestFeedback, setRequestFeedback] = useState("");
+  const [requestError, setRequestError] = useState("");
+  const [submittingRequest, setSubmittingRequest] = useState(false);
+
+  useEffect(() => {
+    if (!isParticipant || !sessionToken) return;
+    const controller = new AbortController();
+    void getMyOrganizerRequest(sessionToken, controller.signal).then(
+      (answer) => {
+        if (!controller.signal.aborted) {
+          setRequestState(answer.state);
+          setRequestLoaded(true);
+        }
+      },
+      () => {
+        if (!controller.signal.aborted) setRequestLoaded(true);
+      },
+    );
+    return () => controller.abort();
+  }, [isParticipant, sessionToken]);
+
+  async function submitOrganizerRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!sessionToken || submittingRequest) return;
+    setSubmittingRequest(true);
+    setRequestError("");
+    setRequestFeedback("");
+    try {
+      await createOrganizerRequest(organizerMessage.trim(), sessionToken);
+      setRequestState("pending");
+      setShowOrganizerForm(false);
+      setOrganizerMessage("");
+      setRequestFeedback("Solicitud enviada. Esperá la respuesta de un administrador.");
+    } catch (error) {
+      setRequestError(
+        error instanceof ApiError
+          ? error.message
+          : "No se pudo enviar la solicitud.",
+      );
+    } finally {
+      setSubmittingRequest(false);
+    }
+  }
+
   return (
     <main className="app-shell list-page">
       <header className="list-page-header">
@@ -290,6 +348,114 @@ export default function TournamentsPage({
           )}
         </div>
       </header>
+
+      {isParticipant && !mine && !archived && (
+        <section className="form-card" aria-labelledby="organizer-request-title">
+          <h2 id="organizer-request-title">¿Querés organizar torneos?</h2>
+          <p className="field-hint">
+            Mandanos una solicitud contándonos por qué querés ser organizador.
+            Un administrador la va a revisar y, si la aprueba, tu cuenta pasa a
+            tener el rol de organizador.
+          </p>
+          {requestFeedback && (
+            <p className="feedback-message feedback-success" role="status">
+              {requestFeedback}
+            </p>
+          )}
+          {requestState === "pending" && (
+            <p className="feedback-message" role="status">
+              Ya tenés una solicitud pendiente de aprobación.
+            </p>
+          )}
+          {requestState === "rejected" && (
+            <p className="feedback-message" role="status">
+              Tu última solicitud fue rechazada. Podés enviar una nueva.
+            </p>
+          )}
+          {requestState === "accepted" && (
+            <p className="feedback-message feedback-success" role="status">
+              Tu solicitud fue aprobada. Ya podés organizar torneos.
+            </p>
+          )}
+          {requestState === "pending" ? (
+            <div className="detail-actions">
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={!requestLoaded}
+                onClick={() => {
+                  setRequestLoaded(false);
+                  if (!sessionToken) return;
+                  void getMyOrganizerRequest(sessionToken).then(
+                    (answer) => {
+                      setRequestState(answer.state);
+                      setRequestLoaded(true);
+                    },
+                    () => setRequestLoaded(true),
+                  );
+                }}
+              >
+                Actualizar estado
+              </button>
+            </div>
+          ) : !showOrganizerForm ? (
+            <div className="detail-actions">
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => setShowOrganizerForm(true)}
+              >
+                Solicitar ser organizador
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={(event) => void submitOrganizerRequest(event)}>
+              <div className="form-field">
+                <label htmlFor="organizer-request-message">
+                  ¿Por qué querés ser organizador?
+                </label>
+                <textarea
+                  id="organizer-request-message"
+                  value={organizerMessage}
+                  onChange={(event) => setOrganizerMessage(event.target.value)}
+                  minLength={10}
+                  maxLength={1000}
+                  required
+                  rows={4}
+                  placeholder="Contanos qué experiencia tenés y qué torneo te gustaría organizar"
+                />
+                <p className="field-hint">
+                  Escribí entre 10 y 1000 caracteres. {organizerMessage.length}/1000
+                </p>
+              </div>
+              {requestError && (
+                <p className="feedback-message feedback-error" role="alert">
+                  {requestError}
+                </p>
+              )}
+              <div className="form-actions">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => {
+                    setShowOrganizerForm(false);
+                    setRequestError("");
+                  }}
+                >
+                  Cancelar
+                </button>
+                <button
+                  className="primary-button"
+                  type="submit"
+                  disabled={submittingRequest || organizerMessage.trim().length < 10}
+                >
+                  Enviar solicitud
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
 
       <section className="list-panel" aria-labelledby="tournament-list-title">
         {navigationFeedback && (

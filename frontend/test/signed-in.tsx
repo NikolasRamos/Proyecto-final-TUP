@@ -9,7 +9,7 @@ export function SignedInTestProvider({
   role = "organizador",
 }: {
   children: ReactNode;
-  role?: "administrador" | "organizador";
+  role?: "administrador" | "participante" | "organizador";
 }) {
   return (
     <AuthContext.Provider
@@ -21,7 +21,7 @@ export function SignedInTestProvider({
             idUsuario: 1,
             nombre: "Usuario de prueba",
             email: "usuario@example.test",
-            idRol: role === "administrador" ? 1 : 2,
+            idRol: role === "administrador" ? 1 : role === "organizador" ? 2 : 3,
             role,
           },
         },

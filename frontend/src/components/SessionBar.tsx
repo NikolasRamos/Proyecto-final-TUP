@@ -181,6 +181,11 @@ function SessionNavigation() {
                   Mis equipos
                 </Link>
               )}
+              {session.user.role === "administrador" && (
+                <Link className="header-nav-link" to="/admin">
+                  Administración
+                </Link>
+              )}
               <div className="notification-menu-wrap" ref={notificationMenuRef}>
                 <button
                   className="notification-link"
