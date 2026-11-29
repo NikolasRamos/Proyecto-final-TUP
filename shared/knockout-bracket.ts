@@ -1,42 +1,15 @@
+import type { ScoredMatchResult } from "./scored-match.js";
+
 type Entrants = [number | null, number | null];
-export type KnockoutScore = [number, number];
-export const MAX_KNOCKOUT_SCORE = 2_147_483_647;
-export const MAX_TIE_BREAK_REASON_LENGTH = 500;
 
 export interface KnockoutSeed {
   entrants: Entrants;
   bye: boolean;
 }
 
-export interface KnockoutResult {
-  roundIndex: number;
-  matchIndex: number;
-  winnerId: number;
-  score?: KnockoutScore;
-  tieBreakReason?: string;
-}
-
 export interface KnockoutMatch extends KnockoutSeed {
   winnerId: number | null;
-  result?: KnockoutResult;
-}
-
-export type KnockoutDecision = {
-  roundIndex: number;
-  matchIndex: number;
-  expectedWinnerId: number | null;
-  entrantIds: [number, number];
-} & (
-  | { winnerId: null }
-  | { winnerId: number; score: KnockoutScore; tieBreakReason?: string }
-);
-
-export function knockoutScoreWinner(
-  ids: [number, number],
-  [left, right]: KnockoutScore,
-) {
-  if (left === right) return null;
-  return ids[left > right ? 0 : 1];
+  result?: ScoredMatchResult;
 }
 
 type DrawSlot = { kind: string } & (
@@ -55,7 +28,7 @@ function knockoutSeedsFromDraw(slots: readonly DrawSlot[]): KnockoutSeed[] {
 
 export function buildKnockoutRounds(
   firstRound: KnockoutSeed[],
-  results: readonly KnockoutResult[] = [],
+  results: readonly ScoredMatchResult[] = [],
 ) {
   const byMatch = new Map(
     results.map((result) => [
@@ -101,7 +74,7 @@ export function buildKnockoutRounds(
 
 export function knockoutRoundsFromDraw(draw: {
   sections: readonly { slots: readonly DrawSlot[] }[];
-  results?: readonly KnockoutResult[];
+  results?: readonly ScoredMatchResult[];
 }) {
   return buildKnockoutRounds(
     knockoutSeedsFromDraw(draw.sections[0]?.slots ?? []),

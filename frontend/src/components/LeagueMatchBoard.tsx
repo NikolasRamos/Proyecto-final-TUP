@@ -282,7 +282,7 @@ export default function LeagueMatchBoard({
                       <span>{right}</span>
                     </div>
                     {actions && (
-                      <div className="league-fixture-actions">
+                      <div className="match-fixture-actions">
                         <button
                           className="inline-action"
                           type="button"
@@ -329,7 +329,7 @@ export default function LeagueMatchBoard({
         )}
       </div>
       {actions && canFinish && (
-        <div className="league-fixture-actions">
+        <div className="match-fixture-actions">
           <button
             className="primary-button"
             type="button"

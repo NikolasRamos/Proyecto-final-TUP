@@ -16,7 +16,7 @@ import IndividualRegistrationsPanel from "./components/IndividualRegistrationsPa
 import {
   getTournamentInitialDraw,
   type TournamentInitialDraw,
-  updateKnockoutResult,
+  updateTournamentMatchResult,
   updateLeagueResult,
 } from "./api/matches.api";
 import {
@@ -41,7 +41,7 @@ vi.mock("./auth/AuthProvider", async () => {
 
 vi.mock("./api/matches.api", () => ({
   getTournamentInitialDraw: vi.fn(),
-  updateKnockoutResult: vi.fn(),
+  updateTournamentMatchResult: vi.fn(),
   updateLeagueResult: vi.fn(),
 }));
 vi.mock("./api/individual-registrations.api", () => ({
@@ -194,7 +194,7 @@ describe("TournamentDetailPage", () => {
       },
     });
     vi.mocked(getTournamentInitialDraw).mockResolvedValue({ data: draw });
-    vi.mocked(updateKnockoutResult)
+    vi.mocked(updateTournamentMatchResult)
       .mockResolvedValueOnce({
         data: {
           ...draw,
@@ -218,7 +218,7 @@ describe("TournamentDetailPage", () => {
         prompt.getByRole("spinbutton", { name: "Puntos de Pumas" }),
       ).toBeInTheDocument();
       await user.click(prompt.getByRole("button", { name: "Cancelar" }));
-      expect(updateKnockoutResult).not.toHaveBeenCalled();
+      expect(updateTournamentMatchResult).not.toHaveBeenCalled();
 
       await user.click(choose);
       const scoring = within(
@@ -235,11 +235,11 @@ describe("TournamentDetailPage", () => {
       expect(scoring.getByRole("status")).toHaveTextContent(
         "Avanza Pumas al confirmar.",
       );
-      expect(updateKnockoutResult).not.toHaveBeenCalled();
+      expect(updateTournamentMatchResult).not.toHaveBeenCalled();
       await user.click(
         scoring.getByRole("button", { name: "Confirmar resultado" }),
       );
-      expect(updateKnockoutResult).toHaveBeenCalledWith(
+      expect(updateTournamentMatchResult).toHaveBeenCalledWith(
         101,
         {
           roundIndex: 0,
@@ -272,7 +272,7 @@ describe("TournamentDetailPage", () => {
       await user.click(
         undo.getByRole("button", { name: "Deshacer resultado" }),
       );
-      expect(updateKnockoutResult).toHaveBeenLastCalledWith(
+      expect(updateTournamentMatchResult).toHaveBeenLastCalledWith(
         101,
         {
           roundIndex: 0,
@@ -332,7 +332,7 @@ describe("TournamentDetailPage", () => {
       },
     });
     vi.mocked(getTournamentInitialDraw).mockResolvedValue({ data: draw });
-    vi.mocked(updateKnockoutResult).mockResolvedValue({
+    vi.mocked(updateTournamentMatchResult).mockResolvedValue({
       data: {
         ...draw,
         results: [
@@ -379,7 +379,7 @@ describe("TournamentDetailPage", () => {
         "Avanza Pumas al confirmar.",
       );
       await user.click(confirm);
-      expect(updateKnockoutResult).toHaveBeenCalledWith(
+      expect(updateTournamentMatchResult).toHaveBeenCalledWith(
         101,
         {
           roundIndex: 0,
@@ -487,7 +487,7 @@ describe("TournamentDetailPage", () => {
       expect(
         screen.queryByRole("button", { name: "Finalizar torneo" }),
       ).not.toBeInTheDocument();
-      expect(updateKnockoutResult).not.toHaveBeenCalled();
+      expect(updateTournamentMatchResult).not.toHaveBeenCalled();
     } finally {
       view.unmount();
       Reflect.deleteProperty(prototype, "showModal");

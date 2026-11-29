@@ -106,6 +106,17 @@ o deshacer un marcador, la tabla se vuelve a calcular sin mantener una segunda
 copia de las posiciones en la base. El servidor verifica el cierre y usa
 el bloqueo del torneo para coordinar actualizaciones concurrentes.
 
+## Emparejamientos sucesivos del Suizo
+
+`SwissTournamentStrategy` prepara la primera ronda. Después, el servicio de
+resultados calcula la siguiente cuando quedan confirmados todos los cruces.
+El emparejamiento parte de las combinaciones disponibles de todos contra
+todos y busca acercar puntajes intercambiando pares entre rondas disponibles.
+Cada cambio conserva una combinación válida para las rondas que faltan, lo
+que evita repetir rivales o dejar cruces sin posibilidad de completarse.
+El costo es que se puede enfrentar a participantes con puntos distintos
+cuando la combinación más cercana se reservó o ya se jugó.
+
 ## Posibles usos futuros
 
 Estas posibilidades no representan patrones aplicados. Deben volver a

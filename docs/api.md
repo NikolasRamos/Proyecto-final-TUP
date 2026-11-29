@@ -260,16 +260,16 @@ ganadores confirmados con la versión anterior siguen siendo válidos.
 | Liga | Calendario de todos contra todos a una vuelta. Con un total impar, cada inscrito tiene una fecha libre. Las ligas anteriores conservan sus cruces de apertura. |
 | Eliminación simple | Primera ronda con pases directos para completar la llave más chica que admite a todos los inscritos. |
 | Grupos + Playoff | Grupos equilibrados dentro del cupo configurado. Debe haber suficientes inscripciones para cubrir los lugares del playoff. |
-| Suizo | Cruces de la primera ronda y un participante o equipo libre si el total es impar. Se comprueba que las inscripciones activas admitan las rondas configuradas. |
+| Suizo | Cruces de la primera ronda. Los marcadores confirmados habilitan las rondas sucesivas, hasta el límite configurado. |
 | Free-for-all | Una partida inicial con todas las inscripciones activas. |
 | Gauntlet | Primer duelo y orden de entrada de los demás participantes o equipos. |
 
-### Confirmar o deshacer un marcador de Eliminación simple
+### Confirmar o deshacer un marcador de Eliminación simple o Suizo
 
 `PATCH /api/tournaments/:id/draw/results`
 
 El organizador a cargo o un administrador puede actualizar un cruce de
-Eliminación simple mientras el torneo está en curso. Las rondas y cruces se
+Eliminación simple o Suizo mientras el torneo está en curso. Las rondas y cruces se
 numeran desde cero. `entrantIds` contiene los dos identificadores que se
 mostraron al confirmar el cruce, en el mismo orden. `expectedWinnerId`
 indica el resultado que la persona tenía a la vista. `score` contiene dos
@@ -298,6 +298,16 @@ cargo o un administrador puede confirmar **Finalizar torneo** desde el tablero.
 La ruta de cambio de estado acepta `finished` cuando la llave tiene un ganador
 válido en la final. Una vez cerrado, los resultados se conservan y la llave
 queda en modo de lectura.
+
+En Suizo, el sistema guarda los cruces de la siguiente ronda cuando todos los
+resultados de la actual están confirmados. Una victoria o ronda libre suma un
+punto. La diferencia de marcador se muestra en el cruce. El emparejamiento
+usa los puntos acumulados para acercar rivales, evitando cruces y descansos
+repetidos. Un empate requiere elegir ganador y explicar el motivo. Se puede
+deshacer un resultado anterior mientras las rondas posteriores carezcan de
+resultados. Al deshacer, el servidor retira los cruces pendientes para
+volver a calcularlos. La clasificación comparte posiciones si los puntos
+coinciden. El cierre requiere completar las rondas configuradas.
 
 ### Cargar resultados de Liga
 

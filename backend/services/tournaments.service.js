@@ -2,6 +2,7 @@ import { Op } from "sequelize";
 
 import { knockoutRoundsFromDraw } from "../../shared/knockout-bracket.js";
 import { isLeagueComplete } from "../../shared/league-results.js";
+import { isSwissComplete } from "../../shared/swiss-results.js";
 import Tournament from "../models/Tournament.js";
 import {
   getTournamentInitialDraw,
@@ -198,6 +199,19 @@ export function updateTournamentStatus(tournamentId, nextStatus) {
         return {
           outcome: "draw_unavailable",
           message: "Confirmá el ganador de la final para finalizar el torneo",
+        };
+      }
+    }
+
+    if (nextStatus === "finished" && tournament.modality === "swiss") {
+      const draw = await getTournamentInitialDraw(tournamentId, transaction);
+      if (
+        draw?.format !== "swiss" ||
+        !isSwissComplete(draw, tournament.swissRounds)
+      ) {
+        return {
+          outcome: "draw_unavailable",
+          message: "Completá todas las rondas para finalizar el torneo Suizo",
         };
       }
     }

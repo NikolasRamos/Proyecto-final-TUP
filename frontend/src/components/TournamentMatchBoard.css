@@ -106,7 +106,7 @@
 
 .league-round-heading,
 .league-round-select,
-.league-fixture-actions {
+.match-fixture-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -134,7 +134,7 @@
   color: inherit;
 }
 
-.league-fixture-actions {
+.match-fixture-actions {
   justify-content: flex-end;
   margin-top: 0.65rem;
 }
@@ -392,6 +392,20 @@
   display: flex;
   gap: 1.4rem;
   align-items: start;
+}
+
+.swiss-standings {
+  margin-bottom: 1rem;
+}
+
+.swiss-standings .match-table thead th:first-child {
+  width: 3.25rem;
+  text-align: center;
+}
+
+.swiss-standings .match-table thead th:nth-child(2) {
+  width: auto;
+  text-align: start;
 }
 .match-swiss-round {
   position: relative;

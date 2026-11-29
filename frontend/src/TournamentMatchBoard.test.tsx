@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import TournamentMatchBoard from "./components/TournamentMatchBoard";
 import type { TournamentInitialDraw } from "./api/matches.api";
@@ -98,5 +98,70 @@ describe("tableros de partidas", () => {
     expect(steps[0]).toHaveTextContent(/Halcones.*Cóndores/);
     expect(steps[1]).toHaveTextContent(/Ganador del duelo anterior.*Lobos/);
     expect(steps[2]).toHaveTextContent(/Ganador del duelo anterior.*Pumas/);
+  });
+
+  it("muestra los puntos acumulados y habilita los cruces sorteados del Suizo", () => {
+    const draw = {
+      ...teamDraw("swiss", [
+        {
+          title: "Ronda 1",
+          slots: [
+            { kind: "match", teamIds: [1, 2] },
+            { kind: "match", teamIds: [3, 4] },
+          ],
+        },
+        {
+          title: "Ronda 2",
+          slots: [
+            { kind: "match", teamIds: [1, 3] },
+            { kind: "match", teamIds: [2, 4] },
+          ],
+        },
+      ]),
+      results: [
+        {
+          roundIndex: 0,
+          matchIndex: 0,
+          winnerId: 1,
+          score: [7, 1] as [number, number],
+        },
+        {
+          roundIndex: 0,
+          matchIndex: 1,
+          winnerId: 3,
+          score: [2, 1] as [number, number],
+        },
+      ],
+    };
+    const onDecision = vi.fn();
+    render(
+      <TournamentMatchBoard
+        draw={draw}
+        settings={{ swissRounds: 3 }}
+        onDecision={onDecision}
+      />,
+    );
+    const table = within(
+      screen.getByRole("table", { name: "Clasificación del Suizo" }),
+    );
+    const points = (name: RegExp) =>
+      within(table.getByRole("row", { name })).getAllByRole("cell").at(-1);
+    expect(points(/Halcones/)).toHaveTextContent("1");
+    expect(points(/Cóndores/)).toHaveTextContent("1");
+    expect(points(/Pumas/)).toHaveTextContent("0");
+    expect(screen.getByText("7 - 1")).toBeInTheDocument();
+    expect(screen.getAllByText("Cruces por definir")).toHaveLength(1);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Cargar marcador de Ronda 2 · cruce 1",
+      }),
+    );
+    expect(onDecision).toHaveBeenCalledWith(
+      expect.objectContaining({
+        format: "swiss",
+        roundIndex: 1,
+        entrantIds: [1, 3],
+      }),
+    );
   });
 });

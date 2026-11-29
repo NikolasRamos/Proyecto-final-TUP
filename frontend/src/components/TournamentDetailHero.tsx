@@ -6,6 +6,10 @@ import {
   leagueMatchKey,
   leagueScoresByMatch,
 } from "../../../shared/league-results.ts";
+import {
+  swissResultKey,
+  swissResultsByKey,
+} from "../../../shared/swiss-results.ts";
 import type { TournamentInitialDraw } from "../api/matches.api";
 import {
   TOURNAMENT_MODALITY_LABELS,
@@ -86,12 +90,15 @@ function DrawPreview({ draw }: { draw: TournamentInitialDraw }) {
   }
 
   const leagueScores = leagueScoresByMatch(draw.leagueResults);
+  const swissScores =
+    draw.format === "swiss" ? swissResultsByKey(draw.results) : undefined;
   const pendingLeagueRound =
     draw.format === "league"
       ? firstPendingLeagueRound(draw.sections, leagueScores)
       : -1;
   const previewRound =
-    draw.format === "league" && pendingLeagueRound === -1
+    draw.format === "swiss" ||
+    (draw.format === "league" && pendingLeagueRound === -1)
       ? Math.max(0, draw.sections.length - 1)
       : Math.max(0, pendingLeagueRound);
   const columns =
@@ -113,9 +120,9 @@ function DrawPreview({ draw }: { draw: TournamentInitialDraw }) {
             .map(({ slot, index }) => {
               const ids =
                 "teamIds" in slot ? slot.teamIds : slot.participantIds;
-              const score = leagueScores.get(
-                leagueMatchKey(previewRound, index),
-              );
+              const score =
+                swissScores?.get(swissResultKey(previewRound, index))?.score ??
+                leagueScores.get(leagueMatchKey(previewRound, index));
               return (
                 <ul className="draw-preview-card" key={index}>
                   {slot.kind === "queue" && (

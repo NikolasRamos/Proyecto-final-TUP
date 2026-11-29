@@ -1,21 +1,30 @@
 import { type FormEvent, useState } from "react";
 
 import {
-  knockoutScoreWinner,
-  MAX_KNOCKOUT_SCORE,
+  scoreWinner,
+  MAX_MATCH_SCORE,
   MAX_TIE_BREAK_REASON_LENGTH,
-  type KnockoutDecision,
-  type KnockoutScore,
-} from "../../../shared/knockout-bracket.ts";
-import type { KnockoutSelection } from "./TournamentMatchBoard";
+  type ScoredMatchDecision,
+  type MatchScore,
+} from "../../../shared/scored-match.ts";
 import MatchActionDialog from "./MatchActionDialog";
 
-export interface KnockoutResultError {
+export interface ScoredMatchSelection {
+  format: "single_elimination" | "swiss";
+  roundIndex: number;
+  matchIndex: number;
+  entrantIds: [number, number];
+  entrantNames: [string, string];
+  winnerId: number | null;
+  matchLabel: string;
+}
+
+export interface ScoredMatchError {
   message: string;
   refresh: boolean;
 }
 
-export default function KnockoutResultDialog({
+export default function ScoredMatchDialog({
   selection,
   saving,
   error,
@@ -23,11 +32,11 @@ export default function KnockoutResultDialog({
   onConfirm,
   onRefresh,
 }: {
-  selection: KnockoutSelection;
+  selection: ScoredMatchSelection;
   saving: boolean;
-  error: KnockoutResultError | null;
+  error: ScoredMatchError | null;
   onCancel: () => void;
-  onConfirm: (decision: KnockoutDecision) => void;
+  onConfirm: (decision: ScoredMatchDecision) => void;
   onRefresh: () => void;
 }) {
   const {
@@ -43,17 +52,17 @@ export default function KnockoutResultDialog({
   const [tieWinner, setTieWinner] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   const undoing = expectedWinnerId !== null;
-  const numericScore: KnockoutScore = [Number(left), Number(right)];
+  const numericScore: MatchScore = [Number(left), Number(right)];
   const score =
     left !== "" &&
     right !== "" &&
     numericScore.every(
       (points) =>
-        Number.isInteger(points) && points >= 0 && points <= MAX_KNOCKOUT_SCORE,
+        Number.isInteger(points) && points >= 0 && points <= MAX_MATCH_SCORE,
     )
       ? numericScore
       : null;
-  const automaticWinner = score ? knockoutScoreWinner(entrantIds, score) : null;
+  const automaticWinner = score ? scoreWinner(entrantIds, score) : null;
   const tied = score !== null && automaticWinner === null;
   const winnerId = tied ? tieWinner : automaticWinner;
   const canSave =
@@ -83,7 +92,7 @@ export default function KnockoutResultDialog({
         undoing ? (
           <>
             El resultado de <strong>{nameOf(expectedWinnerId)}</strong> en{" "}
-            {matchLabel} se quitará de la llave.
+            {matchLabel} se quitará del tablero.
           </>
         ) : (
           matchLabel
@@ -103,7 +112,7 @@ export default function KnockoutResultDialog({
                   type="number"
                   inputMode="numeric"
                   min={0}
-                  max={MAX_KNOCKOUT_SCORE}
+                  max={MAX_MATCH_SCORE}
                   step={1}
                   required
                   value={left}
@@ -117,7 +126,7 @@ export default function KnockoutResultDialog({
                   type="number"
                   inputMode="numeric"
                   min={0}
-                  max={MAX_KNOCKOUT_SCORE}
+                  max={MAX_MATCH_SCORE}
                   step={1}
                   required
                   value={right}
@@ -163,7 +172,8 @@ export default function KnockoutResultDialog({
             )}
             {winnerId !== null && (
               <p role="status">
-                Avanza <strong>{nameOf(winnerId)}</strong> al confirmar.
+                {selection.format === "swiss" ? "Gana" : "Avanza"}{" "}
+                <strong>{nameOf(winnerId)}</strong> al confirmar.
               </p>
             )}
           </>

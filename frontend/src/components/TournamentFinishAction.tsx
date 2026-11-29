@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ApiError } from "../api/client";
 import MatchActionDialog from "./MatchActionDialog";
 
-export default function KnockoutFinishAction({
+export default function TournamentFinishAction({
   onFinish,
   onRefresh,
 }: {
@@ -52,7 +52,7 @@ export default function KnockoutFinishAction({
       {open && (
         <MatchActionDialog
           title="¿Finalizar el torneo?"
-          description="Se conservará el ganador confirmado. El cierre bloquea los cambios en la llave."
+          description="Se conservarán los resultados confirmados. El cierre bloquea la edición."
           onCancel={() => {
             if (!saving) setOpen(false);
           }}

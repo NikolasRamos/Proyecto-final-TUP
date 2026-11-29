@@ -1,7 +1,7 @@
 import type {
-  KnockoutDecision,
-  KnockoutResult,
-} from "../../../shared/knockout-bracket.ts";
+  ScoredMatchDecision,
+  ScoredMatchResult,
+} from "../../../shared/scored-match.ts";
 import type {
   LeagueResult,
   LeagueResultDecision,
@@ -16,7 +16,7 @@ type DrawSection<TSlot extends DrawSlot> = { title: string; slots: TSlot[] };
 export type TournamentInitialDraw = {
   format: TournamentModality;
   createdAt: string;
-  results?: KnockoutResult[];
+  results?: ScoredMatchResult[];
   leagueResults?: LeagueResult[];
 } & (
   | {
@@ -40,12 +40,12 @@ export function getTournamentInitialDraw(
   );
 }
 
-export function updateKnockoutResult(
+export function updateTournamentMatchResult(
   tournamentId: number,
-  decision: KnockoutDecision,
+  decision: ScoredMatchDecision,
   token: string,
 ) {
-  return apiPatch<{ data: TournamentInitialDraw }, KnockoutDecision>(
+  return apiPatch<{ data: TournamentInitialDraw }, ScoredMatchDecision>(
     `/api/tournaments/${tournamentId}/draw/results`,
     decision,
     token,

@@ -1,6 +1,6 @@
 import { Router } from "express";
 
-import { setKnockoutResultHandler } from "../controllers/knockout-results.controller.js";
+import { setTournamentMatchResultHandler } from "../controllers/tournament-match-results.controller.js";
 import { setLeagueResultHandler } from "../controllers/league-results.controller.js";
 import {
   createRegistrationHandler,
@@ -56,7 +56,7 @@ tournamentsRouter.get(
 tournamentsRouter.patch(
   "/:id/draw/results",
   requireTournamentManager,
-  setKnockoutResultHandler,
+  setTournamentMatchResultHandler,
 );
 tournamentsRouter.patch(
   "/:id/draw/league-results",

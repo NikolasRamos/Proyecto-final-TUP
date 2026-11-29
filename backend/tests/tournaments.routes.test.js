@@ -5,7 +5,7 @@ import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import app from "../app.js";
-import { setKnockoutResult } from "../services/knockout-results.service.js";
+import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
 import { setLeagueResult } from "../services/league-results.service.js";
 import {
   createTournament,
@@ -18,8 +18,8 @@ import {
 
 const authenticatedRequest = useAuthenticatedRequests(app, "administrador");
 
-vi.mock("../services/knockout-results.service.js", () => ({
-  setKnockoutResult: vi.fn(),
+vi.mock("../services/tournament-match-results.service.js", () => ({
+  setTournamentMatchResult: vi.fn(),
 }));
 
 vi.mock("../services/league-results.service.js", () => ({
@@ -932,11 +932,14 @@ describe("PATCH /api/tournaments/:id/draw/results", () => {
         .send(payload);
       expect(response.status).toBe(400);
     }
-    expect(setKnockoutResult).not.toHaveBeenCalled();
+    expect(setTournamentMatchResult).not.toHaveBeenCalled();
   });
 
   it("normaliza el motivo de un desempate", async () => {
-    setKnockoutResult.mockResolvedValue({ outcome: "updated", data: {} });
+    setTournamentMatchResult.mockResolvedValue({
+      outcome: "updated",
+      data: {},
+    });
     const response = await authenticatedRequest()
       .patch("/api/tournaments/101/draw/results")
       .send({
@@ -945,7 +948,7 @@ describe("PATCH /api/tournaments/:id/draw/results", () => {
         tieBreakReason: "  Ganó en penales.  ",
       });
     expect(response.status).toBe(200);
-    expect(setKnockoutResult).toHaveBeenCalledWith(101, {
+    expect(setTournamentMatchResult).toHaveBeenCalledWith(101, {
       ...match,
       score: [0, 0],
       tieBreakReason: "Ganó en penales.",

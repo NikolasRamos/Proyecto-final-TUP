@@ -8,8 +8,10 @@ import {
 } from "../../../shared/knockout-bracket.ts";
 import type { TournamentInitialDraw } from "../api/matches.api";
 import type { Tournament } from "../types/tournament";
-import KnockoutFinishAction from "./KnockoutFinishAction";
 import LeagueMatchBoard, { type LeagueBoardActions } from "./LeagueMatchBoard";
+import type { ScoredMatchSelection } from "./ScoredMatchDialog";
+import SwissBoard from "./SwissBoard";
+import TournamentFinishAction from "./TournamentFinishAction";
 import "./TournamentMatchBoard.css";
 
 type Entrant = { id: number; name: string };
@@ -56,37 +58,6 @@ function Duel({ left, right }: { left: string; right: string }) {
   );
 }
 
-function FixtureList({ slots }: { slots: Slot[] }) {
-  return (
-    <ul className="match-fixtures">
-      {slots.map(({ kind, entrants }) => (
-        <li key={entrants.map(({ id }) => id).join("-")}>
-          {kind === "bye" ? (
-            <div className="match-free">
-              <strong>{entrants[0]?.name}</strong>
-              <span className="match-tag">Libre</span>
-            </div>
-          ) : (
-            <Duel
-              left={entrants[0]?.name ?? "Por definir"}
-              right={entrants[1]?.name ?? "Por definir"}
-            />
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export interface KnockoutSelection {
-  roundIndex: number;
-  matchIndex: number;
-  entrantIds: [number, number];
-  entrantNames: [string, string];
-  winnerId: number | null;
-  matchLabel: string;
-}
-
 function RoundScroll({
   label,
   multiple,
@@ -130,7 +101,7 @@ function Bracket({
 }: {
   rounds: KnockoutMatch[][];
   entrantsById: Map<number, Entrant>;
-  onDecision?: (selection: KnockoutSelection) => void;
+  onDecision?: (selection: ScoredMatchSelection) => void;
 }) {
   if (!rounds.length) return null;
   const firstRound = rounds[0];
@@ -158,6 +129,7 @@ function Bracket({
                 function selectMatch() {
                   if (!onDecision || left === null || right === null) return;
                   onDecision({
+                    format: "single_elimination",
                     roundIndex: index,
                     matchIndex,
                     entrantIds: [left, right],
@@ -261,39 +233,6 @@ function Bracket({
   );
 }
 
-function SwissBoard({
-  firstRound,
-  rounds,
-}: {
-  firstRound: Slot[];
-  rounds: number;
-}) {
-  const followingRounds = Array.from(
-    { length: rounds - 1 },
-    (_, index) => index + 2,
-  );
-  return (
-    <RoundScroll label="Rondas del torneo Suizo" multiple={rounds > 1}>
-      <div className="match-swiss">
-        <section className="match-swiss-round match-swiss-start">
-          <h3>Ronda 1</h3>
-          <span className="match-tag match-tag-accent">0–0 · Inicio</span>
-          <FixtureList slots={firstRound} />
-        </section>
-        {followingRounds.map((round) => (
-          <section className="match-swiss-round" key={round}>
-            <h3>Ronda {round}</h3>
-            <div className="match-waiting">
-              <strong>Cruces por definir</strong>
-              <p>Se empareja según los resultados de la ronda anterior.</p>
-            </div>
-          </section>
-        ))}
-      </div>
-    </RoundScroll>
-  );
-}
-
 function GauntletBoard({ slots }: { slots: Slot[] }) {
   const duel = slots.find(({ kind }) => kind === "match")?.entrants ?? [];
   const queue = slots.find(({ kind }) => kind === "queue")?.entrants ?? [];
@@ -324,13 +263,13 @@ export default function TournamentMatchBoard({
   draw,
   settings,
   onDecision,
-  knockoutFinish,
+  scoredFinish,
   leagueActions,
 }: {
   draw: TournamentInitialDraw;
   settings: BoardSettings & Partial<Pick<Tournament, "status">>;
-  onDecision?: (selection: KnockoutSelection) => void;
-  knockoutFinish?: { onFinish: () => Promise<void>; onRefresh: () => void };
+  onDecision?: (selection: ScoredMatchSelection) => void;
+  scoredFinish?: { onFinish: () => Promise<void>; onRefresh: () => void };
   leagueActions?: LeagueBoardActions;
 }) {
   if (draw.format === "league") {
@@ -378,8 +317,8 @@ export default function TournamentMatchBoard({
               </strong>
             </p>
           )}
-          {championId != null && knockoutFinish && (
-            <KnockoutFinishAction {...knockoutFinish} />
+          {championId != null && scoredFinish && (
+            <TournamentFinishAction {...scoredFinish} />
           )}
           <Bracket
             rounds={rounds}
@@ -429,8 +368,11 @@ export default function TournamentMatchBoard({
     case "swiss":
       return (
         <SwissBoard
-          firstRound={firstRound}
-          rounds={Math.max(
+          draw={draw}
+          finished={settings.status === "finished"}
+          onDecision={onDecision}
+          finish={scoredFinish}
+          roundLimit={Math.max(
             1,
             Math.min(settings.swissRounds ?? 1, entrants.length - 1),
           )}

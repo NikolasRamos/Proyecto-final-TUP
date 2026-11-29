@@ -1,8 +1,11 @@
 import { useState } from "react";
 
-import type { KnockoutDecision } from "../../../shared/knockout-bracket.ts";
+import type { ScoredMatchDecision } from "../../../shared/scored-match.ts";
 import { ApiError } from "../api/client";
-import { updateKnockoutResult, updateLeagueResult } from "../api/matches.api";
+import {
+  updateTournamentMatchResult,
+  updateLeagueResult,
+} from "../api/matches.api";
 import { updateTournamentStatus } from "../api/tournaments.api";
 import { useAuthSession } from "../auth/auth-session";
 import { useTournamentDraw } from "../hooks/useTournamentDraw";
@@ -10,12 +13,11 @@ import {
   TOURNAMENT_MODALITY_LABELS,
   type Tournament,
 } from "../types/tournament";
-import KnockoutResultDialog, {
-  type KnockoutResultError,
-} from "./KnockoutResultDialog";
-import TournamentMatchBoard, {
-  type KnockoutSelection,
-} from "./TournamentMatchBoard";
+import ScoredMatchDialog, {
+  type ScoredMatchError,
+  type ScoredMatchSelection,
+} from "./ScoredMatchDialog";
+import TournamentMatchBoard from "./TournamentMatchBoard";
 
 function InitialDrawView({
   tournament,
@@ -29,20 +31,25 @@ function InitialDrawView({
   onTournamentUpdated: (tournament: Tournament) => void;
 }) {
   const { id } = tournament;
+  const scoredFormat =
+    tournament.modality === "single_elimination" ||
+    tournament.modality === "swiss";
   const { state, reload, replaceDraw } = useTournamentDraw(id, token);
-  const [selection, setSelection] = useState<KnockoutSelection | null>(null);
+  const [selection, setSelection] = useState<ScoredMatchSelection | null>(null);
   const [saving, setSaving] = useState(false);
-  const [resultError, setResultError] = useState<KnockoutResultError | null>(
-    null,
-  );
+  const [resultError, setResultError] = useState<ScoredMatchError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function confirmResult(decision: KnockoutDecision) {
+  async function confirmResult(decision: ScoredMatchDecision) {
     if (!selection || !managerToken || saving) return;
     setSaving(true);
     setResultError(null);
     try {
-      const { data } = await updateKnockoutResult(id, decision, managerToken);
+      const { data } = await updateTournamentMatchResult(
+        id,
+        decision,
+        managerToken,
+      );
       replaceDraw(data);
       setNotice(
         decision.winnerId === null
@@ -98,7 +105,7 @@ function InitialDrawView({
           draw={state.draw}
           settings={tournament}
           onDecision={
-            managerToken && tournament.modality === "single_elimination"
+            managerToken && scoredFormat
               ? (choice) => {
                   setResultError(null);
                   setNotice(null);
@@ -106,8 +113,8 @@ function InitialDrawView({
                 }
               : undefined
           }
-          knockoutFinish={
-            managerToken && tournament.modality === "single_elimination"
+          scoredFinish={
+            managerToken && scoredFormat
               ? { onFinish: finishTournament, onRefresh: reload }
               : undefined
           }
@@ -130,7 +137,7 @@ function InitialDrawView({
         />
       </div>
       {selection && (
-        <KnockoutResultDialog
+        <ScoredMatchDialog
           selection={selection}
           saving={saving}
           error={resultError}
@@ -159,7 +166,9 @@ export default function TournamentMatchesLive({
   const { session } = useAuthSession();
   const managerToken =
     status === "in_progress" &&
-    (modality === "single_elimination" || modality === "league") &&
+    (modality === "single_elimination" ||
+      modality === "league" ||
+      modality === "swiss") &&
     session.status === "signedIn" &&
     (session.user.role === "administrador" ||
       (session.user.role === "organizador" &&
