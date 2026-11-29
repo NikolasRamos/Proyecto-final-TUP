@@ -1,4 +1,6 @@
 import { Request, Response } from "express";
+import { Op } from "sequelize";
+
 import User from "../models/user.js";
 
 // --- OBTENER TODOS ---
@@ -12,8 +14,16 @@ export const getAllUsers = async (
     const limit = parseInt(req.query.limit as string) || 10;
     const offset = (page - 1) * limit;
 
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const searchById = /^\d+$/.test(search);
+
     const { count, rows: users } = await User.findAndCountAll({
       attributes: { exclude: ["password"] },
+      where: search
+        ? searchById
+          ? { idUsuario: Number(search) }
+          : { nombre: { [Op.iLike]: `%${search}%` } }
+        : undefined,
       limit: limit,
       offset: offset,
       order: [["createdAt", "DESC"]],

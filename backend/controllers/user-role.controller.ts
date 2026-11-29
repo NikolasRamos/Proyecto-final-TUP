@@ -6,7 +6,7 @@ import User from "../models/user.js";
 import { entityIdSchema } from "../schemas/id.schema.js";
 
 const assignmentSchema = z.strictObject({
-  role: z.enum(["organizador", "administrador"]),
+  role: z.enum(["administrador", "participante", "organizador"]),
 });
 
 export async function assignUserRole(
@@ -19,7 +19,8 @@ export async function assignUserRole(
   if (!target.success || !assignment.success) {
     return response.status(400).json({
       success: false,
-      message: "Indicá un usuario válido y el rol organizador o administrador",
+      message:
+        "Indicá un usuario válido y uno de los roles administrador, participante u organizador",
     });
   }
 
@@ -49,13 +50,6 @@ export async function assignUserRole(
     }
 
     if (user.idRol !== assignedRole.idRol) {
-      if (currentRole.nombre !== "participante") {
-        return response.status(409).json({
-          success: false,
-          message: "La asignación requiere una cuenta participante",
-        });
-      }
-
       const [updated] = await User.update(
         { idRol: assignedRole.idRol },
         { where: { idUsuario, idRol: currentRole.idRol } },
