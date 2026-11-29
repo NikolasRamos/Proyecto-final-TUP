@@ -7,7 +7,31 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { testToken } from "../test/signed-in";
 import App from "./App";
-import { createTournament, listTournaments } from "./api/tournaments.api";
+import {
+  createTournament,
+  getTournament,
+  listTournaments,
+} from "./api/tournaments.api";
+import type { Tournament } from "./types/tournament";
+
+const createdTournament: Tournament = {
+  id: 101,
+  name: "Torneo Copa",
+  description: null,
+  modality: "league",
+  maxParticipants: 16,
+  isTeamTournament: true,
+  minTeamMembers: 2,
+  maxTeamMembers: 5,
+  registrationDeadline: "2026-11-01",
+  startDate: "2026-11-05",
+  endDate: "2026-12-10",
+  status: "draft",
+  organizerId: 1,
+  organizerAccountId: 1,
+  createdAt: "2026-11-13T12:00:00.000Z",
+  updatedAt: "2026-11-13T12:00:00.000Z",
+};
 
 vi.mock("./auth/AuthProvider", async () => {
   const { SignedInTestProvider } = await import("../test/signed-in");
@@ -46,6 +70,7 @@ async function completeRequiredFields() {
 describe("CreateTournamentPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getTournament).mockResolvedValue({ data: createdTournament });
   });
 
   it("abre Mis torneos desde el menú y consulta el listado de la cuenta", async () => {
@@ -453,9 +478,9 @@ describe("CreateTournamentPage", () => {
       testToken,
     );
     expect(
-      await screen.findByText("Torneo creado correctamente"),
+      await screen.findByRole("heading", { name: "Torneo Copa" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/101/)).toBeInTheDocument();
+    expect(getTournament).toHaveBeenCalledWith(101, testToken);
   });
 
   it("crea un torneo individual sin limites de equipo", async () => {

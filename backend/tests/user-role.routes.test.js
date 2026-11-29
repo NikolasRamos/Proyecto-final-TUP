@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { Op } from "sequelize";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,7 +37,12 @@ describe("Asignación de roles", () => {
     vi.spyOn(Role, "findOne").mockImplementation(async ({ where }) => {
       return roles[where.nombre] ?? null;
     });
+    vi.spyOn(Role, "findAll").mockResolvedValue(Object.values(roles));
     vi.spyOn(User, "update").mockResolvedValue([1]);
+    vi.spyOn(User, "findAndCountAll").mockResolvedValue({
+      count: 1,
+      rows: [User.build({ idUsuario: 6, nombre: "Niko" })],
+    });
   });
 
   afterEach(() => {
@@ -107,14 +113,17 @@ describe("Asignación de roles", () => {
     },
   );
 
-  it("rechaza un rol ajeno a los perfiles elevados", async () => {
-    const response = await assign(request(app), "participante").set(
+  it("permite asignar cualquiera de los tres roles", async () => {
+    const response = await assign(request(app), "participante", 4).set(
       "Authorization",
       `Bearer ${token(1)}`,
     );
 
-    expect(response.status).toBe(400);
-    expect(User.update).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(User.update).toHaveBeenCalledWith(
+      { idRol: 30 },
+      { where: { idUsuario: 4, idRol: 20 } },
+    );
   });
 
   it("responde 404 si la cuenta de destino no existe", async () => {
@@ -178,5 +187,53 @@ describe("Asignación de roles", () => {
       .send({ nombre: "otro" });
 
     expect(response.status).toBe(409);
+  });
+
+  it.each(["Niko", "niko", "Ni"])(
+    "busca usuarios por nombre con %s",
+    async (search) => {
+      const response = await request(app)
+        .get("/api/users")
+        .query({ search })
+        .set("Authorization", `Bearer ${token(1)}`);
+
+      expect(response.status).toBe(200);
+      expect(User.findAndCountAll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { nombre: { [Op.iLike]: `%${search}%` } },
+        }),
+      );
+      expect(response.body).toEqual(
+        expect.objectContaining({
+          success: true,
+          totalUsers: 1,
+          totalPages: 1,
+          currentPage: 1,
+        }),
+      );
+    },
+  );
+
+  it("busca usuarios por id", async () => {
+    const response = await request(app)
+      .get("/api/users")
+      .query({ search: "6" })
+      .set("Authorization", `Bearer ${token(1)}`);
+
+    expect(response.status).toBe(200);
+    expect(User.findAndCountAll).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { idUsuario: 6 } }),
+    );
+  });
+
+  it("no aplica filtro si la búsqueda está vacía", async () => {
+    await request(app)
+      .get("/api/users")
+      .query({ search: "   " })
+      .set("Authorization", `Bearer ${token(1)}`);
+
+    expect(User.findAndCountAll).toHaveBeenCalledWith(
+      expect.objectContaining({ where: undefined }),
+    );
   });
 });

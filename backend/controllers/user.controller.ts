@@ -1,4 +1,7 @@
 import { Request, Response } from "express";
+import { Op } from "sequelize";
+
+import Role from "../models/role.js";
 import User from "../models/user.js";
 
 // --- OBTENER TODOS ---
@@ -12,19 +15,35 @@ export const getAllUsers = async (
     const limit = parseInt(req.query.limit as string) || 10;
     const offset = (page - 1) * limit;
 
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const searchById = /^\d+$/.test(search);
+
     const { count, rows: users } = await User.findAndCountAll({
       attributes: { exclude: ["password"] },
+      where: search
+        ? searchById
+          ? { idUsuario: Number(search) }
+          : { nombre: { [Op.iLike]: `%${search}%` } }
+        : undefined,
       limit: limit,
       offset: offset,
       order: [["createdAt", "DESC"]],
     });
+
+    const roles = await Role.findAll({
+      attributes: ["idRol", "nombre"],
+    });
+    const roleNames = new Map(roles.map((role) => [role.idRol, role.nombre]));
 
     return res.status(200).json({
       success: true,
       totalUsers: count,
       totalPages: Math.ceil(count / limit),
       currentPage: page,
-      data: users,
+      data: users.map((user) => ({
+        ...user.toJSON(),
+        role: roleNames.get(user.idRol),
+      })),
     });
   } catch (error: unknown) {
     const errorMessage =

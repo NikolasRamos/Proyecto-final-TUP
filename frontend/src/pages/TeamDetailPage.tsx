@@ -233,7 +233,7 @@ export default function TeamDetailPage() {
         <>
           <header className="detail-header">
             <div>
-              <span className="eyebrow">Equipo #{state.team.id}</span>
+              <span className="eyebrow">Equipo</span>
               <h1>{state.team.name}</h1>
             </div>
             {(editToken || deleteToken) &&

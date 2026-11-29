@@ -7,6 +7,7 @@ import {
   useAuthSession,
 } from "./auth/auth-session";
 import SessionBar from "./components/SessionBar";
+import AdminPage from "./pages/AdminPage";
 import PublicHomePage from "./pages/PublicHomePage";
 import CreateTeamPage from "./pages/CreateTeamPage";
 import CreateTournamentPage from "./pages/CreateTournamentPage";
@@ -56,6 +57,17 @@ function RequireCreationAccess({
   return token ? <Outlet /> : <Navigate to={`/${resource}`} replace />;
 }
 
+function RequireAdministrator() {
+  const { session } = useAuthSession();
+  if (session.status === "checking") return null;
+  if (session.status !== "signedIn") return <Navigate to="/login" replace />;
+  return session.user.role === "administrador" ? (
+    <Outlet />
+  ) : (
+    <Navigate to="/tournaments" replace />
+  );
+}
+
 function AppRoutes() {
   const { session } = useAuthSession();
   const isAdministrator =
@@ -97,6 +109,9 @@ function AppRoutes() {
       <Route element={<RequireCreationAccess resource="tournaments" />}>
         <Route path="/tournaments/new" element={<CreateTournamentPage />} />
         <Route path="/my-tournaments" element={<TournamentsPage mine />} />
+      </Route>
+      <Route element={<RequireAdministrator />}>
+        <Route path="/admin" element={<AdminPage />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

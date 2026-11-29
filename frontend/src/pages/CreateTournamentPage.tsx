@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import type { FreeForAllWinMethod } from "../../../shared/free-for-all.ts";
 import {
@@ -131,6 +131,7 @@ function validateFormat(form: TournamentFormData) {
 }
 
 export default function CreateTournamentPage() {
+  const navigate = useNavigate();
   const { session } = useAuthSession();
   const token = getCompetitionManagerToken(session);
   const [form, setForm] = useState(initialForm);
@@ -248,12 +249,7 @@ export default function CreateTournamentPage() {
 
     try {
       const response = await createTournament(payload, token);
-
-      setSubmitState({
-        status: "success",
-        message: response.message,
-        tournamentId: response.data.id,
-      });
+      navigate(`/tournaments/${response.data.id}`);
     } catch (error) {
       if (error instanceof ApiError) {
         setSubmitState({
@@ -677,15 +673,6 @@ export default function CreateTournamentPage() {
                 ))}
               </ul>
             )}
-          </div>
-        )}
-
-        {submitState.status === "success" && (
-          <div className="form-feedback feedback-success" role="status">
-            <strong>{submitState.message}</strong>
-            <span>
-              Identificador generado: <code>{submitState.tournamentId}</code>
-            </span>
           </div>
         )}
 
