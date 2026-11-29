@@ -27,9 +27,7 @@ type DrawSlot = { kind: string } & (
   { teamIds: number[] } | { participantIds: number[] }
 );
 
-export function knockoutSeedsFromDraw(
-  slots: readonly DrawSlot[],
-): KnockoutSeed[] {
+function knockoutSeedsFromDraw(slots: readonly DrawSlot[]): KnockoutSeed[] {
   return slots.map((slot) => {
     const ids = "teamIds" in slot ? slot.teamIds : slot.participantIds;
     return {
@@ -79,6 +77,16 @@ export function buildKnockoutRounds(
   }
 
   return rounds;
+}
+
+export function knockoutRoundsFromDraw(draw: {
+  sections: readonly { slots: readonly DrawSlot[] }[];
+  results?: readonly KnockoutResult[];
+}) {
+  return buildKnockoutRounds(
+    knockoutSeedsFromDraw(draw.sections[0]?.slots ?? []),
+    draw.results,
+  );
 }
 
 export function canUndoKnockoutResult(

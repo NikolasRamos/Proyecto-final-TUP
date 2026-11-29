@@ -447,6 +447,64 @@ describe("tournaments service", () => {
     expect(saved.draw.sections[0]).toEqual(first);
   });
 
+  it("cierra una Eliminación simple ya jugada cuando la final tiene un ganador válido", async () => {
+    const draw = {
+      format: "single_elimination",
+      participants: [],
+      sections: [
+        {
+          title: "Primera ronda",
+          slots: [
+            { kind: "match", participantIds: [11, 12] },
+            { kind: "match", participantIds: [13, 14] },
+          ],
+        },
+      ],
+      results: [
+        { roundIndex: 0, matchIndex: 0, winnerId: 11 },
+        { roundIndex: 0, matchIndex: 1, winnerId: 13 },
+      ],
+    };
+    const tournament = {
+      status: "in_progress",
+      modality: "single_elimination",
+      update: vi.fn(async ({ status }) => {
+        tournament.status = status;
+        return tournament;
+      }),
+    };
+    const saved = { draw, createdAt: new Date(), update: vi.fn() };
+    Tournament.findByPk.mockResolvedValue(tournament);
+    TournamentInitialDraw.findByPk.mockResolvedValue(saved);
+
+    await expect(
+      updateTournamentStatus(101, "finished"),
+    ).resolves.toMatchObject({
+      outcome: "draw_unavailable",
+    });
+    const final = { roundIndex: 1, matchIndex: 0, winnerId: 12 };
+    draw.results.push(final);
+    await expect(
+      updateTournamentStatus(101, "finished"),
+    ).resolves.toMatchObject({
+      outcome: "draw_unavailable",
+    });
+    expect(tournament.update).not.toHaveBeenCalled();
+
+    final.winnerId = 11;
+    await expect(
+      updateTournamentStatus(101, "finished"),
+    ).resolves.toMatchObject({
+      outcome: "updated",
+      tournament: { status: "finished" },
+    });
+    expect(tournament.update).toHaveBeenCalledWith(
+      { status: "finished" },
+      { transaction },
+    );
+    expect(saved.update).not.toHaveBeenCalled();
+  });
+
   it("rechaza una transicion de estado no permitida", async () => {
     const tournament = {
       status: "finished",

@@ -287,7 +287,11 @@ Para deshacer, enviá `winnerId: null` y el ID del ganador actual en
 desactualizada o un cruce siguiente con resultado responde `409 Conflict`.
 Los pases directos se resuelven automáticamente. El ganador de la final
 aparece en la llave y el torneo conserva el estado `in_progress` para permitir
-corregir el resultado mientras siga abierto a edición.
+corregir el resultado antes del cierre. Con la final resuelta, el organizador a
+cargo o un administrador puede confirmar **Finalizar torneo** desde el tablero.
+La ruta de cambio de estado acepta `finished` cuando la llave tiene un ganador
+válido en la final. Una vez cerrado, los resultados se conservan y la llave
+queda en modo de lectura.
 
 ### Cargar resultados de Liga
 

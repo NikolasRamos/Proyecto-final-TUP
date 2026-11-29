@@ -477,6 +477,12 @@
   margin-inline-start: 0.3rem;
 }
 
+.match-finish-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1rem;
+}
+
 .match-result-dialog {
   width: min(27rem, calc(100% - 2rem));
   padding: 1.35rem;

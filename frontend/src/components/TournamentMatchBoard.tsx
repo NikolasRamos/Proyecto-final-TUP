@@ -3,12 +3,13 @@ import type { CSSProperties, ReactNode } from "react";
 import {
   buildKnockoutRounds,
   canUndoKnockoutResult,
-  knockoutSeedsFromDraw,
+  knockoutRoundsFromDraw,
   type KnockoutDecision,
   type KnockoutMatch,
 } from "../../../shared/knockout-bracket.ts";
 import type { TournamentInitialDraw } from "../api/matches.api";
 import type { Tournament } from "../types/tournament";
+import KnockoutFinishAction from "./KnockoutFinishAction";
 import LeagueMatchBoard, { type LeagueBoardActions } from "./LeagueMatchBoard";
 import "./TournamentMatchBoard.css";
 
@@ -320,11 +321,13 @@ export default function TournamentMatchBoard({
   draw,
   settings,
   onDecision,
+  knockoutFinish,
   leagueActions,
 }: {
   draw: TournamentInitialDraw;
   settings: BoardSettings & Partial<Pick<Tournament, "status">>;
   onDecision?: (selection: KnockoutSelection) => void;
+  knockoutFinish?: { onFinish: () => Promise<void>; onRefresh: () => void };
   leagueActions?: LeagueBoardActions;
 }) {
   if (draw.format === "league") {
@@ -355,14 +358,14 @@ export default function TournamentMatchBoard({
 
   switch (draw.format) {
     case "single_elimination": {
-      const rounds = buildKnockoutRounds(
-        knockoutSeedsFromDraw(draw.sections[0]?.slots ?? []),
-        draw.results,
-      );
+      const rounds = knockoutRoundsFromDraw(draw);
       const championId = rounds.at(-1)?.[0]?.winnerId;
       return (
         <section className="match-panel">
           <h3>Llave de eliminación</h3>
+          {settings.status === "finished" && (
+            <p role="status">Torneo finalizado.</p>
+          )}
           {championId != null && (
             <p className="match-champion">
               Ganador del torneo{" "}
@@ -371,6 +374,9 @@ export default function TournamentMatchBoard({
                   `Inscripción #${championId}`}
               </strong>
             </p>
+          )}
+          {championId != null && knockoutFinish && (
+            <KnockoutFinishAction {...knockoutFinish} />
           )}
           <Bracket
             rounds={rounds}

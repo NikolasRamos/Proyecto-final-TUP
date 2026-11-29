@@ -1,7 +1,6 @@
 import {
-  buildKnockoutRounds,
   canUndoKnockoutResult,
-  knockoutSeedsFromDraw,
+  knockoutRoundsFromDraw,
 } from "../../shared/knockout-bracket.js";
 import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import { withLockedTournament } from "./tournament-transaction.js";
@@ -29,10 +28,7 @@ export function setKnockoutResult(id, decision) {
     const { roundIndex, matchIndex, winnerId, expectedWinnerId, entrantIds } =
       decision;
     const results = saved.draw.results ?? [];
-    const rounds = buildKnockoutRounds(
-      knockoutSeedsFromDraw(saved.draw.sections[0]?.slots ?? []),
-      results,
-    );
+    const rounds = knockoutRoundsFromDraw(saved.draw);
     const match = rounds[roundIndex]?.[matchIndex];
     if (!match) return { outcome: "match_not_found" };
     if (match.bye || match.entrants.includes(null))

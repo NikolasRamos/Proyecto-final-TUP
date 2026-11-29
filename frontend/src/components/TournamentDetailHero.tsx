@@ -1,9 +1,6 @@
 import { Link } from "react-router";
 
-import {
-  buildKnockoutRounds,
-  knockoutSeedsFromDraw,
-} from "../../../shared/knockout-bracket.ts";
+import { knockoutRoundsFromDraw } from "../../../shared/knockout-bracket.ts";
 import {
   firstPendingLeagueRound,
   leagueMatchKey,
@@ -32,15 +29,11 @@ function TournamentDate({ value }: { value: string }) {
 function DrawPreview({ draw }: { draw: TournamentInitialDraw }) {
   const entrants = "teams" in draw ? draw.teams : draw.participants;
   const names = new Map(entrants.map(({ id, name }) => [id, name]));
-  const firstSlots = draw.sections[0]?.slots ?? [];
   const nameOf = (id: number | null) =>
     id === null ? "Por definir" : (names.get(id) ?? `Inscripción #${id}`);
 
   if (draw.format === "single_elimination") {
-    const rounds = buildKnockoutRounds(
-      knockoutSeedsFromDraw(firstSlots),
-      draw.results,
-    );
+    const rounds = knockoutRoundsFromDraw(draw);
     if (!rounds.length) return <p>El sorteo no tiene cruces.</p>;
 
     const pendingRound = rounds.findIndex((round) =>

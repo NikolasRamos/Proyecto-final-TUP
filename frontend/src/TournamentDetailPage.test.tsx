@@ -236,6 +236,9 @@ describe("TournamentDetailPage", () => {
           name: "Marcar ganador a Pumas en Final",
         }),
       ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Finalizar torneo" }),
+      ).not.toBeInTheDocument();
 
       await user.click(
         screen.getByRole("button", {
@@ -262,6 +265,99 @@ describe("TournamentDetailPage", () => {
       expect(
         await screen.findByText("Ganador del cruce 2"),
       ).toBeInTheDocument();
+    } finally {
+      view.unmount();
+      Reflect.deleteProperty(prototype, "showModal");
+      Reflect.deleteProperty(prototype, "close");
+    }
+  });
+
+  it("permite cerrar una Eliminación simple con un ganador ya guardado", async () => {
+    const prototype = HTMLDialogElement.prototype;
+    Object.defineProperties(prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+    const user = userEvent.setup();
+    const playedTournament = {
+      ...tournament,
+      modality: "single_elimination" as const,
+      status: "in_progress" as const,
+      isTeamTournament: false,
+    };
+    vi.mocked(getTournament).mockResolvedValue({ data: playedTournament });
+    vi.mocked(getTournamentInitialDraw).mockResolvedValue({
+      data: {
+        format: "single_elimination",
+        createdAt: "2026-11-29T11:00:00.000Z",
+        participants: [
+          { id: 11, name: "Alex" },
+          { id: 12, name: "Bela" },
+          { id: 13, name: "Cristi" },
+          { id: 14, name: "Dani" },
+        ],
+        sections: [
+          {
+            title: "Primera ronda",
+            slots: [
+              { kind: "match", participantIds: [11, 12] },
+              { kind: "match", participantIds: [13, 14] },
+            ],
+          },
+        ],
+        results: [
+          { roundIndex: 0, matchIndex: 0, winnerId: 11 },
+          { roundIndex: 0, matchIndex: 1, winnerId: 13 },
+          { roundIndex: 1, matchIndex: 0, winnerId: 11 },
+        ],
+      },
+    });
+    vi.mocked(updateTournamentStatus).mockResolvedValue({
+      message: "Torneo finalizado",
+      data: { ...playedTournament, status: "finished" },
+    });
+
+    const view = renderPage("/tournaments/101/matches");
+    try {
+      const finish = await screen.findByRole("button", {
+        name: "Finalizar torneo",
+      });
+      await user.click(finish);
+      const dialog = () =>
+        within(screen.getByRole("dialog", { name: "¿Finalizar el torneo?" }));
+      await user.click(dialog().getByRole("button", { name: "Cancelar" }));
+      expect(updateTournamentStatus).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole("button", { name: /Deshacer resultado de Final/ }),
+      ).toBeInTheDocument();
+      await user.click(finish);
+      await user.click(
+        dialog().getByRole("button", { name: "Confirmar cierre" }),
+      );
+      expect(updateTournamentStatus).toHaveBeenCalledWith(
+        101,
+        "finished",
+        testToken,
+      );
+      expect(await screen.findByText("Torneo finalizado.")).toBeInTheDocument();
+      expect(screen.getByText("Ganador del torneo")).toHaveTextContent("Alex");
+      expect(
+        screen.queryByRole("button", { name: /Deshacer resultado/ }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Finalizar torneo" }),
+      ).not.toBeInTheDocument();
+      expect(updateKnockoutResult).not.toHaveBeenCalled();
     } finally {
       view.unmount();
       Reflect.deleteProperty(prototype, "showModal");

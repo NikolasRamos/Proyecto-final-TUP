@@ -1,5 +1,6 @@
 import { Op } from "sequelize";
 
+import { knockoutRoundsFromDraw } from "../../shared/knockout-bracket.js";
 import { isLeagueComplete } from "../../shared/league-results.js";
 import Tournament from "../models/Tournament.js";
 import {
@@ -181,6 +182,22 @@ export function updateTournamentStatus(tournamentId, nextStatus) {
         return {
           outcome: "draw_unavailable",
           message: "Registrá todos los resultados para finalizar la liga",
+        };
+      }
+    }
+
+    if (
+      nextStatus === "finished" &&
+      tournament.modality === "single_elimination"
+    ) {
+      const draw = await getTournamentInitialDraw(tournamentId, transaction);
+      if (
+        draw?.format !== "single_elimination" ||
+        knockoutRoundsFromDraw(draw).at(-1)?.[0]?.winnerId == null
+      ) {
+        return {
+          outcome: "draw_unavailable",
+          message: "Confirmá el ganador de la final para finalizar el torneo",
         };
       }
     }

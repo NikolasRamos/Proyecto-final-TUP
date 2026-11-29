@@ -66,6 +66,13 @@ function InitialDrawView({
     }
   }
 
+  async function finishTournament() {
+    if (!managerToken) return;
+    const { data } = await updateTournamentStatus(id, "finished", managerToken);
+    setNotice(null);
+    onTournamentUpdated(data);
+  }
+
   if (state.status === "loading") return <p role="status">Cargando sorteo…</p>;
   if (state.status === "error") {
     return (
@@ -102,6 +109,11 @@ function InitialDrawView({
                 }
               : undefined
           }
+          knockoutFinish={
+            managerToken && tournament.modality === "single_elimination"
+              ? { onFinish: finishTournament, onRefresh: reload }
+              : undefined
+          }
           leagueActions={
             managerToken && tournament.modality === "league"
               ? {
@@ -113,14 +125,7 @@ function InitialDrawView({
                     );
                     replaceDraw(data);
                   },
-                  async finish() {
-                    const { data } = await updateTournamentStatus(
-                      id,
-                      "finished",
-                      managerToken,
-                    );
-                    onTournamentUpdated(data);
-                  },
+                  finish: finishTournament,
                   refresh: reload,
                 }
               : undefined
