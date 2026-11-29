@@ -1,5 +1,9 @@
 import { Link } from "react-router";
 
+import {
+  gauntletStepLabel,
+  gauntletStepsFromDraw,
+} from "../../../shared/gauntlet-ladder.ts";
 import { knockoutRoundsFromDraw } from "../../../shared/knockout-bracket.ts";
 import {
   firstPendingLeagueRound,
@@ -85,6 +89,32 @@ function DrawPreview({ draw }: { draw: TournamentInitialDraw }) {
             </div>
           );
         })}
+      </div>
+    );
+  }
+
+  if (draw.format === "gauntlet") {
+    const steps = gauntletStepsFromDraw(draw);
+    const pending = steps.findIndex(({ result }) => !result);
+    const index = pending === -1 ? steps.length - 1 : pending;
+    const step = steps[index];
+    if (!step) return <p>El sorteo no tiene duelos.</p>;
+    return (
+      <div className="draw-preview-columns">
+        <div className="draw-preview-column">
+          <span className="draw-preview-label">{gauntletStepLabel(index)}</span>
+          <ul className="draw-preview-card">
+            {step.entrants.map((id, seat) => (
+              <li
+                key={seat}
+                data-winner={id !== null && id === step.result?.winnerId}
+              >
+                {nameOf(id)}
+                {step.result?.score && ` · ${step.result.score[seat]}`}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     );
   }

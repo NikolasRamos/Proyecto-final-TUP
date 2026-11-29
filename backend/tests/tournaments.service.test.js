@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Op } from "sequelize";
 
+import { gauntletStepsFromDraw } from "../../shared/gauntlet-ladder.js";
 import Tournament from "../models/Tournament.js";
 import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import User from "../models/user.js";
@@ -720,6 +721,117 @@ describe("tournaments service", () => {
       }),
     ).resolves.toMatchObject({ outcome: "updated" });
     expect(saved.draw.swissTieBreaks).toBeUndefined();
+  });
+
+  it("reutiliza el sorteo guardado de Gauntlet y valida el avance y el cierre", async () => {
+    const sections = [
+      {
+        title: "Primer duelo",
+        slots: [
+          { kind: "match", participantIds: [11, 12] },
+          { kind: "queue", participantIds: [13, 14] },
+        ],
+      },
+    ];
+    const saved = {
+      createdAt: new Date(),
+      draw: { format: "gauntlet", participants: [], sections },
+      update: vi.fn(async ({ draw }) => {
+        saved.draw = draw;
+      }),
+    };
+    const tournament = {
+      modality: "gauntlet",
+      status: "in_progress",
+      update: vi.fn(async ({ status }) => {
+        tournament.status = status;
+        return tournament;
+      }),
+    };
+    Tournament.findByPk.mockResolvedValue(tournament);
+    TournamentInitialDraw.findByPk.mockResolvedValue(saved);
+    const initial = {
+      roundIndex: 0,
+      matchIndex: 0,
+      entrantIds: [11, 12],
+      winnerId: 11,
+      expectedWinnerId: null,
+      score: [4, 1],
+    };
+    const next = {
+      roundIndex: 1,
+      matchIndex: 0,
+      entrantIds: [11, 13],
+      winnerId: 13,
+      expectedWinnerId: null,
+      score: [1, 1],
+      tieBreakReason: "Ganó en el desempate",
+    };
+    const finish = {
+      roundIndex: 2,
+      matchIndex: 0,
+      entrantIds: [13, 14],
+      winnerId: 14,
+      expectedWinnerId: null,
+      score: [1, 2],
+    };
+    const undoNext = {
+      roundIndex: 1,
+      matchIndex: 0,
+      entrantIds: [11, 13],
+      winnerId: null,
+      expectedWinnerId: 13,
+    };
+
+    await expect(setTournamentMatchResult(101, next)).resolves.toMatchObject({
+      outcome: "conflict",
+    });
+    await expect(setTournamentMatchResult(101, initial)).resolves.toMatchObject(
+      { outcome: "updated" },
+    );
+    await expect(
+      setTournamentMatchResult(101, { ...next, matchIndex: 1 }),
+    ).resolves.toMatchObject({ outcome: "match_not_found" });
+    await expect(
+      setTournamentMatchResult(101, { ...next, tieBreakReason: undefined }),
+    ).resolves.toMatchObject({ outcome: "invalid_score" });
+    await expect(setTournamentMatchResult(101, next)).resolves.toMatchObject({
+      outcome: "updated",
+    });
+    expect(gauntletStepsFromDraw(saved.draw)[2].entrants).toEqual([13, 14]);
+    await expect(
+      setTournamentMatchResult(101, {
+        roundIndex: 0,
+        matchIndex: 0,
+        entrantIds: [11, 12],
+        winnerId: null,
+        expectedWinnerId: 11,
+      }),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+    await expect(
+      setTournamentMatchResult(101, undoNext),
+    ).resolves.toMatchObject({ outcome: "updated" });
+    expect(gauntletStepsFromDraw(saved.draw)[2].entrants).toEqual([null, 14]);
+    await expect(
+      updateTournamentStatus(101, "finished"),
+    ).resolves.toMatchObject({ outcome: "draw_unavailable" });
+
+    await expect(setTournamentMatchResult(101, next)).resolves.toMatchObject({
+      outcome: "updated",
+    });
+    await expect(setTournamentMatchResult(101, finish)).resolves.toMatchObject({
+      outcome: "updated",
+    });
+    await expect(
+      updateTournamentStatus(101, "finished"),
+    ).resolves.toMatchObject({
+      outcome: "updated",
+      tournament: { status: "finished" },
+    });
+    await expect(
+      setTournamentMatchResult(101, undoNext),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+    expect(saved.draw.sections).toEqual(sections);
   });
 
   it("cierra una Eliminación simple ya jugada cuando la final tiene un ganador válido", async () => {

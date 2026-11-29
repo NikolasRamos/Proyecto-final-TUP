@@ -1,5 +1,6 @@
 import { Op } from "sequelize";
 
+import { gauntletStepsFromDraw } from "../../shared/gauntlet-ladder.js";
 import { knockoutRoundsFromDraw } from "../../shared/knockout-bracket.js";
 import { isLeagueComplete } from "../../shared/league-results.js";
 import { isSwissComplete } from "../../shared/swiss-results.js";
@@ -212,6 +213,20 @@ export function updateTournamentStatus(tournamentId, nextStatus) {
         return {
           outcome: "draw_unavailable",
           message: "Completá todas las rondas para finalizar el torneo Suizo",
+        };
+      }
+    }
+
+    if (nextStatus === "finished" && tournament.modality === "gauntlet") {
+      const draw = await getTournamentInitialDraw(tournamentId, transaction);
+      if (
+        draw?.format !== "gauntlet" ||
+        !gauntletStepsFromDraw(draw).at(-1)?.result
+      ) {
+        return {
+          outcome: "draw_unavailable",
+          message:
+            "Confirmá el ganador del último desafío para finalizar Gauntlet",
         };
       }
     }

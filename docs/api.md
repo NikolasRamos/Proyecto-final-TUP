@@ -250,7 +250,7 @@ Si el torneo es individual, la respuesta usa `participants` y `participantIds`
 en esos lugares. Los IDs individuales identifican inscripciones. El correo de
 la cuenta no forma parte del sorteo.
 
-Cuando se cargan resultados en Eliminación simple, `data.results` enumera los
+Cuando se cargan resultados en Eliminación simple, Suizo o Gauntlet, `data.results` enumera los
 ganadores confirmados con `roundIndex`, `matchIndex` y `winnerId`. Los
 marcadores nuevos incluyen `score` y, si hubo empate, `tieBreakReason`. Los
 ganadores confirmados con la versión anterior siguen siendo válidos.
@@ -264,12 +264,12 @@ ganadores confirmados con la versión anterior siguen siendo válidos.
 | Free-for-all | Una partida inicial con todas las inscripciones activas. |
 | Gauntlet | Primer duelo y orden de entrada de los demás participantes o equipos. |
 
-### Confirmar o deshacer un marcador de Eliminación simple o Suizo
+### Confirmar o deshacer un marcador
 
 `PATCH /api/tournaments/:id/draw/results`
 
 El organizador a cargo o un administrador puede actualizar un cruce de
-Eliminación simple o Suizo mientras el torneo está en curso. Las rondas y cruces se
+Eliminación simple, Suizo o Gauntlet mientras el torneo está en curso. Las rondas y cruces se
 numeran desde cero. `entrantIds` contiene los dos identificadores que se
 mostraron al confirmar el cruce, en el mismo orden. `expectedWinnerId`
 indica el resultado que la persona tenía a la vista. `score` contiene dos
@@ -298,6 +298,14 @@ cargo o un administrador puede confirmar **Finalizar torneo** desde el tablero.
 La ruta de cambio de estado acepta `finished` cuando la llave tiene un ganador
 válido en la final. Una vez cerrado, los resultados se conservan y la llave
 queda en modo de lectura.
+
+En Gauntlet, `roundIndex` es el número del duelo desde cero y
+`matchIndex` es siempre `0`. El ganador confirmado ocupa el primer lugar
+del siguiente duelo frente al próximo desafiante del sorteo. Cuando ambos
+puntajes coinciden, se elige ganador con una justificación. Para corregir un
+duelo que ya habilitó otro con resultado, primero hay que deshacer el
+resultado del duelo siguiente. El ganador del último duelo gana el torneo.
+Con ese resultado confirmado, se puede finalizar desde el tablero.
 
 En Suizo, el sistema guarda los cruces de la siguiente ronda cuando todos los
 resultados de la actual están confirmados. Una victoria o ronda libre suma un

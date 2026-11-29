@@ -1,3 +1,4 @@
+import { gauntletStepsFromDraw } from "../../shared/gauntlet-ladder.js";
 import {
   canUndoKnockoutResult,
   knockoutRoundsFromDraw,
@@ -20,12 +21,14 @@ function conflict(message) {
 export function setTournamentMatchResult(id, decision) {
   return withLockedTournament(id, async (tournament, transaction) => {
     const swiss = tournament.modality === "swiss";
+    const gauntlet = tournament.modality === "gauntlet";
+    const knockout = tournament.modality === "single_elimination";
     if (
       tournament.status !== "in_progress" ||
-      (!swiss && tournament.modality !== "single_elimination")
+      !(swiss || gauntlet || knockout)
     ) {
       return conflict(
-        "Solo se registran ganadores de Eliminación simple o Suizo mientras el torneo está en curso",
+        "Solo se registran ganadores de Eliminación simple, Suizo o Gauntlet mientras el torneo está en curso",
       );
     }
 
@@ -44,7 +47,8 @@ export function setTournamentMatchResult(id, decision) {
       tieBreakReason,
     } = decision;
     const results = saved.draw.results ?? [];
-    const rounds = swiss ? null : knockoutRoundsFromDraw(saved.draw);
+    const rounds = knockout ? knockoutRoundsFromDraw(saved.draw) : null;
+    const ladder = gauntlet ? gauntletStepsFromDraw(saved.draw) : null;
     const slot = swiss
       ? saved.draw.sections[roundIndex]?.slots[matchIndex]
       : null;
@@ -56,7 +60,9 @@ export function setTournamentMatchResult(id, decision) {
             swissResultKey(roundIndex, matchIndex),
           ),
         }
-      : rounds[roundIndex]?.[matchIndex];
+      : ladder && matchIndex === 0
+        ? ladder[roundIndex]
+        : rounds?.[roundIndex]?.[matchIndex];
     if (!match) return { outcome: "match_not_found" };
     if (
       match.bye ||
@@ -120,6 +126,9 @@ export function setTournamentMatchResult(id, decision) {
       }
       if (rounds && !canUndoKnockoutResult(rounds, roundIndex, matchIndex)) {
         return conflict("Deshacé primero el resultado del cruce siguiente");
+      }
+      if (ladder?.[roundIndex + 1]?.result) {
+        return conflict("Deshacé primero el resultado del desafío siguiente");
       }
     }
     if (winnerId !== null && currentWinner !== null)

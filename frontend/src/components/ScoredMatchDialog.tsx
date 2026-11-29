@@ -10,7 +10,7 @@ import {
 import MatchActionDialog from "./MatchActionDialog";
 
 export interface ScoredMatchSelection {
-  format: "single_elimination" | "swiss";
+  format: "single_elimination" | "swiss" | "gauntlet";
   roundIndex: number;
   matchIndex: number;
   entrantIds: [number, number];

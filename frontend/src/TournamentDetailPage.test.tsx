@@ -1209,6 +1209,148 @@ describe("TournamentDetailPage", () => {
     ).toHaveAttribute("href", "/tournaments/101");
   });
 
+  it("hace avanzar al ganador de Gauntlet y habilita el cierre al resolver el último duelo", async () => {
+    const prototype = HTMLDialogElement.prototype;
+    Object.defineProperties(prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+    const user = userEvent.setup();
+    const gauntlet = {
+      ...tournament,
+      modality: "gauntlet" as const,
+      isTeamTournament: false,
+      status: "in_progress" as const,
+    };
+    vi.mocked(getTournament).mockResolvedValue({ data: gauntlet });
+    const draw: TournamentInitialDraw = {
+      format: "gauntlet",
+      createdAt: tournament.createdAt,
+      participants: [
+        { id: 1, name: "Alex" },
+        { id: 2, name: "Bela" },
+        { id: 3, name: "Dani" },
+      ],
+      sections: [
+        {
+          title: "Primer duelo",
+          slots: [
+            { kind: "match", participantIds: [1, 2] },
+            { kind: "queue", participantIds: [3] },
+          ],
+        },
+      ],
+    };
+    vi.mocked(getTournamentInitialDraw).mockResolvedValue({ data: draw });
+    vi.mocked(updateTournamentMatchResult).mockImplementation(
+      async (_id, decision) => {
+        if (decision.winnerId === null)
+          throw new Error("El recorrido solo registra marcadores");
+        draw.results = [
+          ...(draw.results ?? []),
+          {
+            roundIndex: decision.roundIndex,
+            matchIndex: decision.matchIndex,
+            winnerId: decision.winnerId,
+            score: decision.score,
+          },
+        ];
+        return { data: { ...draw } };
+      },
+    );
+    vi.mocked(updateTournamentStatus).mockResolvedValue({
+      message: "Torneo finalizado",
+      data: { ...gauntlet, status: "finished" },
+    });
+    const view = renderPage("/tournaments/101/matches");
+    try {
+      const first = await screen.findByRole("button", {
+        name: "Cargar marcador de Duelo inicial",
+      });
+      expect(
+        screen.queryByRole("button", { name: "Cargar marcador de Desafío 2" }),
+      ).not.toBeInTheDocument();
+      await user.click(first);
+      const enter = async (
+        left: string,
+        right: string,
+        score: [string, string],
+      ) => {
+        const dialog = within(
+          screen.getByRole("dialog", { name: "Cargar marcador" }),
+        );
+        await user.type(
+          dialog.getByRole("spinbutton", { name: `Puntos de ${left}` }),
+          score[0],
+        );
+        await user.type(
+          dialog.getByRole("spinbutton", { name: `Puntos de ${right}` }),
+          score[1],
+        );
+        await user.click(
+          dialog.getByRole("button", { name: "Confirmar resultado" }),
+        );
+      };
+      await enter("Alex", "Bela", ["3", "1"]);
+      expect(
+        screen.queryByRole("button", { name: "Finalizar torneo" }),
+      ).not.toBeInTheDocument();
+      await user.click(
+        await screen.findByRole("button", {
+          name: "Cargar marcador de Desafío 2",
+        }),
+      );
+      await enter("Alex", "Dani", ["0", "2"]);
+      expect(updateTournamentMatchResult).toHaveBeenLastCalledWith(
+        101,
+        {
+          roundIndex: 1,
+          matchIndex: 0,
+          entrantIds: [1, 3],
+          expectedWinnerId: null,
+          winnerId: 3,
+          score: [0, 2],
+        },
+        testToken,
+      );
+      expect(screen.getByText("Ganador del torneo")).toHaveTextContent("Dani");
+      expect(
+        screen.queryByRole("button", {
+          name: "Deshacer resultado de Duelo inicial",
+        }),
+      ).not.toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole("button", { name: "Finalizar torneo" }),
+      );
+      await user.click(
+        within(
+          screen.getByRole("dialog", { name: "¿Finalizar el torneo?" }),
+        ).getByRole("button", { name: "Confirmar cierre" }),
+      );
+      expect(updateTournamentStatus).toHaveBeenCalledWith(
+        101,
+        "finished",
+        testToken,
+      );
+      expect(await screen.findByText("Torneo finalizado.")).toBeInTheDocument();
+    } finally {
+      view.unmount();
+      Reflect.deleteProperty(prototype, "showModal");
+      Reflect.deleteProperty(prototype, "close");
+    }
+  });
+
   it("ordena un empate final del Suizo con justificación y vuelve al puesto compartido", async () => {
     const prototype = HTMLDialogElement.prototype;
     Object.defineProperties(prototype, {

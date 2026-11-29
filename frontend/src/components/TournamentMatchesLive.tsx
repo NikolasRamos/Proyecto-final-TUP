@@ -34,7 +34,8 @@ function InitialDrawView({
   const { id } = tournament;
   const scoredFormat =
     tournament.modality === "single_elimination" ||
-    tournament.modality === "swiss";
+    tournament.modality === "swiss" ||
+    tournament.modality === "gauntlet";
   const { state, reload, replaceDraw } = useTournamentDraw(id, token);
   const [selection, setSelection] = useState<ScoredMatchSelection | null>(null);
   const [saving, setSaving] = useState(false);
@@ -184,7 +185,8 @@ export default function TournamentMatchesLive({
     status === "in_progress" &&
     (modality === "single_elimination" ||
       modality === "league" ||
-      modality === "swiss") &&
+      modality === "swiss" ||
+      modality === "gauntlet") &&
     session.status === "signedIn" &&
     (session.user.role === "administrador" ||
       (session.user.role === "organizador" &&

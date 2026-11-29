@@ -1,11 +1,16 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import {
+  gauntletStepLabel,
+  gauntletStepsFromDraw,
+} from "../../../shared/gauntlet-ladder.ts";
+import {
   buildKnockoutRounds,
   canUndoKnockoutResult,
   knockoutRoundsFromDraw,
   type KnockoutMatch,
 } from "../../../shared/knockout-bracket.ts";
+import type { MatchScore } from "../../../shared/scored-match.ts";
 import type { TournamentInitialDraw } from "../api/matches.api";
 import type { Tournament } from "../types/tournament";
 import LeagueMatchBoard, { type LeagueBoardActions } from "./LeagueMatchBoard";
@@ -49,11 +54,19 @@ function EntrantTable({
   );
 }
 
-function Duel({ left, right }: { left: string; right: string }) {
+function Duel({
+  left,
+  right,
+  score,
+}: {
+  left: string;
+  right: string;
+  score?: MatchScore;
+}) {
   return (
     <div className="match-duel">
       <span>{left}</span>
-      <span className="match-versus">vs.</span>
+      <span className="match-versus">{score?.join(" - ") ?? "vs."}</span>
       <span>{right}</span>
     </div>
   );
@@ -234,29 +247,93 @@ function Bracket({
   );
 }
 
-function GauntletBoard({ slots }: { slots: Slot[] }) {
-  const duel = slots.find(({ kind }) => kind === "match")?.entrants ?? [];
-  const queue = slots.find(({ kind }) => kind === "queue")?.entrants ?? [];
+function GauntletBoard({
+  draw,
+  entrantsById,
+  onDecision,
+  finished,
+  finish,
+}: {
+  draw: TournamentInitialDraw;
+  entrantsById: Map<number, Entrant>;
+  onDecision?: (selection: ScoredMatchSelection) => void;
+  finished: boolean;
+  finish?: { onFinish: () => Promise<void>; onRefresh: () => void };
+}) {
+  const steps = gauntletStepsFromDraw(draw);
+  const nameOf = (id: number) =>
+    entrantsById.get(id)?.name ?? `Inscripción #${id}`;
+  const champion = steps.at(-1)?.result?.winnerId;
   return (
-    <ol className="match-gauntlet" aria-label="Escalera de desafíos">
-      <li className="match-gauntlet-step match-gauntlet-start">
-        <h3>Duelo inicial</h3>
-        <Duel
-          left={duel[0]?.name ?? "Por definir"}
-          right={duel[1]?.name ?? "Por definir"}
-        />
-      </li>
-      {queue.map(({ id, name }, index) => (
-        <li
-          className="match-gauntlet-step"
-          key={id}
-          style={{ "--step": Math.min(index + 1, 6) } as CSSProperties}
-        >
-          <h3>Desafío {index + 2}</h3>
-          <Duel left="Ganador del duelo anterior" right={name} />
-        </li>
-      ))}
-    </ol>
+    <>
+      {finished && <p role="status">Torneo finalizado.</p>}
+      {champion !== undefined && (
+        <p className="match-champion">
+          Ganador del torneo <strong>{nameOf(champion)}</strong>
+        </p>
+      )}
+      {champion !== undefined && finish && (
+        <TournamentFinishAction {...finish} />
+      )}
+      <ol className="match-gauntlet" aria-label="Escalera de desafíos">
+        {steps.map(({ entrants: [incumbent, challenger], result }, index) => {
+          const matchLabel = gauntletStepLabel(index);
+          const canEdit =
+            onDecision && incumbent !== null && !steps[index + 1]?.result;
+          return (
+            <li
+              className={`match-gauntlet-step${index === 0 ? " match-gauntlet-start" : ""}`}
+              key={challenger}
+              style={{ "--step": Math.min(index, 6) } as CSSProperties}
+            >
+              <h3>{matchLabel}</h3>
+              <Duel
+                left={
+                  incumbent === null
+                    ? "Ganador del duelo anterior"
+                    : nameOf(incumbent)
+                }
+                right={nameOf(challenger)}
+                score={result?.score}
+              />
+              {result && (
+                <p className="match-note">
+                  Ganó <strong>{nameOf(result.winnerId)}</strong>
+                </p>
+              )}
+              {result?.tieBreakReason && (
+                <details className="match-tie-break">
+                  <summary>Motivo del desempate</summary>
+                  <p>{result.tieBreakReason}</p>
+                </details>
+              )}
+              {canEdit && (
+                <div className="match-fixture-actions">
+                  <button
+                    className="match-score-button"
+                    type="button"
+                    aria-label={`${result ? "Deshacer resultado" : "Cargar marcador"} de ${matchLabel}`}
+                    onClick={() =>
+                      onDecision({
+                        format: "gauntlet",
+                        roundIndex: index,
+                        matchIndex: 0,
+                        entrantIds: [incumbent, challenger],
+                        entrantNames: [nameOf(incumbent), nameOf(challenger)],
+                        winnerId: result?.winnerId ?? null,
+                        matchLabel,
+                      })
+                    }
+                  >
+                    {result ? "Deshacer resultado" : "Cargar marcador"}
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
 
@@ -399,6 +476,14 @@ export default function TournamentMatchBoard({
         </section>
       );
     case "gauntlet":
-      return <GauntletBoard slots={firstRound} />;
+      return (
+        <GauntletBoard
+          draw={draw}
+          entrantsById={entrantsById}
+          onDecision={onDecision}
+          finished={settings.status === "finished"}
+          finish={scoredFinish}
+        />
+      );
   }
 }
