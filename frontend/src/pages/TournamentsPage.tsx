@@ -91,8 +91,16 @@ function isSortOption(value: string | null): value is SortOption {
   ].includes(value ?? "");
 }
 
-export default function TournamentsPage({ mine = false }: { mine?: boolean }) {
+export default function TournamentsPage({
+  mine = false,
+  archived = false,
+}: {
+  mine?: boolean;
+  archived?: boolean;
+}) {
   const { session } = useAuthSession();
+  const isAdministrator =
+    session.status === "signedIn" && session.user.role === "administrador";
   const token = getCompetitionManagerToken(session);
   const visibleStatuses = token ? tournamentStatuses : publicTournamentStatuses;
   const location = useLocation();
@@ -121,6 +129,7 @@ export default function TournamentsPage({ mine = false }: { mine?: boolean }) {
   ];
   const requestKey = [
     mine,
+    archived,
     search,
     status ?? "",
     modality ?? "",
@@ -151,6 +160,7 @@ export default function TournamentsPage({ mine = false }: { mine?: boolean }) {
     void listTournaments(
       {
         ...(mine ? { mine: true } : {}),
+        ...(archived ? { archived: true } : {}),
         search: search || undefined,
         status,
         modality,
@@ -207,6 +217,7 @@ export default function TournamentsPage({ mine = false }: { mine?: boolean }) {
     status,
     modality,
     mine,
+    archived,
     page,
     limit,
     sortBy,
@@ -250,20 +261,34 @@ export default function TournamentsPage({ mine = false }: { mine?: boolean }) {
       <header className="list-page-header">
         <div>
           <span className="eyebrow">Competencias</span>
-          <h1>{mine ? "Mis torneos" : "Torneos"}</h1>
+          <h1>
+            {archived ? "Torneos retirados" : mine ? "Mis torneos" : "Torneos"}
+          </h1>
           <p>
-            {mine
-              ? "Consultá los torneos que creaste con tu cuenta."
-              : token
-                ? "Consultá los torneos registrados y su información principal."
-                : "Buscá torneos con inscripción abierta o en curso."}
+            {archived
+              ? "Abrí un torneo retirado para consultar el motivo o restaurarlo."
+              : mine
+                ? "Consultá los torneos que creaste con tu cuenta."
+                : token
+                  ? "Consultá los torneos registrados y su información principal."
+                  : "Buscá torneos con inscripción abierta o en curso."}
           </p>
         </div>
-        {token && (
-          <Link className="primary-link" to="/tournaments/new">
-            Crear torneo
-          </Link>
-        )}
+        <div className="detail-actions">
+          {isAdministrator && (
+            <Link
+              className="secondary-button"
+              to={archived ? "/tournaments" : "/tournaments/archived"}
+            >
+              {archived ? "Torneos" : "Torneos retirados"}
+            </Link>
+          )}
+          {token && !archived && (
+            <Link className="primary-link" to="/tournaments/new">
+              Crear torneo
+            </Link>
+          )}
+        </div>
       </header>
 
       <section className="list-panel" aria-labelledby="tournament-list-title">
@@ -386,7 +411,11 @@ export default function TournamentsPage({ mine = false }: { mine?: boolean }) {
           <div>
             <p className="section-kicker">Listado</p>
             <h2 id="tournament-list-title">
-              {token ? "Torneos registrados" : "Torneos vigentes"}
+              {archived
+                ? "Historial de retiros"
+                : token
+                  ? "Torneos registrados"
+                  : "Torneos vigentes"}
             </h2>
           </div>
           {state.status === "success" && (
@@ -414,9 +443,11 @@ export default function TournamentsPage({ mine = false }: { mine?: boolean }) {
             <p>
               {hasActiveFilters
                 ? "No encontramos torneos con los filtros seleccionados."
-                : token
-                  ? "Todavía no hay torneos registrados."
-                  : "Todavía no hay torneos vigentes."}
+                : archived
+                  ? "Todavía no hay torneos retirados."
+                  : token
+                    ? "Todavía no hay torneos registrados."
+                    : "Todavía no hay torneos vigentes."}
             </p>
             {hasActiveFilters && (
               <button

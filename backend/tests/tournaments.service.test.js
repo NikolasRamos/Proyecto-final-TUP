@@ -15,6 +15,7 @@ import {
   getTournamentById,
   listTournaments,
   updateTournament,
+  updateTournamentArchive,
   updateTournamentStatus,
 } from "../services/tournaments.service.js";
 
@@ -23,6 +24,7 @@ vi.mock("../models/Tournament.js", () => ({
     create: vi.fn(),
     findAndCountAll: vi.fn(),
     findByPk: vi.fn(),
+    unscoped: vi.fn(),
   },
 }));
 
@@ -51,6 +53,52 @@ describe("tournaments service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     User.findAll.mockResolvedValue([]);
+  });
+
+  it("retira y restaura un torneo finalizado sin alterar su estado ni perder el motivo", async () => {
+    const tournament = {
+      isArchived: false,
+      status: "finished",
+      update: vi.fn(async (changes) => Object.assign(tournament, changes)),
+      destroy: vi.fn(),
+    };
+    Tournament.unscoped.mockReturnValue(Tournament);
+    Tournament.findByPk.mockResolvedValue(tournament);
+
+    await expect(
+      updateTournamentArchive(101, "Torneo duplicado", 12),
+    ).resolves.toMatchObject({
+      outcome: "updated",
+      tournament: { status: "finished", isArchived: true },
+    });
+    const record = tournament.archiveRecord;
+    expect(record).toMatchObject({
+      administratorId: 12,
+      reason: "Torneo duplicado",
+      archivedAt: expect.any(String),
+    });
+    expect(Tournament.findByPk).toHaveBeenCalledWith(101, {
+      transaction,
+      lock,
+    });
+    expect(tournament.destroy).not.toHaveBeenCalled();
+    await updateTournamentArchive(101, "No reemplaza el motivo original", 42);
+    expect(tournament.archiveRecord).toEqual(record);
+
+    await expect(updateTournamentArchive(101, null, 12)).resolves.toMatchObject(
+      {
+        outcome: "updated",
+        tournament: {
+          status: "finished",
+          isArchived: false,
+          archiveRecord: record,
+        },
+      },
+    );
+    expect(tournament.update).toHaveBeenLastCalledWith(
+      { isArchived: false },
+      { transaction },
+    );
   });
 
   it("delega la creacion al modelo", async () => {

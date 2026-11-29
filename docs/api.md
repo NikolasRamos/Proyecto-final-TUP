@@ -377,6 +377,21 @@ del torneo y se bloquean los cambios de marcadores.
 Solo elimina físicamente torneos `draft`. Los demás estados se conservan como
 historial y responden `409 Conflict`.
 
+### Retirar o restaurar
+
+`PATCH /api/tournaments/:id/archive` · Solo administradores.
+
+Enviá un `reason` con el motivo para retirar el torneo en cualquier estado.
+El retiro lo excluye del listado y bloquea las operaciones del torneo.
+Se conserva el estado, las inscripciones y los resultados. La fecha, el
+motivo y el ID de quien lo retiró quedan en el registro del último retiro.
+Enviá `{ "reason": null }` para restaurarlo en su estado anterior.
+
+`GET /api/tournaments/archived` · Solo administradores.
+
+Devuelve el listado paginado de torneos retirados con los filtros habituales.
+El administrador puede consultar los datos del retiro desde el detalle.
+
 ### Descargar reporte
 
 `GET /api/tournaments/:id/report`

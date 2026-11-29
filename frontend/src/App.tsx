@@ -58,6 +58,8 @@ function RequireCreationAccess({
 
 function AppRoutes() {
   const { session } = useAuthSession();
+  const isAdministrator =
+    session.status === "signedIn" && session.user.role === "administrador";
 
   return (
     <Routes
@@ -69,6 +71,16 @@ function AppRoutes() {
       <Route path="/teams" element={<TeamsPage />} />
       <Route path="/teams/:id" element={<TeamDetailPage />} />
       <Route path="/tournaments" element={<TournamentsPage />} />
+      <Route
+        path="/tournaments/archived"
+        element={
+          session.status === "checking" ? null : isAdministrator ? (
+            <TournamentsPage archived />
+          ) : (
+            <Navigate to="/tournaments" replace />
+          )
+        }
+      />
       <Route path="/tournaments/:id" element={<TournamentDetailPage />} />
       <Route
         path="/tournaments/:id/matches"

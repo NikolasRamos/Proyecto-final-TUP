@@ -19,6 +19,7 @@ import {
 
 export interface ListTournamentsParams {
   mine?: boolean;
+  archived?: boolean;
   search?: string;
   status?: TournamentStatus;
   modality?: TournamentModality;
@@ -31,6 +32,7 @@ export interface ListTournamentsParams {
 export function listTournaments(
   {
     mine = false,
+    archived = false,
     search,
     status,
     modality,
@@ -67,7 +69,7 @@ export function listTournaments(
   }
 
   return apiGet<PaginatedResponse<Tournament>>(
-    `/api/tournaments${mine ? "/mine" : ""}?${query.toString()}`,
+    `/api/tournaments${archived ? "/archived" : mine ? "/mine" : ""}?${query.toString()}`,
     { token },
   );
 }
@@ -104,6 +106,18 @@ export function updateTournament(
 export function deleteTournament(tournamentId: number, token: string) {
   return apiDelete<{ message: string }>(
     `/api/tournaments/${tournamentId}`,
+    token,
+  );
+}
+
+export function updateTournamentArchive(
+  tournamentId: number,
+  reason: string | null,
+  token: string,
+) {
+  return apiPatch<TournamentResponse, { reason: string | null }>(
+    `/api/tournaments/${tournamentId}/archive`,
+    { reason },
     token,
   );
 }

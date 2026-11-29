@@ -1,4 +1,5 @@
 import type { EntityId } from "./id";
+import type { TournamentArchiveRecord } from "../../../shared/tournament-archive.ts";
 
 export const TOURNAMENT_MODALITIES = [
   "league",
@@ -43,6 +44,8 @@ export interface Tournament {
   organizerId: EntityId;
   organizerAccountId?: EntityId | null;
   organizerName?: string | null;
+  isArchived?: boolean;
+  archiveRecord?: TournamentArchiveRecord | null;
   createdAt: string;
   updatedAt: string;
 }

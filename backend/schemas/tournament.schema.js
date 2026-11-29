@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_TOURNAMENT_ARCHIVE_REASON_LENGTH } from "../../shared/tournament-archive.js";
 import {
   MIN_GROUP_COUNT,
   MIN_KNOCKOUT_SLOTS,
@@ -17,6 +18,15 @@ import { entityIdSchema } from "./id.schema.js";
 const tournamentSortFields = ["createdAt", "name", "startDate"];
 
 export const tournamentIdSchema = entityIdSchema;
+
+export const updateTournamentArchiveSchema = z.strictObject({
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_TOURNAMENT_ARCHIVE_REASON_LENGTH)
+    .nullable(),
+});
 
 const dateSchema = z.iso.date({
   error: "Debe utilizar el formato de fecha AAAA-MM-DD",

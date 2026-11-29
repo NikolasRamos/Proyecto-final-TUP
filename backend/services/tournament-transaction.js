@@ -1,9 +1,14 @@
 import database from "../config/database.js";
 import Tournament from "../models/Tournament.js";
 
-export function withLockedTournament(id, operation) {
+export function withLockedTournament(
+  id,
+  operation,
+  { includeArchived = false } = {},
+) {
   return database.transaction(async (transaction) => {
-    const tournament = await Tournament.findByPk(id, {
+    const model = includeArchived ? Tournament.unscoped() : Tournament;
+    const tournament = await model.findByPk(id, {
       transaction,
       lock: transaction.LOCK.UPDATE,
     });

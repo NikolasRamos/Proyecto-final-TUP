@@ -5,6 +5,7 @@ import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import app from "../app.js";
+import Role from "../models/role.js";
 import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
 import { setLeagueResult } from "../services/league-results.service.js";
 import { setSwissTieBreak } from "../services/swiss-tie-breaks.service.js";
@@ -14,6 +15,7 @@ import {
   getTournamentById,
   listTournaments,
   updateTournament,
+  updateTournamentArchive,
   updateTournamentStatus,
 } from "../services/tournaments.service.js";
 
@@ -37,6 +39,7 @@ vi.mock("../services/tournaments.service.js", () => ({
   getTournamentById: vi.fn(),
   listTournaments: vi.fn(),
   updateTournament: vi.fn(),
+  updateTournamentArchive: vi.fn(),
   updateTournamentStatus: vi.fn(),
 }));
 
@@ -191,6 +194,7 @@ describe("GET /api/tournaments/:id", () => {
     expect(response.body).toEqual({ data: tournament });
     expect(getTournamentById).toHaveBeenCalledWith(tournamentId, {
       publicOnly: false,
+      includeArchived: true,
     });
   });
 
@@ -1026,6 +1030,65 @@ describe("PATCH /api/tournaments/:id/draw/swiss-tie-breaks", () => {
       200,
     );
     expect(setSwissTieBreak).toHaveBeenCalledWith(101, valid);
+  });
+});
+
+describe("retiro y restauración de torneos", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("reserva el retiro y el listado administrativo a administradores", async () => {
+    Role.findByPk.mockResolvedValue({ nombre: "organizador" });
+    const patch = await authenticatedRequest()
+      .patch("/api/tournaments/101/archive")
+      .send({ reason: "Motivo" });
+    const list = await authenticatedRequest().get("/api/tournaments/archived");
+    expect(patch.status).toBe(403);
+    expect(list.status).toBe(403);
+    expect(updateTournamentArchive).not.toHaveBeenCalled();
+    expect(listTournaments).not.toHaveBeenCalled();
+  });
+
+  it("valida el motivo y permite restaurar con un valor nulo", async () => {
+    updateTournamentArchive.mockResolvedValue({
+      outcome: "updated",
+      tournament: { id: 101 },
+    });
+    const path = "/api/tournaments/101/archive";
+    expect(
+      (await authenticatedRequest().patch(path).send({ reason: " " })).status,
+    ).toBe(400);
+    expect(updateTournamentArchive).not.toHaveBeenCalled();
+    expect(
+      (
+        await authenticatedRequest()
+          .patch(path)
+          .send({ reason: "  Duplicado  " })
+      ).status,
+    ).toBe(200);
+    expect(updateTournamentArchive).toHaveBeenLastCalledWith(
+      101,
+      "Duplicado",
+      1,
+    );
+    expect(
+      (await authenticatedRequest().patch(path).send({ reason: null })).status,
+    ).toBe(200);
+    expect(updateTournamentArchive).toHaveBeenLastCalledWith(101, null, 1);
+  });
+
+  it("lista los torneos retirados mediante la consulta administrativa", async () => {
+    listTournaments.mockResolvedValue({
+      count: 1,
+      rows: [{ id: 101, isArchived: true }],
+    });
+    const response = await authenticatedRequest().get(
+      "/api/tournaments/archived",
+    );
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([{ id: 101, isArchived: true }]);
+    expect(listTournaments).toHaveBeenCalledWith(expect.any(Object), {
+      archivedOnly: true,
+    });
   });
 });
 

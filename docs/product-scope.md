@@ -32,7 +32,7 @@ Cualquier cuenta con sesión puede usar **Mis equipos**, **Solicitudes** y **Not
 
 ## Reglas del dominio
 
-- Los torneos comienzan en borrador. Solo los borradores se eliminan físicamente.
+- Los torneos comienzan en borrador. El organizador puede eliminar sus propios borradores. El administrador puede retirar un torneo en cualquier estado con un motivo y restaurarlo desde Torneos retirados.
 - Liga, Eliminación simple, Grupos + Playoff, Suizo, Free-for-all y Gauntlet validan sus cupos y su configuración mediante [Strategy y reglas compartidas](design-patterns.md).
 - Grupos + Playoff deriva el cupo total de la cantidad de grupos y su tamaño. Suizo limita las rondas a la cantidad de rivales distintos.
 - Las inscripciones de equipos se gestionan mientras el torneo está abierto. Un retiro libera el cupo y conserva la fila con estado `withdrawn`.

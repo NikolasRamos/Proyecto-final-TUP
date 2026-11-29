@@ -24,6 +24,7 @@ import {
 } from "../auth/auth-session";
 import IndividualRegistrationsPanel from "../components/IndividualRegistrationsPanel";
 import ResourceListSkeleton from "../components/ResourceListSkeleton";
+import TournamentArchiveAction from "../components/TournamentArchiveAction";
 import TournamentDetailHero from "../components/TournamentDetailHero";
 import TournamentRegistrationsPanel from "../components/TournamentRegistrationsPanel";
 import {
@@ -39,6 +40,7 @@ import {
   TOURNAMENT_MODALITY_LABELS,
   type Tournament,
   type TournamentModality,
+  type TournamentResponse,
   type UpdateTournamentInput,
 } from "../types/tournament";
 
@@ -271,6 +273,8 @@ function getRequestErrorMessage(error: unknown) {
 
 export default function TournamentDetailPage() {
   const { session } = useAuthSession();
+  const isAdministrator =
+    session.status === "signedIn" && session.user.role === "administrador";
   const viewToken = getCompetitionManagerToken(session);
   const isCheckingSession = session.status === "checking";
   const { id = "" } = useParams();
@@ -300,6 +304,7 @@ export default function TournamentDetailPage() {
 
   const token =
     state.status === "success" &&
+    !state.tournament.isArchived &&
     session.status === "signedIn" &&
     (session.user.role === "administrador" ||
       state.tournament.organizerAccountId === session.user.idUsuario)
@@ -308,6 +313,7 @@ export default function TournamentDetailPage() {
 
   const hasStarted =
     state.status === "success" &&
+    !state.tournament.isArchived &&
     state.tournament.status !== "draft" &&
     state.tournament.status !== "open";
   const { state: drawState } = useTournamentDraw(
@@ -617,6 +623,18 @@ export default function TournamentDetailPage() {
     }
   }
 
+  function handleArchiveChange(response: TournamentResponse) {
+    const organizerName =
+      state.status === "success" ? state.tournament.organizerName : undefined;
+    setResult({
+      status: "success",
+      requestKey,
+      tournament: { ...response.data, organizerName },
+    });
+    setForm(toFormData(response.data));
+    setNotice({ type: "success", message: response.message });
+  }
+
   async function handleReportDownload() {
     if (!token || state.status !== "success") {
       return;
@@ -690,6 +708,65 @@ export default function TournamentDetailPage() {
         <div className="feedback-message feedback-error" role="alert">
           El identificador del torneo no es válido.
         </div>
+      </main>
+    );
+  }
+
+  if (state.status === "success" && state.tournament.isArchived) {
+    const { tournament } = state;
+    const archive = tournament.archiveRecord;
+    return (
+      <main className="app-shell detail-page">
+        <Link
+          className="back-link"
+          to={isAdministrator ? "/tournaments/archived" : "/tournaments"}
+        >
+          {isAdministrator ? "Torneos retirados" : "Torneos"}
+        </Link>
+        {isAdministrator && viewToken ? (
+          <section className="detail-card">
+            <h1>{tournament.name}</h1>
+            <p>Torneo retirado</p>
+            {notice?.type === "success" && (
+              <p className="feedback-message feedback-success" role="status">
+                {notice.message}
+              </p>
+            )}
+            <dl className="detail-grid">
+              <div>
+                <dt>Estado antes del retiro</dt>
+                <dd>{statusLabels[tournament.status]}</dd>
+              </div>
+              {archive && (
+                <>
+                  <div>
+                    <dt>Fecha del retiro</dt>
+                    <dd>{formatDateTime(archive.archivedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>Motivo</dt>
+                    <dd className="archive-reason">{archive.reason}</dd>
+                  </div>
+                  <div>
+                    <dt>Retirado por</dt>
+                    <dd>Administrador #{archive.administratorId}</dd>
+                  </div>
+                </>
+              )}
+            </dl>
+            <div className="detail-actions tournament-management-actions">
+              <TournamentArchiveAction
+                tournament={tournament}
+                token={viewToken}
+                onUpdated={handleArchiveChange}
+              />
+            </div>
+          </section>
+        ) : (
+          <p className="feedback-message feedback-error" role="alert">
+            Torneo no encontrado.
+          </p>
+        )}
       </main>
     );
   }
@@ -774,7 +851,14 @@ export default function TournamentDetailPage() {
               >
                 Editar torneo
               </button>
-              {state.tournament.status === "draft" && (
+              {isAdministrator && pendingStatus === null && (
+                <TournamentArchiveAction
+                  tournament={state.tournament}
+                  token={token}
+                  onUpdated={handleArchiveChange}
+                />
+              )}
+              {!isAdministrator && state.tournament.status === "draft" && (
                 <button
                   className="danger-button"
                   type="button"
@@ -811,7 +895,7 @@ export default function TournamentDetailPage() {
             </div>
           )}
 
-          {showDeleteConfirmation && (
+          {showDeleteConfirmation && !isAdministrator && (
             <section
               className="delete-confirmation"
               aria-labelledby="delete-title"
@@ -1410,12 +1494,14 @@ export default function TournamentDetailPage() {
                 </div>
               </dl>
 
-              {token && state.tournament.status !== "draft" && (
-                <p className="detail-rule-note">
-                  Este torneo conserva su historial y ya no puede eliminarse
-                  porque dejó de estar en borrador.
-                </p>
-              )}
+              {token &&
+                !isAdministrator &&
+                state.tournament.status !== "draft" && (
+                  <p className="detail-rule-note">
+                    Este torneo conserva su historial y ya no puede eliminarse
+                    porque dejó de estar en borrador.
+                  </p>
+                )}
             </details>
           )}
         </>

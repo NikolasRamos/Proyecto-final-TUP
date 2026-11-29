@@ -2,6 +2,7 @@
 
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,12 +33,23 @@ import {
   getTournament,
   listTournaments,
   updateTournament,
+  updateTournamentArchive,
   updateTournamentStatus,
 } from "./api/tournaments.api";
 
+const testRole = vi.hoisted(() => ({
+  value: "organizador" as "organizador" | "administrador",
+}));
+
 vi.mock("./auth/AuthProvider", async () => {
   const { SignedInTestProvider } = await import("../test/signed-in");
-  return { default: SignedInTestProvider };
+  return {
+    default: ({ children }: { children: ReactNode }) => (
+      <SignedInTestProvider role={testRole.value}>
+        {children}
+      </SignedInTestProvider>
+    ),
+  };
 });
 
 vi.mock("./api/matches.api", () => ({
@@ -58,6 +70,7 @@ vi.mock("./api/tournaments.api", () => ({
   getTournament: vi.fn(),
   listTournaments: vi.fn(),
   updateTournament: vi.fn(),
+  updateTournamentArchive: vi.fn(),
   updateTournamentStatus: vi.fn(),
 }));
 
@@ -117,6 +130,7 @@ function renderPage(path = "/tournaments/101") {
 
 describe("TournamentDetailPage", () => {
   beforeEach(() => {
+    testRole.value = "organizador";
     vi.clearAllMocks();
     vi.mocked(getTournament).mockResolvedValue({ data: tournament });
     vi.mocked(getTournamentInitialDraw).mockResolvedValue({ data: null });
@@ -886,6 +900,102 @@ describe("TournamentDetailPage", () => {
     expect(
       await screen.findByText("Torneo eliminado correctamente"),
     ).toBeInTheDocument();
+  });
+
+  it("permite al administrador retirar y restaurar un torneo finalizado", async () => {
+    const prototype = HTMLDialogElement.prototype;
+    Object.defineProperties(prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+    testRole.value = "administrador";
+    const user = userEvent.setup();
+    const finalized = {
+      ...tournament,
+      status: "finished" as const,
+      organizerAccountId: 27,
+    };
+    vi.mocked(getTournament).mockResolvedValue({ data: finalized });
+    vi.mocked(updateTournamentArchive)
+      .mockResolvedValueOnce({
+        message: "Torneo retirado.",
+        data: {
+          ...finalized,
+          isArchived: true,
+          archiveRecord: {
+            administratorId: 1,
+            reason: "Duplicado",
+            archivedAt: tournament.createdAt,
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        message: "Torneo restaurado.",
+        data: { ...finalized, isArchived: false },
+      });
+
+    const view = renderPage();
+    try {
+      await user.click(
+        await screen.findByRole("button", { name: "Retirar torneo" }),
+      );
+      const retire = within(
+        screen.getByRole("dialog", { name: "¿Retirar el torneo?" }),
+      );
+      expect(
+        retire.getByRole("button", { name: "Retirar torneo" }),
+      ).toBeDisabled();
+      await user.type(
+        retire.getByRole("textbox", { name: "Motivo del retiro" }),
+        "Duplicado",
+      );
+      await user.click(retire.getByRole("button", { name: "Retirar torneo" }));
+      expect(updateTournamentArchive).toHaveBeenCalledWith(
+        101,
+        "Duplicado",
+        testToken,
+      );
+      expect(await screen.findByText("Duplicado")).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "Torneos retirados" }),
+      ).toHaveAttribute("href", "/tournaments/archived");
+      expect(
+        screen.queryByRole("button", { name: "Editar torneo" }),
+      ).not.toBeInTheDocument();
+      expect(deleteTournament).not.toHaveBeenCalled();
+
+      await user.click(
+        screen.getByRole("button", { name: "Restaurar torneo" }),
+      );
+      const restore = within(
+        screen.getByRole("dialog", { name: "¿Restaurar el torneo?" }),
+      );
+      await user.click(
+        restore.getByRole("button", { name: "Restaurar torneo" }),
+      );
+      expect(updateTournamentArchive).toHaveBeenLastCalledWith(
+        101,
+        null,
+        testToken,
+      );
+      expect(
+        await screen.findByRole("link", { name: /Ver tablero de partidas/ }),
+      ).toHaveTextContent("Finalizado");
+    } finally {
+      view.unmount();
+      Reflect.deleteProperty(prototype, "showModal");
+      Reflect.deleteProperty(prototype, "close");
+    }
   });
 
   it("explica por qué un torneo abierto no se puede eliminar", async () => {

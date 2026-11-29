@@ -186,11 +186,26 @@ Tournament.init(
       field: "organizer_account_id",
       validate: { isInt: true, min: 1 },
     },
+    isArchived: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: "is_archived",
+    },
+    archiveRecord: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+      field: "archive_record",
+    },
   },
   {
     sequelize: database,
     modelName: "Tournament",
     tableName: "tournaments",
+    defaultScope: {
+      where: { isArchived: false },
+      attributes: { exclude: ["archiveRecord"] },
+    },
     underscored: true,
     timestamps: true,
     validate: {

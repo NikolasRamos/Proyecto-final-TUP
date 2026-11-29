@@ -45,7 +45,7 @@ export function listTournaments(
     sortBy = "createdAt",
     order = "desc",
   },
-  { publicOnly = false, organizerAccountId } = {},
+  { publicOnly = false, organizerAccountId, archivedOnly = false } = {},
 ) {
   const where = {};
 
@@ -80,7 +80,9 @@ export function listTournaments(
     where.modality = modality;
   }
 
-  return Tournament.findAndCountAll({
+  const model = archivedOnly ? Tournament.unscoped() : Tournament;
+  if (archivedOnly) where.isArchived = true;
+  return model.findAndCountAll({
     where,
     order: [
       [sortBy, order.toUpperCase()],
@@ -93,7 +95,11 @@ export function listTournaments(
 
 export async function getTournamentById(
   tournamentId,
-  { publicOnly = false, organizerAccountId: viewerId } = {},
+  {
+    publicOnly = false,
+    organizerAccountId: viewerId,
+    includeArchived = false,
+  } = {},
 ) {
   const tournament = publicOnly
     ? await Tournament.findOne({
@@ -102,7 +108,9 @@ export async function getTournamentById(
           ...tournamentVisibility(viewerId, publicTournamentStatuses),
         },
       })
-    : await Tournament.findByPk(tournamentId);
+    : await (includeArchived ? Tournament.unscoped() : Tournament).findByPk(
+        tournamentId,
+      );
 
   if (!tournament) return tournament;
 
@@ -249,4 +257,26 @@ export function deleteTournament(tournamentId) {
 
     return { outcome: "deleted" };
   });
+}
+
+export function updateTournamentArchive(tournamentId, reason, administratorId) {
+  const retiring = reason !== null;
+  return withLockedTournament(
+    tournamentId,
+    async (tournament, transaction) => {
+      if (tournament.isArchived === retiring)
+        return { outcome: "updated", tournament };
+      const changes = { isArchived: retiring };
+      if (retiring) {
+        changes.archiveRecord = {
+          archivedAt: new Date().toISOString(),
+          administratorId,
+          reason,
+        };
+      }
+      const updated = await tournament.update(changes, { transaction });
+      return { outcome: "updated", tournament: updated };
+    },
+    { includeArchived: true },
+  );
 }

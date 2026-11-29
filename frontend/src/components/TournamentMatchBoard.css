@@ -563,7 +563,7 @@
 .match-result-dialog {
   width: min(27rem, calc(100% - 2rem));
   padding: 1.35rem;
-  border: 1px solid var(--match-border);
+  border: 1px solid var(--match-border, #dce2ef);
   border-radius: 0.85rem;
   color: var(--torne-ink);
   background: #fff;

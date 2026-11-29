@@ -16,12 +16,18 @@ import {
   getTournamentByIdHandler,
   getTournamentInitialDrawHandler,
   listMyTournamentsHandler,
+  listArchivedTournamentsHandler,
   listTournamentsHandler,
   setIndividualRegistrationHandler,
   updateTournamentHandler,
   updateTournamentStatusHandler,
+  updateTournamentArchiveHandler,
 } from "../controllers/tournaments.controller.js";
-import { allowGuest, requireSession } from "../middlewares/auth.middleware.js";
+import {
+  allowGuest,
+  requireAdministrator,
+  requireSession,
+} from "../middlewares/auth.middleware.js";
 import {
   loadCompetitionRole,
   requireCompetitionManager,
@@ -41,6 +47,12 @@ tournamentsRouter.get(
   "/mine",
   requireCompetitionManager,
   listMyTournamentsHandler,
+);
+tournamentsRouter.get(
+  "/archived",
+  requireSession,
+  requireAdministrator,
+  listArchivedTournamentsHandler,
 );
 tournamentsRouter.get(
   "/:id",
@@ -100,6 +112,12 @@ tournamentsRouter.patch(
   "/:id/status",
   requireTournamentManager,
   updateTournamentStatusHandler,
+);
+tournamentsRouter.patch(
+  "/:id/archive",
+  requireSession,
+  requireAdministrator,
+  updateTournamentArchiveHandler,
 );
 tournamentsRouter.delete(
   "/:id",
