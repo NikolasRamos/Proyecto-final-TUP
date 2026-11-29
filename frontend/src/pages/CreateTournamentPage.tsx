@@ -287,9 +287,6 @@ export default function CreateTournamentPage() {
   return (
     <main className="app-shell form-page">
       <header className="form-header">
-        <Link className="back-link" to="/">
-          ← Volver al panel
-        </Link>
         <span className="eyebrow">Torneos</span>
         <h1>Crear torneo</h1>
         <p>

@@ -1,18 +1,30 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 
 import { ApiError } from "../api/client";
 import {
   getTournamentInitialDraw,
   type TournamentInitialDraw,
 } from "../api/matches.api";
-import type { TournamentStatus } from "../types/tournament";
+import {
+  TOURNAMENT_MODALITY_LABELS,
+  type Tournament,
+} from "../types/tournament";
+import TournamentMatchBoard from "./TournamentMatchBoard";
 
 type DrawState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "success"; draw: TournamentInitialDraw | null };
 
-function InitialDrawView({ id, token }: { id: number; token?: string }) {
+function InitialDrawView({
+  tournament,
+  token,
+}: {
+  tournament: Tournament;
+  token?: string;
+}) {
+  const { id } = tournament;
   const [state, setState] = useState<DrawState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -20,9 +32,8 @@ function InitialDrawView({ id, token }: { id: number; token?: string }) {
     const controller = new AbortController();
     void getTournamentInitialDraw(id, token, controller.signal)
       .then(({ data }) => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted)
           setState({ status: "success", draw: data });
-        }
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -59,76 +70,48 @@ function InitialDrawView({ id, token }: { id: number; token?: string }) {
     );
   }
 
-  const { draw } = state;
-  if (!draw) return <p>Este torneo no tiene un sorteo guardado.</p>;
+  if (!state.draw) return <p>Este torneo no tiene un sorteo guardado.</p>;
 
-  const entrants = "teams" in draw ? draw.teams : draw.participants;
-  const namesById = new Map(entrants.map(({ id, name }) => [id, name]));
-
-  return draw.sections.map(({ title, slots }) => (
-    <div key={title}>
-      <h3>{title}</h3>
-      <ul className="member-list">
-        {slots.map((slot) => {
-          const { kind } = slot;
-          const ids = "teamIds" in slot ? slot.teamIds : slot.participantIds;
-          const names = ids.map(
-            (id) => namesById.get(id) ?? `Inscripción #${id}`,
-          );
-          return (
-            <li key={ids.join("-")}>
-              {kind === "match" &&
-                names.join(names.length === 2 ? " vs. " : " · ")}
-              {kind === "bye" && (
-                <>
-                  {names[0]} ·{" "}
-                  {draw.format === "single_elimination"
-                    ? "Pasa de ronda"
-                    : "Libre"}
-                </>
-              )}
-              {kind === "group" && (
-                <ul>
-                  {ids.map((id, index) => (
-                    <li key={id}>{names[index]}</li>
-                  ))}
-                </ul>
-              )}
-              {kind === "queue" && (
-                <>
-                  <strong>Orden de entrada</strong>
-                  <ol>
-                    {ids.map((id, index) => (
-                      <li key={id}>{names[index]}</li>
-                    ))}
-                  </ol>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+  return (
+    <div className="match-visual">
+      <TournamentMatchBoard draw={state.draw} settings={tournament} />
     </div>
-  ));
+  );
 }
 
 export default function TournamentMatchesLive({
-  id,
-  status,
+  tournament,
   token,
+  showBoardLink = false,
 }: {
-  id: number;
-  status: TournamentStatus;
+  tournament: Tournament;
   token?: string;
+  showBoardLink?: boolean;
 }) {
+  const { id, modality, status } = tournament;
   const hasStarted = status !== "draft" && status !== "open";
   return (
-    <section className="detail-card registrations-card" aria-label="Partidas">
-      <div className="registrations-heading">
-        <h2>Partidas</h2>
+    <section
+      className="detail-card registrations-card match-board"
+      aria-label="Partidas"
+    >
+      <div className="match-heading">
+        <div>
+          <h2>Partidas</h2>
+          {!showBoardLink && (
+            <span className="match-tag match-tag-accent">
+              {TOURNAMENT_MODALITY_LABELS[modality]}
+            </span>
+          )}
+        </div>
+        {showBoardLink && (
+          <Link className="secondary-button" to={`/tournaments/${id}/matches`}>
+            Ver tablero de partidas
+          </Link>
+        )}
       </div>
       {hasStarted ? (
-        <InitialDrawView key={id} id={id} token={token} />
+        <InitialDrawView key={id} tournament={tournament} token={token} />
       ) : (
         <p>El sorteo se realiza al iniciar el torneo.</p>
       )}

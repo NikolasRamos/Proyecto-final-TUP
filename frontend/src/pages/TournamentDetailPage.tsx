@@ -1361,9 +1361,9 @@ export default function TournamentDetailPage() {
 
           {!isEditing && (
             <TournamentMatchesLive
-              id={tournamentId}
-              status={state.tournament.status}
+              tournament={state.tournament}
               token={viewToken}
+              showBoardLink
             />
           )}
 

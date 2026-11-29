@@ -247,10 +247,6 @@ export default function TournamentsPage({ mine = false }: { mine?: boolean }) {
 
   return (
     <main className="app-shell list-page">
-      <Link className="back-link" to="/">
-        ← Volver al panel
-      </Link>
-
       <header className="list-page-header">
         <div>
           <span className="eyebrow">Competencias</span>

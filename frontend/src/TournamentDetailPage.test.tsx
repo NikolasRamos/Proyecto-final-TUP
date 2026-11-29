@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -712,11 +712,63 @@ describe("TournamentDetailPage", () => {
       "in_progress",
       testToken,
     );
-    expect(await screen.findByText("Halcones vs. Pumas")).toBeInTheDocument();
-    expect(screen.getByText("Lobos · Libre")).toBeInTheDocument();
+    const board = within(screen.getByRole("region", { name: "Partidas" }));
+    expect(
+      await board.findByRole("table", { name: "Tabla inicial" }),
+    ).toBeInTheDocument();
+    expect(board.getByText("Libre").closest("li")).toHaveTextContent("Lobos");
+    expect(board.getByText("vs.").closest("li")).toHaveTextContent(
+      /Halcones.*Pumas/,
+    );
+    expect(
+      board.getByRole("link", { name: "Ver tablero de partidas" }),
+    ).toHaveAttribute("href", "/tournaments/101/matches");
     expect(
       screen.queryByRole("button", { name: "Iniciar torneo y sortear" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("abre el tablero del torneo desde su propia URL", async () => {
+    vi.mocked(getTournament).mockResolvedValue({
+      data: {
+        ...tournament,
+        modality: "free_for_all",
+        status: "in_progress",
+        isTeamTournament: false,
+      },
+    });
+    vi.mocked(getTournamentInitialDraw).mockResolvedValue({
+      data: {
+        format: "free_for_all",
+        participants: [
+          { id: 1, name: "Alex" },
+          { id: 2, name: "Bela" },
+          { id: 3, name: "Cristi" },
+        ],
+        sections: [
+          {
+            title: "Partida inicial",
+            slots: [{ kind: "match", participantIds: [1, 2, 3] }],
+          },
+        ],
+        createdAt: "2026-11-29T11:00:00.000Z",
+      },
+    });
+    renderPage("/tournaments/101/matches");
+
+    expect(
+      await screen.findByRole("heading", { name: "Partida única" }),
+    ).toBeInTheDocument();
+    const table = within(
+      screen.getByRole("table", { name: "Participantes en partida" }),
+    );
+    expect(
+      table.getAllByRole("rowheader").map((row) => row.textContent),
+    ).toEqual(["Alex", "Bela", "Cristi"]);
+    expect(screen.queryByText("vs.")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Volver al detalle/ }),
+    ).toHaveAttribute("href", "/tournaments/101");
   });
 
   it("inscribe un equipo disponible y actualiza el listado", async () => {

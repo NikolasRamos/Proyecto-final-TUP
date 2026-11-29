@@ -127,9 +127,9 @@ Proyecto-final-TUP/
 - `organizerAccountId` vincula los torneos nuevos con una cuenta autenticada.
   Los torneos del prototipo conservan su identificador anterior y quedan a cargo
   de los administradores.
-- El frontend consume la API mediante `VITE_API_URL` y utiliza
-  `http://localhost:3000` como valor local predeterminado. En Vercel utiliza
-  rutas relativas para compartir el mismo dominio con la API.
+- En desarrollo, el frontend usa `/api` y Vite reenvía las consultas a
+  `VITE_API_URL` o `http://127.0.0.1:3000`. En Vercel usa rutas relativas
+  para compartir el mismo dominio con la API.
 - Docker Compose espera que PostgreSQL esté saludable, ejecuta las migraciones
   en un contenedor de una sola ejecución y solo después habilita la API y el
   frontend servido por Nginx.

@@ -132,8 +132,9 @@ El backend lee las variables del archivo `.env` ubicado en la raíz:
 | `JWT_SECRET`                        | Secreto para firmar y validar JWT    |
 | `VITE_API_URL`                      | URL pública de la API para React     |
 
-El frontend lee `VITE_API_URL` desde `frontend/.env`. En desarrollo utiliza
-`http://localhost:3000` si la variable no está definida.
+En desarrollo, Vite reenvía `/api` a Express usando `VITE_API_URL` de
+`frontend/.env` o `http://127.0.0.1:3000` por defecto. Abrí la dirección
+que muestre Vite si `5173` está ocupado.
 
 La explicación completa de los archivos de entorno, Docker y procedimientos
 habituales está en [`docs/development.md`](docs/development.md).

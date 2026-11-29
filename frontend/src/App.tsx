@@ -19,6 +19,7 @@ import TeamDetailPage from "./pages/TeamDetailPage";
 import TeamRequestsPage from "./pages/TeamRequestsPage";
 import TeamsPage from "./pages/TeamsPage";
 import TournamentDetailPage from "./pages/TournamentDetailPage";
+import TournamentMatchesPage from "./pages/TournamentMatchesPage";
 import TournamentsPage from "./pages/TournamentsPage";
 
 export default function App() {
@@ -69,6 +70,10 @@ function AppRoutes() {
       <Route path="/teams/:id" element={<TeamDetailPage />} />
       <Route path="/tournaments" element={<TournamentsPage />} />
       <Route path="/tournaments/:id" element={<TournamentDetailPage />} />
+      <Route
+        path="/tournaments/:id/matches"
+        element={<TournamentMatchesPage />}
+      />
       <Route element={<RequireSession />}>
         <Route path="/my-teams" element={<MyTeamsPage />} />
         <Route path="/team-requests" element={<TeamRequestsPage />} />

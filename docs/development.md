@@ -52,7 +52,7 @@ Crear `frontend/.env` a partir de `frontend/.env.example`.
 
 | Variable       | Uso                                    | Predeterminado          |
 | -------------- | -------------------------------------- | ----------------------- |
-| `VITE_API_URL` | URL base utilizada por el cliente HTTP | `http://localhost:3000` |
+| `VITE_API_URL` | Destino de `/api` en Vite. URL pública de la API para una compilación separada. | `http://127.0.0.1:3000` en Vite |
 
 Las variables expuestas por Vite se incluyen en el código del navegador y no
 deben contener secretos.
@@ -70,6 +70,11 @@ deben contener secretos.
 `npm run dev` inicia frontend y API juntos con recarga automática. PostgreSQL
 se administra por separado. `npm run docker:up` construye y levanta los cuatro
 servicios sin necesitar procesos Node adicionales en el equipo anfitrión.
+
+Si la API ya corre en Docker, iniciá solo `npm run dev:web` para ver cambios
+del frontend. Si `5173` está ocupado, usá el puerto que indique Vite. Las
+peticiones del navegador usan `/api` en ese mismo puerto y Vite las reenvía
+a la API.
 
 ## Docker y base de datos
 
