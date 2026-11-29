@@ -1,13 +1,9 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { useState } from "react";
 
 import { ApiError } from "../api/client";
-import {
-  getTournamentInitialDraw,
-  type TournamentInitialDraw,
-  updateKnockoutResult,
-} from "../api/matches.api";
+import { updateKnockoutResult } from "../api/matches.api";
 import { useAuthSession } from "../auth/auth-session";
+import { useTournamentDraw } from "../hooks/useTournamentDraw";
 import {
   TOURNAMENT_MODALITY_LABELS,
   type Tournament,
@@ -19,11 +15,6 @@ import TournamentMatchBoard, {
   type KnockoutSelection,
 } from "./TournamentMatchBoard";
 
-type DrawState =
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "success"; draw: TournamentInitialDraw | null };
-
 function InitialDrawView({
   tournament,
   token,
@@ -34,35 +25,13 @@ function InitialDrawView({
   managerToken?: string;
 }) {
   const { id } = tournament;
-  const [state, setState] = useState<DrawState>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
+  const { state, reload, replaceDraw } = useTournamentDraw(id, token);
   const [selection, setSelection] = useState<KnockoutSelection | null>(null);
   const [saving, setSaving] = useState(false);
   const [resultError, setResultError] = useState<KnockoutResultError | null>(
     null,
   );
   const [notice, setNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void getTournamentInitialDraw(id, token, controller.signal)
-      .then(({ data }) => {
-        if (!controller.signal.aborted)
-          setState({ status: "success", draw: data });
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setState({
-            status: "error",
-            message:
-              error instanceof ApiError
-                ? error.message
-                : "No se pudo cargar el sorteo.",
-          });
-        }
-      });
-    return () => controller.abort();
-  }, [id, token, attempt]);
 
   async function confirmResult() {
     if (!selection || !managerToken || saving) return;
@@ -74,7 +43,7 @@ function InitialDrawView({
         selection.decision,
         managerToken,
       );
-      setState({ status: "success", draw: data });
+      replaceDraw(data);
       setNotice(
         selection.decision.winnerId === null
           ? "Resultado deshecho."
@@ -101,14 +70,7 @@ function InitialDrawView({
         <p className="feedback-message feedback-error" role="alert">
           {state.message}
         </p>
-        <button
-          className="secondary-button"
-          type="button"
-          onClick={() => {
-            setState({ status: "loading" });
-            setAttempt((current) => current + 1);
-          }}
-        >
+        <button className="secondary-button" type="button" onClick={reload}>
           Reintentar
         </button>
       </>
@@ -148,8 +110,7 @@ function InitialDrawView({
           onConfirm={() => void confirmResult()}
           onRefresh={() => {
             setSelection(null);
-            setState({ status: "loading" });
-            setAttempt((previous) => previous + 1);
+            reload();
           }}
         />
       )}
@@ -160,11 +121,9 @@ function InitialDrawView({
 export default function TournamentMatchesLive({
   tournament,
   token,
-  showBoardLink = false,
 }: {
   tournament: Tournament;
   token?: string;
-  showBoardLink?: boolean;
 }) {
   const { id, modality, status } = tournament;
   const { session } = useAuthSession();
@@ -186,17 +145,10 @@ export default function TournamentMatchesLive({
       <div className="match-heading">
         <div>
           <h2>Partidas</h2>
-          {!showBoardLink && (
-            <span className="match-tag match-tag-accent">
-              {TOURNAMENT_MODALITY_LABELS[modality]}
-            </span>
-          )}
+          <span className="match-tag match-tag-accent">
+            {TOURNAMENT_MODALITY_LABELS[modality]}
+          </span>
         </div>
-        {showBoardLink && (
-          <Link className="secondary-button" to={`/tournaments/${id}/matches`}>
-            Ver tablero de partidas
-          </Link>
-        )}
       </div>
       {hasStarted ? (
         <InitialDrawView

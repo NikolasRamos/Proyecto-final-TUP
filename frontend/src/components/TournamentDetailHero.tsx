@@ -1,0 +1,179 @@
+import { Link } from "react-router";
+
+import {
+  buildKnockoutRounds,
+  knockoutSeedsFromDraw,
+} from "../../../shared/knockout-bracket.ts";
+import type { TournamentInitialDraw } from "../api/matches.api";
+import {
+  TOURNAMENT_MODALITY_LABELS,
+  type Tournament,
+} from "../types/tournament";
+import "./TournamentDetailHero.css";
+
+const compactDate = new Intl.DateTimeFormat("es-AR", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+
+function TournamentDate({ value }: { value: string }) {
+  return (
+    <time dateTime={value}>
+      {compactDate.format(new Date(`${value}T00:00:00Z`))}
+    </time>
+  );
+}
+
+function DrawPreview({ draw }: { draw: TournamentInitialDraw }) {
+  const entrants = "teams" in draw ? draw.teams : draw.participants;
+  const names = new Map(entrants.map(({ id, name }) => [id, name]));
+  const firstSlots = draw.sections[0]?.slots ?? [];
+  const nameOf = (id: number | null) =>
+    id === null ? "Por definir" : (names.get(id) ?? `Inscripción #${id}`);
+
+  if (draw.format === "single_elimination") {
+    const rounds = buildKnockoutRounds(
+      knockoutSeedsFromDraw(firstSlots),
+      draw.results,
+    );
+    if (!rounds.length) return <p>El sorteo no tiene cruces.</p>;
+
+    const pendingRound = rounds.findIndex((round) =>
+      round.some(({ winnerId }) => winnerId === null),
+    );
+    const roundIndex =
+      pendingRound === -1 || pendingRound === rounds.length - 1
+        ? Math.max(0, rounds.length - 2)
+        : pendingRound;
+    const currentRound = rounds[roundIndex];
+    const pendingMatch = currentRound.findIndex(
+      ({ winnerId }) => winnerId === null,
+    );
+    const pairIndex = Math.floor(Math.max(0, pendingMatch) / 2);
+
+    return (
+      <div className="draw-preview-bracket">
+        {rounds.slice(roundIndex, roundIndex + 2).map((round, index) => {
+          const start = index === 0 ? pairIndex * 2 : pairIndex;
+          return (
+            <div className="draw-preview-column" key={roundIndex + index}>
+              <span className="draw-preview-label">
+                {round.length === 1
+                  ? "Final"
+                  : round.length === 2
+                    ? "Semifinales"
+                    : `Ronda ${roundIndex + index + 1}`}
+              </span>
+              {round
+                .slice(start, start + (index === 0 ? 2 : 1))
+                .map((match, matchIndex) => (
+                  <ul className="draw-preview-card" key={start + matchIndex}>
+                    {match.entrants.map((id, seat) => (
+                      <li
+                        key={seat}
+                        data-winner={id !== null && id === match.winnerId}
+                      >
+                        {match.bye && seat === 1 ? "Pase libre" : nameOf(id)}
+                      </li>
+                    ))}
+                  </ul>
+                ))}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  const columns =
+    draw.format === "groups_playoff"
+      ? draw.sections.slice(0, 2)
+      : [{ title: draw.sections[0]?.title, slots: firstSlots }];
+
+  return (
+    <div className="draw-preview-columns">
+      {columns.map(({ title, slots }, columnIndex) => (
+        <div className="draw-preview-column" key={columnIndex}>
+          <span className="draw-preview-label">{title}</span>
+          {slots.slice(0, 2).map((slot, index) => {
+            const ids = "teamIds" in slot ? slot.teamIds : slot.participantIds;
+            return (
+              <ul className="draw-preview-card" key={index}>
+                {slot.kind === "queue" && (
+                  <li className="draw-preview-caption">Próximos desafíos</li>
+                )}
+                {ids.slice(0, 3).map((id) => (
+                  <li key={id}>{nameOf(id)}</li>
+                ))}
+                {slot.kind === "bye" && <li>Pase libre</li>}
+                {ids.length > 3 && <li>+{ids.length - 3}</li>}
+              </ul>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function TournamentDetailHero({
+  tournament,
+  statusLabel,
+  preview,
+}: {
+  tournament: Tournament;
+  statusLabel: string;
+  preview: TournamentInitialDraw | string;
+}) {
+  const { id, name, status, description, modality, isTeamTournament } =
+    tournament;
+
+  return (
+    <Link
+      className="tournament-detail-hero"
+      to={`/tournaments/${id}/matches`}
+      aria-label={`Ver tablero de partidas de ${name}`}
+    >
+      <div className="tournament-hero-top">
+        <div className="tournament-hero-title">
+          <h1>{name}</h1>
+          <span className="tournament-hero-status">{statusLabel}</span>
+        </div>
+        <p className="tournament-hero-dates">
+          {status === "open" ? (
+            <>
+              Inscripciones hasta el{" "}
+              <TournamentDate value={tournament.registrationDeadline} />
+            </>
+          ) : (
+            <>
+              <TournamentDate value={tournament.startDate} />
+              {" - "}
+              <TournamentDate value={tournament.endDate} />
+            </>
+          )}
+        </p>
+      </div>
+      <div
+        className="tournament-hero-preview"
+        aria-hidden={typeof preview !== "string"}
+      >
+        {typeof preview === "string" ? (
+          <p>{preview}</p>
+        ) : (
+          <DrawPreview draw={preview} />
+        )}
+      </div>
+      <div className="tournament-hero-bottom">
+        {description && (
+          <p className="tournament-hero-description">“{description}”</p>
+        )}
+        <strong className="tournament-hero-format">
+          <span>{TOURNAMENT_MODALITY_LABELS[modality]}</span>
+          {" - "}
+          <span>{isTeamTournament ? "Por equipos" : "Individual"}</span>
+        </strong>
+      </div>
+    </Link>
+  );
+}

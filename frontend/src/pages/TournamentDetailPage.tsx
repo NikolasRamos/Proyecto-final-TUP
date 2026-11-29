@@ -24,7 +24,7 @@ import {
 } from "../auth/auth-session";
 import IndividualRegistrationsPanel from "../components/IndividualRegistrationsPanel";
 import ResourceListSkeleton from "../components/ResourceListSkeleton";
-import TournamentMatchesLive from "../components/TournamentMatchesLive";
+import TournamentDetailHero from "../components/TournamentDetailHero";
 import TournamentRegistrationsPanel from "../components/TournamentRegistrationsPanel";
 import {
   getGroupsPlayoffConfigurationError,
@@ -33,6 +33,7 @@ import {
   getTournamentFormatParticipantError,
   getTournamentFormatUiRule,
 } from "../config/tournament-format-rules";
+import { useTournamentDraw } from "../hooks/useTournamentDraw";
 import {
   TOURNAMENT_MODALITIES,
   TOURNAMENT_MODALITY_LABELS,
@@ -304,6 +305,16 @@ export default function TournamentDetailPage() {
       state.tournament.organizerAccountId === session.user.idUsuario)
       ? viewToken
       : undefined;
+
+  const hasStarted =
+    state.status === "success" &&
+    state.tournament.status !== "draft" &&
+    state.tournament.status !== "open";
+  const { state: drawState } = useTournamentDraw(
+    hasStarted ? tournamentId : undefined,
+    viewToken,
+  );
+  const draw = drawState.status === "success" ? drawState.draw : null;
 
   useEffect(() => {
     if (!hasValidId || isCheckingSession) {
@@ -705,59 +716,75 @@ export default function TournamentDetailPage() {
 
       {state.status === "success" && form && (
         <>
-          <header className="detail-header">
-            <div>
-              <span className="eyebrow">Torneo #{state.tournament.id}</span>
-              <h1>{state.tournament.name}</h1>
-              <span
-                className={`status-badge status-${state.tournament.status}`}
-              >
-                {statusLabels[state.tournament.status]}
-              </span>
-            </div>
-
-            {token && !isEditing && (
-              <div className="detail-actions">
-                {state.tournament.status === "open" && (
-                  <button
-                    className="primary-button"
-                    type="button"
-                    onClick={() => void handleStatusChange("in_progress")}
-                    disabled={pendingStatus !== null}
-                    aria-describedby="tournament-start-note"
-                  >
-                    {pendingStatus === "in_progress"
-                      ? "Sorteando…"
-                      : "Iniciar torneo y sortear"}
-                  </button>
-                )}
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => void handleReportDownload()}
-                  disabled={isExporting}
+          {isEditing ? (
+            <header className="detail-header">
+              <div>
+                <span className="eyebrow">Torneo #{state.tournament.id}</span>
+                <h1>{state.tournament.name}</h1>
+                <span
+                  className={`status-badge status-${state.tournament.status}`}
                 >
-                  {isExporting ? "Generando…" : "Exportar reporte"}
-                </button>
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => startEditing(state.tournament)}
-                >
-                  Editar torneo
-                </button>
-                {state.tournament.status === "draft" && (
-                  <button
-                    className="danger-button"
-                    type="button"
-                    onClick={() => setShowDeleteConfirmation(true)}
-                  >
-                    Eliminar torneo
-                  </button>
-                )}
+                  {statusLabels[state.tournament.status]}
+                </span>
               </div>
-            )}
-          </header>
+            </header>
+          ) : (
+            <TournamentDetailHero
+              tournament={state.tournament}
+              statusLabel={statusLabels[state.tournament.status]}
+              preview={
+                !hasStarted
+                  ? "El sorteo se realiza al iniciar el torneo."
+                  : drawState.status === "loading"
+                    ? "Cargando partidas…"
+                    : drawState.status === "error"
+                      ? "No se pudo cargar la vista previa."
+                      : (draw ?? "Este torneo no tiene un sorteo guardado.")
+              }
+            />
+          )}
+
+          {token && !isEditing && (
+            <div className="detail-actions tournament-management-actions">
+              {state.tournament.status === "open" && (
+                <button
+                  className="primary-button"
+                  type="button"
+                  onClick={() => void handleStatusChange("in_progress")}
+                  disabled={pendingStatus !== null}
+                  aria-describedby="tournament-start-note"
+                >
+                  {pendingStatus === "in_progress"
+                    ? "Sorteando…"
+                    : "Iniciar torneo y sortear"}
+                </button>
+              )}
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => void handleReportDownload()}
+                disabled={isExporting}
+              >
+                {isExporting ? "Generando…" : "Exportar reporte"}
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => startEditing(state.tournament)}
+              >
+                Editar torneo
+              </button>
+              {state.tournament.status === "draft" && (
+                <button
+                  className="danger-button"
+                  type="button"
+                  onClick={() => setShowDeleteConfirmation(true)}
+                >
+                  Eliminar torneo
+                </button>
+              )}
+            </div>
+          )}
 
           {token && !isEditing && state.tournament.status === "open" && (
             <p className="detail-rule-note" id="tournament-start-note">
@@ -817,7 +844,7 @@ export default function TournamentDetailPage() {
             </section>
           )}
 
-          {isEditing ? (
+          {isEditing && (
             <form className="form-card detail-card" onSubmit={handleUpdate}>
               <div className="form-grid">
                 <div className="form-field field-full">
@@ -1239,28 +1266,61 @@ export default function TournamentDetailPage() {
                 </button>
               </div>
             </form>
-          ) : (
-            <section className="detail-card" aria-label="Datos del torneo">
-              <p className="detail-description">
-                {state.tournament.description ||
-                  "Este torneo todavía no tiene una descripción."}
-              </p>
+          )}
 
+          {token && !isEditing && state.tournament.isTeamTournament && (
+            <TournamentRegistrationsPanel
+              token={token}
+              tournamentId={tournamentId}
+              tournamentStatus={state.tournament.status}
+              maxParticipants={state.tournament.maxParticipants}
+              minTeamMembers={state.tournament.minTeamMembers}
+              maxTeamMembers={state.tournament.maxTeamMembers}
+              isOpening={pendingStatus === "open"}
+              onOpenRegistrations={() => handleStatusChange("open")}
+            />
+          )}
+
+          {!token &&
+            !isEditing &&
+            state.tournament.isTeamTournament &&
+            draw &&
+            "teams" in draw && (
+              <section
+                className="detail-card tournament-participants"
+                aria-labelledby="tournament-teams-title"
+              >
+                <h2 id="tournament-teams-title">Equipos inscritos</h2>
+                <ul className="member-list tournament-participant-list">
+                  {draw.teams.map(({ id, name }) => (
+                    <li key={id}>{name}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+          {!isEditing && !state.tournament.isTeamTournament && (
+            <IndividualRegistrationsPanel
+              key={`${tournamentId}:${session.status === "signedIn" ? session.user.idUsuario : "guest"}`}
+              tournament={state.tournament}
+              token={session.status === "signedIn" ? session.token : undefined}
+              canManage={Boolean(token)}
+              canRegister={
+                session.status === "signedIn" &&
+                session.user.role === "participante"
+              }
+              drawnParticipants={
+                draw && "participants" in draw ? draw.participants : undefined
+              }
+              isOpening={pendingStatus === "open"}
+              onOpen={() => handleStatusChange("open")}
+            />
+          )}
+
+          {!isEditing && (
+            <details className="detail-card tournament-extra-details">
+              <summary>Reglas y datos del torneo</summary>
               <dl className="detail-grid">
-                <div>
-                  <dt>Modalidad</dt>
-                  <dd>
-                    {TOURNAMENT_MODALITY_LABELS[state.tournament.modality]}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Tipo de participación</dt>
-                  <dd>
-                    {state.tournament.isTeamTournament
-                      ? "Por equipos"
-                      : "Individual"}
-                  </dd>
-                </div>
                 <div>
                   <dt>
                     {state.tournament.isTeamTournament
@@ -1356,43 +1416,7 @@ export default function TournamentDetailPage() {
                   porque dejó de estar en borrador.
                 </p>
               )}
-            </section>
-          )}
-
-          {!isEditing && (
-            <TournamentMatchesLive
-              tournament={state.tournament}
-              token={viewToken}
-              showBoardLink
-            />
-          )}
-
-          {token && !isEditing && state.tournament.isTeamTournament && (
-            <TournamentRegistrationsPanel
-              token={token}
-              tournamentId={tournamentId}
-              tournamentStatus={state.tournament.status}
-              maxParticipants={state.tournament.maxParticipants}
-              minTeamMembers={state.tournament.minTeamMembers}
-              maxTeamMembers={state.tournament.maxTeamMembers}
-              isOpening={pendingStatus === "open"}
-              onOpenRegistrations={() => handleStatusChange("open")}
-            />
-          )}
-
-          {!isEditing && !state.tournament.isTeamTournament && (
-            <IndividualRegistrationsPanel
-              key={`${tournamentId}:${session.status === "signedIn" ? session.user.idUsuario : "guest"}`}
-              tournament={state.tournament}
-              token={session.status === "signedIn" ? session.token : undefined}
-              canManage={Boolean(token)}
-              canRegister={
-                session.status === "signedIn" &&
-                session.user.role === "participante"
-              }
-              isOpening={pendingStatus === "open"}
-              onOpen={() => handleStatusChange("open")}
-            />
+            </details>
           )}
         </>
       )}

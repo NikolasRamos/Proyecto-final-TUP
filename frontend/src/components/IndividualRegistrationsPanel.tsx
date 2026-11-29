@@ -13,6 +13,7 @@ interface Props {
   token?: string;
   canManage: boolean;
   canRegister: boolean;
+  drawnParticipants?: { id: number; name: string }[];
   isOpening: boolean;
   onOpen: () => Promise<void>;
 }
@@ -22,6 +23,7 @@ export default function IndividualRegistrationsPanel({
   token,
   canManage,
   canRegister,
+  drawnParticipants,
   isOpening,
   onOpen,
 }: Props) {
@@ -34,6 +36,7 @@ export default function IndividualRegistrationsPanel({
     message: string;
   } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const participants = drawnParticipants ?? summary?.participants;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -87,7 +90,11 @@ export default function IndividualRegistrationsPanel({
       aria-labelledby="individual-registrations-title"
     >
       <div className="registrations-heading">
-        <h2 id="individual-registrations-title">Inscripciones individuales</h2>
+        <h2 id="individual-registrations-title">
+          {status === "draft" || status === "open"
+            ? "Inscripciones individuales"
+            : "Participantes"}
+        </h2>
         {summary && (
           <strong className="registration-capacity" aria-label="Cupos ocupados">
             {summary.count} / {maxParticipants}
@@ -157,10 +164,10 @@ export default function IndividualRegistrationsPanel({
         </div>
       )}
 
-      {summary?.participants &&
-        (summary.participants.length > 0 ? (
-          <ul className="member-list">
-            {summary.participants.map(({ id, name }) => (
+      {participants &&
+        (participants.length > 0 ? (
+          <ul className="member-list tournament-participant-list">
+            {participants.map(({ id, name }) => (
               <li key={id}>{name}</li>
             ))}
           </ul>
@@ -168,7 +175,7 @@ export default function IndividualRegistrationsPanel({
           <p>Todavía no hay participantes inscritos.</p>
         ))}
       {status === "in_progress" && summary?.isRegistered && (
-        <p>Estás inscrito. Podés ver el sorteo en Partidas.</p>
+        <p>Estás inscrito. Podés ver el sorteo en el tablero.</p>
       )}
     </section>
   );

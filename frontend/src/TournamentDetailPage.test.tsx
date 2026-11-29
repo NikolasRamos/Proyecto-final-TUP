@@ -272,7 +272,7 @@ describe("TournamentDetailPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Torneo Apertura" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Competencia de prueba")).toBeInTheDocument();
+    expect(screen.getByText("“Competencia de prueba”")).toBeInTheDocument();
     expect(screen.getByText("Liga")).toBeInTheDocument();
     expect(screen.getByText("Por equipos")).toBeInTheDocument();
     expect(screen.getByText("16 equipos")).toBeInTheDocument();
@@ -798,8 +798,11 @@ describe("TournamentDetailPage", () => {
 
   it("inicia el torneo por equipos y muestra el primer cruce guardado", async () => {
     const user = userEvent.setup();
-    vi.mocked(getTournament).mockResolvedValue({
+    vi.mocked(getTournament).mockResolvedValueOnce({
       data: { ...tournament, status: "open" },
+    });
+    vi.mocked(getTournament).mockResolvedValue({
+      data: { ...tournament, status: "in_progress" },
     });
     vi.mocked(updateTournamentStatus).mockResolvedValue({
       message: "Estado del torneo actualizado correctamente",
@@ -827,6 +830,16 @@ describe("TournamentDetailPage", () => {
     });
     renderPage();
 
+    const summary = await screen.findByRole("link", {
+      name: "Ver tablero de partidas de Torneo Apertura",
+    });
+    expect(summary).toHaveAttribute("href", "/tournaments/101/matches");
+    const openDates = summary.querySelectorAll("time");
+    expect(Array.from(openDates, (date) => date.dateTime)).toEqual([
+      "2026-11-01",
+    ]);
+    expect(getTournamentInitialDraw).not.toHaveBeenCalled();
+
     await user.click(
       await screen.findByRole("button", { name: "Iniciar torneo y sortear" }),
     );
@@ -836,7 +849,23 @@ describe("TournamentDetailPage", () => {
       "in_progress",
       testToken,
     );
-    const board = within(screen.getByRole("region", { name: "Partidas" }));
+    expect(await within(summary).findByText("Halcones")).toBeInTheDocument();
+    expect(within(summary).getByText("Pumas")).toBeInTheDocument();
+    expect(within(summary).getByText("Pase libre")).toBeInTheDocument();
+    expect(
+      Array.from(summary.querySelectorAll("time"), (date) => date.dateTime),
+    ).toEqual(["2026-11-05", "2026-12-10"]);
+    expect(
+      screen.queryByRole("region", { name: "Partidas" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Iniciar torneo y sortear" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(summary).getByRole("heading", { level: 1 }));
+    const board = within(
+      await screen.findByRole("region", { name: "Partidas" }),
+    );
     expect(
       await board.findByRole("table", { name: "Tabla inicial" }),
     ).toBeInTheDocument();
@@ -844,12 +873,61 @@ describe("TournamentDetailPage", () => {
     expect(board.getByText("vs.").closest("li")).toHaveTextContent(
       /Halcones.*Pumas/,
     );
+  });
+
+  it("muestra el avance de la llave y la lista del sorteo individual", async () => {
+    vi.mocked(getTournament).mockResolvedValue({
+      data: {
+        ...tournament,
+        organizerAccountId: 2,
+        modality: "single_elimination",
+        status: "in_progress",
+        isTeamTournament: false,
+      },
+    });
+    vi.mocked(getIndividualRegistrations).mockResolvedValue({
+      data: { count: 4, isRegistered: false },
+    });
+    vi.mocked(getTournamentInitialDraw).mockResolvedValue({
+      data: {
+        format: "single_elimination",
+        createdAt: "2026-11-05T10:00:00Z",
+        participants: [
+          { id: 21, name: "Alex" },
+          { id: 22, name: "Bela" },
+          { id: 23, name: "Cristi" },
+          { id: 24, name: "Dani" },
+        ],
+        sections: [
+          {
+            title: "Primera ronda",
+            slots: [
+              { kind: "match", participantIds: [21, 22] },
+              { kind: "match", participantIds: [23, 24] },
+            ],
+          },
+        ],
+        results: [{ roundIndex: 0, matchIndex: 0, winnerId: 21 }],
+      },
+    });
+    renderPage();
+
+    const hero = within(
+      await screen.findByRole("link", {
+        name: "Ver tablero de partidas de Torneo Apertura",
+      }),
+    );
+    expect(await hero.findByText("Final")).toBeInTheDocument();
+    expect(hero.getAllByText("Alex")).toHaveLength(2);
+    expect(hero.getByText("Por definir")).toBeInTheDocument();
+
+    const roster = within(
+      screen.getByRole("region", { name: "Participantes" }),
+    );
     expect(
-      board.getByRole("link", { name: "Ver tablero de partidas" }),
-    ).toHaveAttribute("href", "/tournaments/101/matches");
-    expect(
-      screen.queryByRole("button", { name: "Iniciar torneo y sortear" }),
-    ).not.toBeInTheDocument();
+      roster.getAllByRole("listitem").map((item) => item.textContent),
+    ).toEqual(["Alex", "Bela", "Cristi", "Dani"]);
+    expect(getTournamentInitialDraw).toHaveBeenCalledTimes(1);
   });
 
   it("abre el tablero del torneo desde su propia URL", async () => {
