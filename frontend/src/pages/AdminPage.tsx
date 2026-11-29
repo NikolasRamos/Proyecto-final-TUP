@@ -195,9 +195,12 @@ export default function AdminPage() {
     }
   }
 
-  const availableRoles = roles.length
+  const availableRoles: Role[] = roles.length
     ? roles.filter((role) => editableRoles.includes(role.nombre as UserRole))
     : editableRoles.map((nombre, index) => ({ idRol: index, nombre }));
+  const roleById = new Map(
+    availableRoles.map((role) => [role.idRol, role.nombre] as const),
+  );
   const shownRequests = requests?.key === requestsKey ? requests.value : null;
 
   return (
@@ -256,7 +259,8 @@ export default function AdminPage() {
         {users.length > 0 && (
           <div className="resource-list">
             {users.map((user) => {
-              const currentRole = user.role ?? roleLabels[user.idRol]?.toLowerCase() ?? "";
+              const currentRole =
+                user.role ?? roleById.get(user.idRol) ?? "";
               const chosen = roleDraft[user.idUsuario] ?? currentRole;
               return (
                 <article className="resource-card" key={user.idUsuario}>

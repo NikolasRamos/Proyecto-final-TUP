@@ -37,6 +37,7 @@ describe("Asignación de roles", () => {
     vi.spyOn(Role, "findOne").mockImplementation(async ({ where }) => {
       return roles[where.nombre] ?? null;
     });
+    vi.spyOn(Role, "findAll").mockResolvedValue(Object.values(roles));
     vi.spyOn(User, "update").mockResolvedValue([1]);
     vi.spyOn(User, "findAndCountAll").mockResolvedValue({
       count: 1,
