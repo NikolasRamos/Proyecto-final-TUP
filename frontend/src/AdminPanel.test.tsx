@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -185,15 +185,26 @@ describe("Panel de administración y solicitudes de organizador", () => {
     await user.click(screen.getByRole("button", { name: "Buscar" }));
 
     await waitFor(() => {
-      const call = fetchMock.mock.calls.find(
-        ([input]) =>
-          new URL(String(input), "http://localhost:3000").pathname ===
-          "/api/users",
-      );
+      const call = fetchMock.mock.calls
+        .filter(
+          ([input]) =>
+            new URL(String(input), "http://localhost:3000").pathname ===
+            "/api/users",
+        )
+        .at(-1);
       expect(call).toBeDefined();
-      expect(new URL(String(call?.[0]), "http://localhost:3000").searchParams.get("search")).toBe("Niko");
+      expect(
+        new URL(String(call?.[0]), "http://localhost:3000").searchParams.get(
+          "search",
+        ),
+      ).toBe("Niko");
     });
-    expect(await screen.findByText(/niko@example.test/)).toBeInTheDocument();
+    const usersSection = screen.getByRole("region", {
+      name: "Usuarios y roles",
+    });
+    expect(
+      await within(usersSection).findByText(/niko@example.test/),
+    ).toBeInTheDocument();
   });
 
   it("el participante no puede acceder al panel", async () => {
