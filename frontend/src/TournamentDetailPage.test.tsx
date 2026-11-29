@@ -18,6 +18,7 @@ import {
   type TournamentInitialDraw,
   updateTournamentMatchResult,
   updateLeagueResult,
+  updateSwissTieBreak,
 } from "./api/matches.api";
 import {
   listTournamentRegistrations,
@@ -43,6 +44,7 @@ vi.mock("./api/matches.api", () => ({
   getTournamentInitialDraw: vi.fn(),
   updateTournamentMatchResult: vi.fn(),
   updateLeagueResult: vi.fn(),
+  updateSwissTieBreak: vi.fn(),
 }));
 vi.mock("./api/individual-registrations.api", () => ({
   getIndividualRegistrations: vi.fn(),
@@ -1205,6 +1207,120 @@ describe("TournamentDetailPage", () => {
     expect(
       screen.getByRole("link", { name: /Volver al detalle/ }),
     ).toHaveAttribute("href", "/tournaments/101");
+  });
+
+  it("ordena un empate final del Suizo con justificación y vuelve al puesto compartido", async () => {
+    const prototype = HTMLDialogElement.prototype;
+    Object.defineProperties(prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+    const user = userEvent.setup();
+    vi.mocked(getTournament).mockResolvedValue({
+      data: {
+        ...tournament,
+        modality: "swiss",
+        swissRounds: 1,
+        status: "in_progress",
+      },
+    });
+    const draw: TournamentInitialDraw = {
+      format: "swiss",
+      createdAt: tournament.createdAt,
+      teams: [
+        { id: 1, name: "Pumas" },
+        { id: 2, name: "Zorros" },
+        { id: 3, name: "Halcones" },
+        { id: 4, name: "Lobos" },
+      ],
+      sections: [
+        {
+          title: "Ronda 1",
+          slots: [
+            { kind: "match", teamIds: [1, 2] },
+            { kind: "match", teamIds: [3, 4] },
+          ],
+        },
+      ],
+      results: [
+        { roundIndex: 0, matchIndex: 0, winnerId: 1, score: [5, 1] },
+        { roundIndex: 0, matchIndex: 1, winnerId: 3, score: [5, 1] },
+      ],
+    };
+    const tieBreak = {
+      order: [3, 1],
+      reason: "Criterio de desempate del torneo.",
+    };
+    vi.mocked(getTournamentInitialDraw).mockResolvedValue({ data: draw });
+    vi.mocked(updateSwissTieBreak)
+      .mockResolvedValueOnce({ data: { ...draw, swissTieBreaks: [tieBreak] } })
+      .mockResolvedValueOnce({ data: draw });
+
+    const view = renderPage("/tournaments/101/matches");
+    try {
+      await user.click(
+        await screen.findByRole("button", { name: "Desempatar el puesto 1" }),
+      );
+      const modal = () =>
+        within(screen.getByRole("dialog", { name: "Desempatar el puesto 1" }));
+      const save = modal().getByRole("button", { name: "Guardar desempate" });
+      expect(save).toBeDisabled();
+      await user.click(
+        modal().getByRole("button", { name: "Subir a Halcones" }),
+      );
+      await user.type(
+        modal().getByRole("textbox", { name: "Justificación del orden" }),
+        tieBreak.reason,
+      );
+      await user.click(save);
+      const group = { entrantIds: [1, 3], points: 1, scoredPoints: 5 };
+      expect(updateSwissTieBreak).toHaveBeenLastCalledWith(
+        101,
+        { ...group, expected: null, tieBreak },
+        testToken,
+      );
+      const table = within(
+        screen.getByRole("table", { name: "Clasificación del Suizo" }),
+      );
+      const place = (name: RegExp) =>
+        within(table.getByRole("row", { name })).getAllByRole("cell")[0];
+      expect(place(/Halcones/)).toHaveTextContent(/^1$/);
+      expect(place(/Pumas/)).toHaveTextContent(/^2$/);
+      expect(place(/Lobos/)).toHaveTextContent(/^3$/);
+      expect(place(/Zorros/)).toHaveTextContent(/^3$/);
+
+      await user.click(screen.getByText("Justificación del puesto 1"));
+      expect(screen.getByText(tieBreak.reason)).toBeVisible();
+      await user.click(
+        screen.getByRole("button", { name: "Editar desempate del puesto 1" }),
+      );
+      await user.click(
+        modal().getByRole("button", { name: "Compartir puesto" }),
+      );
+      expect(updateSwissTieBreak).toHaveBeenLastCalledWith(
+        101,
+        { ...group, expected: tieBreak, tieBreak: null },
+        testToken,
+      );
+      expect(place(/Pumas/)).toHaveTextContent(/^1$/);
+      expect(
+        screen.getByRole("button", { name: "Finalizar torneo" }),
+      ).toBeEnabled();
+    } finally {
+      view.unmount();
+      Reflect.deleteProperty(prototype, "showModal");
+      Reflect.deleteProperty(prototype, "close");
+    }
   });
 
   it("avanza una liga individual y muestra su tabla final al cerrarla", async () => {

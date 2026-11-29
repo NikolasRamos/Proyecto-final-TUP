@@ -5,6 +5,7 @@ import { ApiError } from "../api/client";
 import {
   updateTournamentMatchResult,
   updateLeagueResult,
+  updateSwissTieBreak,
 } from "../api/matches.api";
 import { updateTournamentStatus } from "../api/tournaments.api";
 import { useAuthSession } from "../auth/auth-session";
@@ -116,6 +117,21 @@ function InitialDrawView({
           scoredFinish={
             managerToken && scoredFormat
               ? { onFinish: finishTournament, onRefresh: reload }
+              : undefined
+          }
+          swissTieBreakActions={
+            managerToken && tournament.modality === "swiss"
+              ? {
+                  async save(decision) {
+                    const { data } = await updateSwissTieBreak(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  refresh: reload,
+                }
               : undefined
           }
           leagueActions={

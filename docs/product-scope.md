@@ -41,7 +41,7 @@ Cualquier cuenta con sesión puede usar **Mis equipos**, **Solicitudes** y **Not
 - Una cuenta participante puede inscribirse o retirarse de un torneo individual mientras esté abierto. Su inscripción ocupa un cupo y se incluye en el sorteo si sigue activa.
 - En Eliminación simple, el organizador a cargo o un administrador anota los puntos y confirma el marcador de cada cruce. La llave hace avanzar al participante con mayor puntaje. Si hay empate, se elige al ganador y se registra el motivo. Se puede deshacer un resultado mientras el cruce siguiente siga pendiente. Con un ganador confirmado en la final, se puede cerrar el torneo desde el tablero.
 - En Liga, el organizador a cargo o un administrador puede cargar, corregir o deshacer marcadores. La tabla se recalcula con cada cambio. Cerrar la Liga requiere todos los resultados y bloquea la edición de marcadores.
-- En Suizo, cada victoria o descanso suma un punto. Todos los inscritos siguen jugando. Cada ronda completada habilita los cruces siguientes sin repetir rivales. Al completar las rondas se puede cerrar el torneo y conservar la clasificación.
+- En Suizo, cada victoria o descanso suma un punto. Todos los inscritos siguen jugando. Cada ronda completada habilita los cruces siguientes sin repetir rivales. La clasificación final desempata por tantos a favor. Si ambos criterios coinciden, el puesto se comparte o el organizador puede ordenar el grupo con una justificación antes del cierre.
 
 ## Funcionalidades pendientes
 

@@ -306,8 +306,36 @@ usa los puntos acumulados para acercar rivales, evitando cruces y descansos
 repetidos. Un empate requiere elegir ganador y explicar el motivo. Se puede
 deshacer un resultado anterior mientras las rondas posteriores carezcan de
 resultados. Al deshacer, el servidor retira los cruces pendientes para
-volver a calcularlos. La clasificación comparte posiciones si los puntos
-coinciden. El cierre requiere completar las rondas configuradas.
+volver a calcularlos. El cierre requiere completar las rondas configuradas.
+
+### Desempatar posiciones finales del Suizo
+
+`PATCH /api/tournaments/:id/draw/swiss-tie-breaks`
+
+Al completar todas las rondas, la clasificación ordena por puntos del Suizo
+y luego por tantos a favor acumulados en las partidas. Los descansos dan
+un punto del Suizo y cero tantos. El emparejamiento durante el torneo sigue
+usando los puntos del Suizo.
+
+Si ambos criterios coinciden, los inscritos comparten puesto. Antes de
+finalizar, el organizador a cargo o un administrador puede ordenar cualquier
+grupo empatado si registra una justificación. La decisión se guarda en
+`data.swissTieBreaks` y se puede quitar para volver al puesto compartido.
+
+```json
+{
+  "entrantIds": [21, 23],
+  "points": 3,
+  "scoredPoints": 17,
+  "expected": null,
+  "tieBreak": { "order": [23, 21], "reason": "Ganó el enfrentamiento directo." }
+}
+```
+
+El orden debe contener a todos los integrantes del empate una sola vez.
+`expected` representa el desempate que muestra la pantalla. Usá
+`tieBreak: null` para volver al puesto compartido. Deshacer un resultado
+elimina los desempates finales porque la clasificación se recalcula.
 
 ### Cargar resultados de Liga
 

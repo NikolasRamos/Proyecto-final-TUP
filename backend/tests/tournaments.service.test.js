@@ -6,6 +6,7 @@ import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import User from "../models/user.js";
 import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
 import { setLeagueResult } from "../services/league-results.service.js";
+import { setSwissTieBreak } from "../services/swiss-tie-breaks.service.js";
 import { getTournamentInitialDraw } from "../services/tournament-initial-draws.service.js";
 import {
   createTournament,
@@ -616,6 +617,109 @@ describe("tournaments service", () => {
       outcome: "updated",
       tournament: { status: "finished" },
     });
+  });
+
+  it("guarda desempates por grupo y permite volver a compartir un puesto del Suizo", async () => {
+    const tournament = {
+      status: "in_progress",
+      modality: "swiss",
+      swissRounds: 1,
+    };
+    const saved = {
+      createdAt: new Date(),
+      draw: {
+        format: "swiss",
+        teams: ["A", "B", "C", "D"].map((name, index) => ({
+          id: index + 1,
+          name,
+        })),
+        sections: [
+          {
+            title: "Ronda 1",
+            slots: [
+              { kind: "match", teamIds: [1, 2] },
+              { kind: "match", teamIds: [3, 4] },
+            ],
+          },
+        ],
+        results: [{ roundIndex: 0, matchIndex: 0, winnerId: 1, score: [5, 1] }],
+      },
+      update: vi.fn(async ({ draw }) => {
+        saved.draw = draw;
+      }),
+    };
+    Tournament.findByPk.mockResolvedValue(tournament);
+    TournamentInitialDraw.findByPk.mockResolvedValue(saved);
+    const top = {
+      entrantIds: [1, 3],
+      points: 1,
+      scoredPoints: 5,
+      expected: null,
+      tieBreak: {
+        order: [3, 1],
+        reason: "Desempate acordado por el organizador.",
+      },
+    };
+    const lower = {
+      entrantIds: [2, 4],
+      points: 0,
+      scoredPoints: 1,
+      expected: null,
+      tieBreak: {
+        order: [4, 2],
+        reason: "Criterio definido para el tercer puesto.",
+      },
+    };
+
+    await expect(setSwissTieBreak(101, top)).resolves.toMatchObject({
+      outcome: "conflict",
+    });
+    saved.draw.results.push({
+      roundIndex: 0,
+      matchIndex: 1,
+      winnerId: 3,
+      score: [5, 1],
+    });
+    await expect(
+      setSwissTieBreak(101, { ...top, scoredPoints: 4 }),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+    await expect(
+      setSwissTieBreak(101, {
+        ...top,
+        tieBreak: { ...top.tieBreak, order: [3, 2] },
+      }),
+    ).resolves.toMatchObject({ outcome: "invalid" });
+    await expect(setSwissTieBreak(101, top)).resolves.toMatchObject({
+      outcome: "updated",
+    });
+    await expect(setSwissTieBreak(101, lower)).resolves.toMatchObject({
+      outcome: "updated",
+    });
+    expect(saved.draw.swissTieBreaks).toEqual([top.tieBreak, lower.tieBreak]);
+
+    await expect(
+      setSwissTieBreak(101, { ...top, tieBreak: null }),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+    await expect(
+      setSwissTieBreak(101, { ...top, expected: top.tieBreak, tieBreak: null }),
+    ).resolves.toMatchObject({ outcome: "updated" });
+    expect(saved.draw.swissTieBreaks).toEqual([lower.tieBreak]);
+
+    tournament.status = "finished";
+    await expect(setSwissTieBreak(101, top)).resolves.toMatchObject({
+      outcome: "conflict",
+    });
+    tournament.status = "in_progress";
+    await expect(
+      setTournamentMatchResult(101, {
+        roundIndex: 0,
+        matchIndex: 0,
+        entrantIds: [1, 2],
+        expectedWinnerId: 1,
+        winnerId: null,
+      }),
+    ).resolves.toMatchObject({ outcome: "updated" });
+    expect(saved.draw.swissTieBreaks).toBeUndefined();
   });
 
   it("cierra una Eliminación simple ya jugada cuando la final tiene un ganador válido", async () => {

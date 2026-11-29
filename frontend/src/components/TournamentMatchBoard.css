@@ -396,6 +396,7 @@
 
 .swiss-standings {
   margin-bottom: 1rem;
+  overflow-x: auto;
 }
 
 .swiss-standings .match-table thead th:first-child {
@@ -406,6 +407,36 @@
 .swiss-standings .match-table thead th:nth-child(2) {
   width: auto;
   text-align: start;
+}
+
+.swiss-tie-breaks {
+  margin-bottom: 1rem;
+}
+
+.swiss-tie-order {
+  display: grid;
+  gap: 0.35rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swiss-tie-order li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.swiss-tie-order button {
+  min-width: 2rem;
+  text-align: center;
+}
+
+.swiss-tie-order button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 .match-swiss-round {
   position: relative;

@@ -16,6 +16,7 @@ export interface ScoredMatchSelection {
   entrantIds: [number, number];
   entrantNames: [string, string];
   winnerId: number | null;
+  clearsFinalTieBreaks?: boolean;
   matchLabel: string;
 }
 
@@ -93,6 +94,8 @@ export default function ScoredMatchDialog({
           <>
             El resultado de <strong>{nameOf(expectedWinnerId)}</strong> en{" "}
             {matchLabel} se quitará del tablero.
+            {selection.clearsFinalTieBreaks &&
+              " También se quitarán los desempates de la clasificación final."}
           </>
         ) : (
           matchLabel

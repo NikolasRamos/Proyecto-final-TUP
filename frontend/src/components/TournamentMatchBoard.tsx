@@ -11,6 +11,7 @@ import type { Tournament } from "../types/tournament";
 import LeagueMatchBoard, { type LeagueBoardActions } from "./LeagueMatchBoard";
 import type { ScoredMatchSelection } from "./ScoredMatchDialog";
 import SwissBoard from "./SwissBoard";
+import type { SwissTieBreakActions } from "./SwissTieBreaksPanel";
 import TournamentFinishAction from "./TournamentFinishAction";
 import "./TournamentMatchBoard.css";
 
@@ -265,12 +266,14 @@ export default function TournamentMatchBoard({
   onDecision,
   scoredFinish,
   leagueActions,
+  swissTieBreakActions,
 }: {
   draw: TournamentInitialDraw;
   settings: BoardSettings & Partial<Pick<Tournament, "status">>;
   onDecision?: (selection: ScoredMatchSelection) => void;
   scoredFinish?: { onFinish: () => Promise<void>; onRefresh: () => void };
   leagueActions?: LeagueBoardActions;
+  swissTieBreakActions?: SwissTieBreakActions;
 }) {
   if (draw.format === "league") {
     return (
@@ -372,6 +375,7 @@ export default function TournamentMatchBoard({
           finished={settings.status === "finished"}
           onDecision={onDecision}
           finish={scoredFinish}
+          tieBreakActions={swissTieBreakActions}
           roundLimit={Math.max(
             1,
             Math.min(settings.swissRounds ?? 1, entrants.length - 1),

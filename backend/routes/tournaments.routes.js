@@ -7,6 +7,7 @@ import {
   listRegistrationsHandler,
   withdrawRegistrationHandler,
 } from "../controllers/registrations.controller.js";
+import { setSwissTieBreakHandler } from "../controllers/swiss-tie-breaks.controller.js";
 import { downloadTournamentReportHandler } from "../controllers/tournament-reports.controller.js";
 import {
   createTournamentHandler,
@@ -62,6 +63,11 @@ tournamentsRouter.patch(
   "/:id/draw/league-results",
   requireTournamentManager,
   setLeagueResultHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/swiss-tie-breaks",
+  requireTournamentManager,
+  setSwissTieBreakHandler,
 );
 tournamentsRouter.get(
   "/:id/individual-registrations",

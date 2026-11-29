@@ -6,6 +6,10 @@ import type {
   LeagueResult,
   LeagueResultDecision,
 } from "../../../shared/league-results.ts";
+import type {
+  SwissTieBreak,
+  SwissTieBreakDecision,
+} from "../../../shared/swiss-standings.ts";
 import type { TournamentModality } from "../types/tournament";
 import { apiGet, apiPatch } from "./client";
 
@@ -18,6 +22,7 @@ export type TournamentInitialDraw = {
   createdAt: string;
   results?: ScoredMatchResult[];
   leagueResults?: LeagueResult[];
+  swissTieBreaks?: SwissTieBreak[];
 } & (
   | {
       teams: DrawEntrant[];
@@ -59,6 +64,18 @@ export function updateLeagueResult(
 ) {
   return apiPatch<{ data: TournamentInitialDraw }, LeagueResultDecision>(
     `/api/tournaments/${tournamentId}/draw/league-results`,
+    decision,
+    token,
+  );
+}
+
+export function updateSwissTieBreak(
+  tournamentId: number,
+  decision: SwissTieBreakDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, SwissTieBreakDecision>(
+    `/api/tournaments/${tournamentId}/draw/swiss-tie-breaks`,
     decision,
     token,
   );

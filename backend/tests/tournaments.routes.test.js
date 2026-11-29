@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../app.js";
 import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
 import { setLeagueResult } from "../services/league-results.service.js";
+import { setSwissTieBreak } from "../services/swiss-tie-breaks.service.js";
 import {
   createTournament,
   deleteTournament,
@@ -24,6 +25,10 @@ vi.mock("../services/tournament-match-results.service.js", () => ({
 
 vi.mock("../services/league-results.service.js", () => ({
   setLeagueResult: vi.fn(),
+}));
+
+vi.mock("../services/swiss-tie-breaks.service.js", () => ({
+  setSwissTieBreak: vi.fn(),
 }));
 
 vi.mock("../services/tournaments.service.js", () => ({
@@ -992,6 +997,35 @@ describe("PATCH /api/tournaments/:id/draw/league-results", () => {
     expect(saved.status).toBe(200);
     expect(saved.body.data).toEqual(data);
     expect(setLeagueResult).toHaveBeenCalledWith(101, decision);
+  });
+});
+
+describe("PATCH /api/tournaments/:id/draw/swiss-tie-breaks", () => {
+  it("requiere una sesión autorizada y una justificación para cambiar el orden", async () => {
+    const path = "/api/tournaments/101/draw/swiss-tie-breaks";
+    const decision = {
+      entrantIds: [1, 3],
+      points: 1,
+      scoredPoints: 5,
+      expected: null,
+      tieBreak: { order: [3, 1], reason: " " },
+    };
+    vi.clearAllMocks();
+    expect((await request(app).patch(path).send(decision)).status).toBe(401);
+    expect(
+      (await authenticatedRequest().patch(path).send(decision)).status,
+    ).toBe(400);
+    expect(setSwissTieBreak).not.toHaveBeenCalled();
+
+    setSwissTieBreak.mockResolvedValue({ outcome: "updated", data: {} });
+    const valid = {
+      ...decision,
+      tieBreak: { order: [3, 1], reason: "Criterio del torneo." },
+    };
+    expect((await authenticatedRequest().patch(path).send(valid)).status).toBe(
+      200,
+    );
+    expect(setSwissTieBreak).toHaveBeenCalledWith(101, valid);
   });
 });
 

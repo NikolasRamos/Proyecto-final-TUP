@@ -4,8 +4,15 @@ import {
   swissResultsByKey,
   swissSlotIds,
 } from "../../../shared/swiss-results.ts";
+import {
+  findSwissTieBreak,
+  swissStandingGroups,
+} from "../../../shared/swiss-standings.ts";
 import type { TournamentInitialDraw } from "../api/matches.api";
 import type { ScoredMatchSelection } from "./ScoredMatchDialog";
+import SwissTieBreaksPanel, {
+  type SwissTieBreakActions,
+} from "./SwissTieBreaksPanel";
 import TournamentFinishAction from "./TournamentFinishAction";
 
 export default function SwissBoard({
@@ -14,42 +21,42 @@ export default function SwissBoard({
   finished,
   onDecision,
   finish,
+  tieBreakActions,
 }: {
   draw: TournamentInitialDraw;
   roundLimit: number;
   finished: boolean;
   onDecision?: (selection: ScoredMatchSelection) => void;
   finish?: { onFinish: () => Promise<void>; onRefresh: () => void };
+  tieBreakActions?: SwissTieBreakActions;
 }) {
-  const entrants = "teams" in draw ? draw.teams : draw.participants;
   const results = swissResultsByKey(draw.results);
+  const complete = isSwissComplete(draw, roundLimit);
+  const finalRanking = complete || finished;
+  const groups = swissStandingGroups(draw, finalRanking).map((group) => ({
+    group,
+    tieBreak: finalRanking
+      ? findSwissTieBreak(group, draw.swissTieBreaks)
+      : null,
+  }));
   const standings = new Map(
-    entrants.map((entry) => [entry.id, { ...entry, wins: 0, points: 0 }]),
+    groups.flatMap(({ group }) =>
+      group.entrants.map((entry) => [entry.id, entry]),
+    ),
   );
   const nameOf = (id: number) =>
     standings.get(id)?.name ?? `Inscripción #${id}`;
-
-  draw.sections.forEach(({ slots }, roundIndex) => {
-    slots.forEach((slot, matchIndex) => {
-      const bye = slot.kind === "bye";
-      const winner = bye
-        ? swissSlotIds(slot)[0]
-        : results.get(swissResultKey(roundIndex, matchIndex))?.winnerId;
-      const position = winner === undefined ? undefined : standings.get(winner);
-      if (position) {
-        position.points += 1;
-        if (!bye) position.wins += 1;
-      }
+  const ranking = groups.flatMap(({ group, tieBreak }) => {
+    if (!tieBreak)
+      return group.entrants.map((entrant) => ({
+        ...entrant,
+        place: group.place,
+      }));
+    return tieBreak.order.flatMap((id, index) => {
+      const entrant = standings.get(id);
+      return entrant ? [{ ...entrant, place: group.place + index }] : [];
     });
   });
-  const ranking = [...standings.values()].sort((a, b) => b.points - a.points);
-  const placeByPoints = new Map<number, number>();
-  for (const [index, entry] of ranking.entries()) {
-    if (!placeByPoints.has(entry.points)) {
-      placeByPoints.set(entry.points, index + 1);
-    }
-  }
-  const canFinish = finish && isSwissComplete(draw, roundLimit);
 
   return (
     <>
@@ -63,15 +70,17 @@ export default function SwissBoard({
               <th scope="col">Pos.</th>
               <th scope="col">{"teams" in draw ? "Equipo" : "Participante"}</th>
               <th scope="col">Victorias</th>
+              <th scope="col">Tantos a favor</th>
               <th scope="col">Pts.</th>
             </tr>
           </thead>
           <tbody>
-            {ranking.map(({ id, name, wins, points }) => (
+            {ranking.map(({ id, name, wins, points, scoredPoints, place }) => (
               <tr key={id}>
-                <td>{placeByPoints.get(points)}</td>
+                <td>{place}</td>
                 <th scope="row">{name}</th>
                 <td>{wins}</td>
+                <td>{scoredPoints}</td>
                 <td>
                   <strong>{points}</strong>
                 </td>
@@ -80,7 +89,13 @@ export default function SwissBoard({
           </tbody>
         </table>
       </div>
-      {canFinish && <TournamentFinishAction {...finish} />}
+      {finalRanking && (
+        <SwissTieBreaksPanel
+          groups={groups.filter(({ group }) => group.entrants.length > 1)}
+          actions={complete && !finished ? tieBreakActions : undefined}
+        />
+      )}
+      {complete && finish && <TournamentFinishAction {...finish} />}
       {roundLimit > 1 && (
         <p className="match-scroll-hint">Deslizá para ver más rondas.</p>
       )}
@@ -162,6 +177,9 @@ export default function SwissBoard({
                                     entrantIds: [left, right],
                                     entrantNames: [nameOf(left), nameOf(right)],
                                     winnerId: winner ?? null,
+                                    clearsFinalTieBreaks: Boolean(
+                                      draw.swissTieBreaks?.length,
+                                    ),
                                     matchLabel,
                                   })
                                 }
