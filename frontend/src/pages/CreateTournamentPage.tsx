@@ -1,5 +1,14 @@
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+
+import type { FreeForAllWinMethod } from "../../../shared/free-for-all.ts";
+import {
+  getGroupsPlayoffCapacity,
+  getMaxSwissRounds,
+  MIN_GROUP_COUNT,
+  MIN_KNOCKOUT_SLOTS,
+  MIN_SWISS_ROUNDS,
+} from "../../../shared/tournament-format-rules.ts";
 
 import { ApiError } from "../api/client";
 import { createTournament } from "../api/tournaments.api";
@@ -7,6 +16,7 @@ import {
   getCompetitionManagerToken,
   useAuthSession,
 } from "../auth/auth-session";
+import FreeForAllWinMethodField from "../components/FreeForAllWinMethodField";
 import {
   getGroupsPlayoffConfigurationError,
   getRecommendedSwissRounds,
@@ -31,13 +41,13 @@ interface TournamentFormData {
   groupCount: number;
   maxParticipantsPerGroup: number;
   swissRounds: number;
+  freeForAllWinMethod: FreeForAllWinMethod | null;
   isTeamTournament: boolean;
   minTeamMembers: number;
   maxTeamMembers: number;
   registrationDeadline: string;
   startDate: string;
   endDate: string;
-  organizerId: string;
 }
 
 type SubmitState =
@@ -50,18 +60,18 @@ const initialForm: TournamentFormData = {
   name: "",
   description: "",
   modality: "league",
-  maxParticipants: 3,
+  maxParticipants: getTournamentFormatUiRule("league").minParticipants,
   playoffSpots: 8,
   groupCount: 4,
   maxParticipantsPerGroup: 4,
   swissRounds: 3,
+  freeForAllWinMethod: null,
   isTeamTournament: true,
   minTeamMembers: 2,
   maxTeamMembers: 2,
   registrationDeadline: "",
   startDate: "",
   endDate: "",
-  organizerId: "",
 };
 
 function validateDates(form: TournamentFormData) {
@@ -113,11 +123,15 @@ function validateFormat(form: TournamentFormData) {
   if (form.modality === "swiss") {
     return getSwissConfigurationError(form);
   }
+  if (form.modality === "free_for_all" && !form.freeForAllWinMethod) {
+    return "Elegí el método de victoria de Free-for-All.";
+  }
 
   return null;
 }
 
 export default function CreateTournamentPage() {
+  const navigate = useNavigate();
   const { session } = useAuthSession();
   const token = getCompetitionManagerToken(session);
   const [form, setForm] = useState(initialForm);
@@ -142,7 +156,10 @@ export default function CreateTournamentPage() {
     setForm((current) => {
       const maxParticipants =
         modality === "groups_playoff"
-          ? current.groupCount * current.maxParticipantsPerGroup
+          ? getGroupsPlayoffCapacity(
+              current.groupCount,
+              current.maxParticipantsPerGroup,
+            )
           : Math.max(current.maxParticipants, rule.minParticipants);
 
       return { ...current, modality, maxParticipants };
@@ -162,7 +179,10 @@ export default function CreateTournamentPage() {
 
       return {
         ...next,
-        maxParticipants: next.groupCount * next.maxParticipantsPerGroup,
+        maxParticipants: getGroupsPlayoffCapacity(
+          next.groupCount,
+          next.maxParticipantsPerGroup,
+        ),
       };
     });
 
@@ -204,22 +224,12 @@ export default function CreateTournamentPage() {
       return;
     }
 
-    const organizerId = Number(form.organizerId);
-
-    if (!Number.isInteger(organizerId) || organizerId <= 0) {
-      setSubmitState({
-        status: "error",
-        message: "El identificador del organizador no es válido.",
-        details: [],
-      });
-      return;
-    }
-
     const {
       playoffSpots,
       groupCount,
       maxParticipantsPerGroup,
       swissRounds,
+      freeForAllWinMethod,
       ...commonForm
     } = form;
     const payload: CreateTournamentInput = {
@@ -228,23 +238,18 @@ export default function CreateTournamentPage() {
       description: form.description.trim() || null,
       minTeamMembers: form.isTeamTournament ? form.minTeamMembers : null,
       maxTeamMembers: form.isTeamTournament ? form.maxTeamMembers : null,
-      organizerId,
       ...(form.modality === "groups_playoff"
         ? { playoffSpots, groupCount, maxParticipantsPerGroup }
         : {}),
       ...(form.modality === "swiss" ? { swissRounds } : {}),
+      ...(form.modality === "free_for_all" ? { freeForAllWinMethod } : {}),
     };
 
     setSubmitState({ status: "submitting" });
 
     try {
       const response = await createTournament(payload, token);
-
-      setSubmitState({
-        status: "success",
-        message: response.message,
-        tournamentId: response.data.id,
-      });
+      navigate(`/tournaments/${response.data.id}`);
     } catch (error) {
       if (error instanceof ApiError) {
         setSubmitState({
@@ -269,13 +274,17 @@ export default function CreateTournamentPage() {
   const isSubmitting = submitState.status === "submitting";
   const isGroupsPlayoff = form.modality === "groups_playoff";
   const isSwiss = form.modality === "swiss";
+  const maxSwissRounds = Math.max(
+    MIN_SWISS_ROUNDS,
+    getMaxSwissRounds(form.maxParticipants),
+  );
   const formatRule = getTournamentFormatUiRule(form.modality);
   const groupConfigurationError = isGroupsPlayoff
     ? getGroupsPlayoffConfigurationError(form)
     : null;
   const qualifiersPerGroup =
     isGroupsPlayoff &&
-    form.groupCount >= 2 &&
+    form.groupCount >= MIN_GROUP_COUNT &&
     form.playoffSpots % form.groupCount === 0
       ? form.playoffSpots / form.groupCount
       : null;
@@ -283,9 +292,6 @@ export default function CreateTournamentPage() {
   return (
     <main className="app-shell form-page">
       <header className="form-header">
-        <Link className="back-link" to="/">
-          ← Volver al panel
-        </Link>
         <span className="eyebrow">Torneos</span>
         <h1>Crear torneo</h1>
         <p>
@@ -350,6 +356,14 @@ export default function CreateTournamentPage() {
             </select>
           </div>
 
+          {form.modality === "free_for_all" && (
+            <FreeForAllWinMethodField
+              value={form.freeForAllWinMethod}
+              onChange={(method) => updateField("freeForAllWinMethod", method)}
+              disabled={isSubmitting}
+            />
+          )}
+
           {isGroupsPlayoff && (
             <fieldset className="format-configuration field-full">
               <legend>Configuración de grupos y playoff</legend>
@@ -360,7 +374,7 @@ export default function CreateTournamentPage() {
                     id="playoffSpots"
                     name="playoffSpots"
                     type="number"
-                    min={2}
+                    min={MIN_KNOCKOUT_SLOTS}
                     step={1}
                     value={form.playoffSpots}
                     onChange={(event) =>
@@ -383,7 +397,7 @@ export default function CreateTournamentPage() {
                     id="groupCount"
                     name="groupCount"
                     type="number"
-                    min={2}
+                    min={MIN_GROUP_COUNT}
                     max={form.playoffSpots}
                     step={1}
                     value={form.groupCount}
@@ -456,8 +470,8 @@ export default function CreateTournamentPage() {
                     id="swissRounds"
                     name="swissRounds"
                     type="number"
-                    min={1}
-                    max={Math.max(1, form.maxParticipants - 1)}
+                    min={MIN_SWISS_ROUNDS}
+                    max={maxSwissRounds}
                     step={1}
                     value={form.swissRounds}
                     onChange={(event) =>
@@ -484,8 +498,7 @@ export default function CreateTournamentPage() {
                 {getSwissConfigurationError(form) ?? (
                   <>
                     Máximo sin repetir rivales:{" "}
-                    <strong>{Math.max(1, form.maxParticipants - 1)}</strong>{" "}
-                    rondas.
+                    <strong>{maxSwissRounds}</strong> rondas.
                   </>
                 )}
               </div>
@@ -648,28 +661,6 @@ export default function CreateTournamentPage() {
               disabled={isSubmitting}
             />
           </div>
-
-          <div className="form-field field-full">
-            <label htmlFor="organizerId">ID del organizador</label>
-            <input
-              id="organizerId"
-              name="organizerId"
-              type="number"
-              min={1}
-              step={1}
-              value={form.organizerId}
-              onChange={(event) =>
-                updateField("organizerId", event.target.value)
-              }
-              placeholder="Ejemplo: 1"
-              aria-describedby="organizer-hint"
-              required
-              disabled={isSubmitting}
-            />
-            <span className="field-hint" id="organizer-hint">
-              Campo temporal hasta que se integre el bloque de usuarios.
-            </span>
-          </div>
         </div>
 
         {submitState.status === "error" && (
@@ -682,15 +673,6 @@ export default function CreateTournamentPage() {
                 ))}
               </ul>
             )}
-          </div>
-        )}
-
-        {submitState.status === "success" && (
-          <div className="form-feedback feedback-success" role="status">
-            <strong>{submitState.message}</strong>
-            <span>
-              Identificador generado: <code>{submitState.tournamentId}</code>
-            </span>
           </div>
         )}
 

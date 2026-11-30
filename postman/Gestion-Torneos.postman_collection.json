@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6edba1ac-6fd5-4e2c-87fe-f882d42e27ee",
     "name": "Gestión de torneos - API",
-    "description": "Colección de la API para torneos, equipos, integrantes, inscripciones, inicio de sesión y asignación de roles.",
+    "description": "API de TorneX, Grupo 16. Incluye autenticación con verificación de correo y recuperación, torneos, inscripciones, equipos, partidas y resultados de los seis formatos, notificaciones y administración. Importá la colección y, para solicitudes autenticadas, el ambiente adjunto. La URL por defecto apunta al entorno local. Para consultar la versión publicada configurá baseUrl con https://proyecto-final-tup.vercel.app.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -16,32 +16,77 @@
     },
     {
       "key": "tournamentId",
-      "value": "1",
+      "value": "",
       "type": "string"
     },
     {
       "key": "teamId",
-      "value": "1",
-      "type": "string"
-    },
-    {
-      "key": "organizerId",
-      "value": "1",
+      "value": "",
       "type": "string"
     },
     {
       "key": "captainId",
-      "value": "1",
+      "value": "",
       "type": "string"
     },
     {
       "key": "userId",
-      "value": "2",
+      "value": "",
       "type": "string"
     },
     {
       "key": "membershipRequestId",
-      "value": "1",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "entrantAId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "entrantBId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "entrantCId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "winnerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roundIndex",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "matchIndex",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "groupIndex",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "freeForAllRevision",
+      "value": "0",
       "type": "string"
     }
   ],
@@ -56,9 +101,26 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/health",
-            "description": "Debe responder 200 y permite comprobar que Express está funcionando."
+            "description": "Debe responder 200 y permite comprobar que Express está funcionando.",
+            "auth": {
+              "type": "noauth"
+            }
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API disponible', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().status).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -81,16 +143,89 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/tournaments?search=apertura&status=open&modality=league&page=1&limit=10&sortBy=createdAt&order=desc",
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments?page=1&limit=10&sortBy=createdAt&order=desc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "apertura",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "open",
+                  "disabled": true
+                },
+                {
+                  "key": "modality",
+                  "value": "league",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "createdAt"
+                },
+                {
+                  "key": "order",
+                  "value": "desc"
+                }
+              ]
+            },
             "description": "Consulta pública de torneos vigentes. Se pueden ajustar la búsqueda, el estado, la modalidad, el orden y la paginación desde Params.",
             "auth": {
               "type": "noauth"
             }
           },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Listado disponible', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mis torneos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tournaments/mine?page=1&limit=10",
+            "description": "Lista los torneos de la cuenta autenticada y admite los filtros del listado general.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authOrganizerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
           "response": []
         },
         {
-          "name": "Crear torneo",
+          "name": "Crear torneo de Liga",
           "event": [
             {
               "listen": "test",
@@ -102,7 +237,9 @@
                   "  if (response.data?.id) {",
                   "    pm.collectionVariables.set('tournamentId', response.data.id);",
                   "  }",
-                  "}"
+                  "}",
+                  "",
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
                 ]
               }
             }
@@ -117,7 +254,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Torneo de apertura\",\n  \"description\": \"Competencia inicial de la temporada\",\n  \"modality\": \"league\",\n  \"maxParticipants\": 16,\n  \"isTeamTournament\": true,\n  \"minTeamMembers\": 2,\n  \"maxTeamMembers\": 5,\n  \"registrationDeadline\": \"2026-11-01\",\n  \"startDate\": \"2026-11-05\",\n  \"endDate\": \"2026-12-10\",\n  \"organizerId\": {{organizerId}}\n}",
+              "raw": "{\n  \"name\": \"Torneo de apertura\",\n  \"description\": \"Competencia inicial de la temporada\",\n  \"modality\": \"league\",\n  \"maxParticipants\": 16,\n  \"isTeamTournament\": true,\n  \"minTeamMembers\": 2,\n  \"maxTeamMembers\": 5,\n  \"registrationDeadline\": \"2027-01-10\",\n  \"startDate\": \"2027-01-15\",\n  \"endDate\": \"2027-02-15\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -125,7 +262,7 @@
               }
             },
             "url": "{{baseUrl}}/api/tournaments",
-            "description": "Crea un torneo en estado draft. Si responde 201, guarda automáticamente su ID en tournamentId."
+            "description": "Crea un borrador a nombre de la cuenta autenticada. Si responde 201, guarda su ID en tournamentId."
           },
           "response": []
         },
@@ -151,7 +288,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Torneo de apertura actualizado\",\n  \"description\": \"Descripción actualizada desde Postman\",\n  \"modality\": \"league\",\n  \"maxParticipants\": 20,\n  \"isTeamTournament\": true,\n  \"minTeamMembers\": 2,\n  \"maxTeamMembers\": 5,\n  \"registrationDeadline\": \"2026-11-01\",\n  \"startDate\": \"2026-11-05\",\n  \"endDate\": \"2026-12-10\"\n}",
+              "raw": "{\n  \"name\": \"Torneo de apertura actualizado\",\n  \"description\": \"Competencia inicial de la temporada\",\n  \"modality\": \"league\",\n  \"maxParticipants\": 16,\n  \"isTeamTournament\": true,\n  \"minTeamMembers\": 2,\n  \"maxTeamMembers\": 5,\n  \"registrationDeadline\": \"2027-01-10\",\n  \"startDate\": \"2027-01-15\",\n  \"endDate\": \"2027-02-15\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -159,12 +296,12 @@
               }
             },
             "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}",
-            "description": "Actualiza los datos editables del torneo. No modifica organizador, estado ni identificador."
+            "description": "Ejemplo completo de edición de una Liga. Para otro formato, conservá su modalidad y su configuración al enviar el cuerpo."
           },
           "response": []
         },
         {
-          "name": "Cambiar estado del torneo",
+          "name": "Abrir inscripciones",
           "request": {
             "method": "PATCH",
             "header": [
@@ -183,9 +320,20 @@
               }
             },
             "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status",
-            "description": "Aplica una transición de estado válida. Para inscribir equipos el torneo debe estar open."
+            "description": "Pasa un borrador a open. Después se habilitan las inscripciones."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Descargar reporte PDF",
@@ -198,7 +346,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/report",
-            "description": "Genera un PDF con la información general, ocupación y equipos activos del torneo. En Postman puede guardarse con Save Response to file."
+            "description": "Devuelve un PDF con la información general, ocupación e inscripciones activas. Guardalo con Save Response to file."
           },
           "response": []
         },
@@ -211,6 +359,749 @@
             "description": "Solo elimina físicamente torneos que permanezcan en estado draft."
           },
           "response": []
+        },
+        {
+          "name": "Iniciar y sortear",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in_progress\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments",
+                "{{tournamentId}}",
+                "status"
+              ]
+            },
+            "description": "Cierra las inscripciones y guarda el sorteo. Requiere un torneo abierto con suficientes inscripciones activas."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Finalizar torneo",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"finished\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments",
+                "{{tournamentId}}",
+                "status"
+              ]
+            },
+            "description": "Requiere completar las rondas o confirmar el ganador, según el formato."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancelar torneo de prueba",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"cancelled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments",
+                "{{tournamentId}}",
+                "status"
+              ]
+            },
+            "description": "Transición disponible desde draft, open o in_progress. Usá un torneo descartable. La API conserva el estado cancelado."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar torneos retirados",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments/archived?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments",
+                "archived"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Administrador. Devuelve el catálogo retirado con paginación y filtros."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retirar torneo de prueba",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Retiro de un torneo de demostración\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/archive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments",
+                "{{tournamentId}}",
+                "archive"
+              ]
+            },
+            "description": "Administrador. Retira el torneo del catálogo y registra el motivo. Conserva el estado y los resultados."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restaurar torneo retirado",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/archive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments",
+                "{{tournamentId}}",
+                "archive"
+              ]
+            },
+            "description": "Administrador. Restaura el torneo con el estado que tenía al retirarlo."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar torneo público",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments",
+                "{{tournamentId}}"
+              ]
+            },
+            "description": "Sin sesión, el torneo debe estar abierto o en curso."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear según el formato",
+          "description": "Elegí una alternativa. Cada petición crea un torneo individual en borrador y guarda su ID. Para probar por equipos, elegí la modalidad y los límites de plantel antes de abrirlo.",
+          "item": [
+            {
+              "name": "Crear Eliminación simple",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Demostración Eliminación simple\",\n  \"description\": \"Competencia inicial de la temporada\",\n  \"modality\": \"single_elimination\",\n  \"maxParticipants\": 8,\n  \"isTeamTournament\": false,\n  \"minTeamMembers\": null,\n  \"maxTeamMembers\": null,\n  \"registrationDeadline\": \"2027-01-10\",\n  \"startDate\": \"2027-01-15\",\n  \"endDate\": \"2027-02-15\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments"
+                  ]
+                },
+                "description": "Requiere organizador o administrador. Guarda el ID de la respuesta en tournamentId."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "",
+                      "if (pm.response.code === 201) {",
+                      "  const response = pm.response.json();",
+                      "  const value = response.data?.id;",
+                      "  if (Number.isInteger(value) && value >= 0) {",
+                      "    pm.collectionVariables.set('tournamentId', String(value));",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Crear Grupos + Playoff",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Demostración Grupos + Playoff\",\n  \"description\": \"Competencia inicial de la temporada\",\n  \"modality\": \"groups_playoff\",\n  \"maxParticipants\": 6,\n  \"isTeamTournament\": false,\n  \"minTeamMembers\": null,\n  \"maxTeamMembers\": null,\n  \"registrationDeadline\": \"2027-01-10\",\n  \"startDate\": \"2027-01-15\",\n  \"endDate\": \"2027-02-15\",\n  \"groupCount\": 2,\n  \"playoffSpots\": 4,\n  \"maxParticipantsPerGroup\": 3\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments"
+                  ]
+                },
+                "description": "Requiere organizador o administrador. Guarda el ID de la respuesta en tournamentId."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "",
+                      "if (pm.response.code === 201) {",
+                      "  const response = pm.response.json();",
+                      "  const value = response.data?.id;",
+                      "  if (Number.isInteger(value) && value >= 0) {",
+                      "    pm.collectionVariables.set('tournamentId', String(value));",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Crear Suizo",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Demostración Suizo\",\n  \"description\": \"Competencia inicial de la temporada\",\n  \"modality\": \"swiss\",\n  \"maxParticipants\": 4,\n  \"isTeamTournament\": false,\n  \"minTeamMembers\": null,\n  \"maxTeamMembers\": null,\n  \"registrationDeadline\": \"2027-01-10\",\n  \"startDate\": \"2027-01-15\",\n  \"endDate\": \"2027-02-15\",\n  \"swissRounds\": 3\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments"
+                  ]
+                },
+                "description": "Requiere organizador o administrador. Guarda el ID de la respuesta en tournamentId."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "",
+                      "if (pm.response.code === 201) {",
+                      "  const response = pm.response.json();",
+                      "  const value = response.data?.id;",
+                      "  if (Number.isInteger(value) && value >= 0) {",
+                      "    pm.collectionVariables.set('tournamentId', String(value));",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Crear Free-for-All por puntos",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Demostración Free-for-All por puntos\",\n  \"description\": \"Competencia inicial de la temporada\",\n  \"modality\": \"free_for_all\",\n  \"maxParticipants\": 3,\n  \"isTeamTournament\": false,\n  \"minTeamMembers\": null,\n  \"maxTeamMembers\": null,\n  \"registrationDeadline\": \"2027-01-10\",\n  \"startDate\": \"2027-01-15\",\n  \"endDate\": \"2027-02-15\",\n  \"freeForAllWinMethod\": \"points\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments"
+                  ]
+                },
+                "description": "Requiere organizador o administrador. Guarda el ID de la respuesta en tournamentId."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "",
+                      "if (pm.response.code === 201) {",
+                      "  const response = pm.response.json();",
+                      "  const value = response.data?.id;",
+                      "  if (Number.isInteger(value) && value >= 0) {",
+                      "    pm.collectionVariables.set('tournamentId', String(value));",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Crear Free-for-All por eliminación",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Demostración Free-for-All por eliminación\",\n  \"description\": \"Competencia inicial de la temporada\",\n  \"modality\": \"free_for_all\",\n  \"maxParticipants\": 3,\n  \"isTeamTournament\": false,\n  \"minTeamMembers\": null,\n  \"maxTeamMembers\": null,\n  \"registrationDeadline\": \"2027-01-10\",\n  \"startDate\": \"2027-01-15\",\n  \"endDate\": \"2027-02-15\",\n  \"freeForAllWinMethod\": \"elimination\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments"
+                  ]
+                },
+                "description": "Requiere organizador o administrador. Guarda el ID de la respuesta en tournamentId."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "",
+                      "if (pm.response.code === 201) {",
+                      "  const response = pm.response.json();",
+                      "  const value = response.data?.id;",
+                      "  if (Number.isInteger(value) && value >= 0) {",
+                      "    pm.collectionVariables.set('tournamentId', String(value));",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Crear Gauntlet",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Demostración Gauntlet\",\n  \"description\": \"Competencia inicial de la temporada\",\n  \"modality\": \"gauntlet\",\n  \"maxParticipants\": 3,\n  \"isTeamTournament\": false,\n  \"minTeamMembers\": null,\n  \"maxTeamMembers\": null,\n  \"registrationDeadline\": \"2027-01-10\",\n  \"startDate\": \"2027-01-15\",\n  \"endDate\": \"2027-02-15\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments"
+                  ]
+                },
+                "description": "Requiere organizador o administrador. Guarda el ID de la respuesta en tournamentId."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "",
+                      "if (pm.response.code === 201) {",
+                      "  const response = pm.response.json();",
+                      "  const value = response.data?.id;",
+                      "  if (Number.isInteger(value) && value >= 0) {",
+                      "    pm.collectionVariables.set('tournamentId', String(value));",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -233,13 +1124,48 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/teams?search=&page=1&limit=10",
+            "url": {
+              "raw": "{{baseUrl}}/api/teams?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "teams"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "halcones",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
             "description": "Listado paginado de equipos. El parámetro opcional search permite buscar por nombre o descripción.",
             "auth": {
               "type": "noauth"
             }
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Listado disponible', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Crear equipo",
@@ -313,7 +1239,24 @@
             "url": "{{baseUrl}}/api/teams",
             "description": "Usá una cuenta que tenga el rol participante. La API toma el capitán de la sesión y lo agrega como primer integrante. Debe responder 201."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const response = pm.response.json();",
+                  "  const value = response.data?.id;",
+                  "  if (Number.isInteger(value) && value >= 0) {",
+                  "    pm.collectionVariables.set('teamId', String(value));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Consultar equipo por ID",
@@ -505,12 +1448,140 @@
             "description": "Realiza un retiro lógico de la inscripción mientras el torneo está open."
           },
           "response": []
+        },
+        {
+          "name": "Consultar inscripciones individuales",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authParticipantToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/individual-registrations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments",
+                "{{tournamentId}}",
+                "individual-registrations"
+              ]
+            },
+            "description": "Devuelve ocupación y el estado de la cuenta autenticada. Usá el token del organizador a cargo o del administrador para consultar también los IDs de inscripción."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscribirme al torneo individual",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authParticipantToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/individual-registrations/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments",
+                "{{tournamentId}}",
+                "individual-registrations",
+                "me"
+              ]
+            },
+            "description": "Participante autenticado. El torneo individual debe estar abierto."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retirar mi inscripción individual",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authParticipantToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/individual-registrations/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments",
+                "{{tournamentId}}",
+                "individual-registrations",
+                "me"
+              ]
+            },
+            "description": "Cancela la inscripción de la cuenta autenticada mientras el torneo está abierto."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
       "name": "06 - Autenticación y roles",
-      "description": "Prueba registro, inicio de sesión y asignación de roles. Usá un ambiente con una cuenta administradora y un correo nuevo de prueba. Ejecutá las solicitudes en orden.",
+      "description": "Prueba registro, inicio de sesión y asignación de roles. Usá un ambiente con una cuenta administradora y un correo nuevo de prueba. Ejecutá las solicitudes en orden. Cuando el registro quede pendiente, confirmá el correo antes del primer login. Ejecutá la carpeta de correos por separado.",
       "item": [
         {
           "name": "Registrar participante",
@@ -521,11 +1592,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.environment.unset(\"authUserId\");",
-                  "pm.variables.set('authRequestBody', JSON.stringify({",
+                  "const body = {",
                   "  nombre: pm.variables.get(\"authName\"),",
                   "  email: pm.variables.get(\"authEmail\"),",
                   "  password: pm.variables.get(\"authPassword\"),",
-                  "}));"
+                  "};",
+                  "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                  "if (captcha) body.recaptchaToken = captcha;",
+                  "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
                 ]
               }
             },
@@ -567,7 +1641,7 @@
               }
             },
             "url": "{{baseUrl}}/api/auth/register",
-            "description": "Envía nombre, email y password desde authName, authEmail y authPassword. El servidor asigna el rol participante. Usá un correo nuevo para cada ejecución."
+            "description": "Envía nombre, email y password desde authName, authEmail y authPassword. El servidor asigna el rol participante. Usá un correo nuevo para cada ejecución. Si el CAPTCHA está activo, usá un token nuevo en authRecaptchaToken para esta solicitud."
           },
           "response": []
         },
@@ -580,10 +1654,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.environment.unset(\"authParticipantToken\");",
-                  "pm.variables.set('authRequestBody', JSON.stringify({",
+                  "const body = {",
                   "  email: pm.variables.get(\"authEmail\"),",
                   "  password: pm.variables.get(\"authPassword\"),",
-                  "}));"
+                  "};",
+                  "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                  "if (captcha) body.recaptchaToken = captcha;",
+                  "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
                 ]
               }
             },
@@ -622,7 +1699,7 @@
               }
             },
             "url": "{{baseUrl}}/api/auth/login",
-            "description": "Envía email y password desde authEmail y authPassword. Guarda el token en el ambiente activo."
+            "description": "Envía email y password desde authEmail y authPassword. Guarda el token en el ambiente activo. Si el CAPTCHA está activo, usá un token nuevo en authRecaptchaToken para esta solicitud."
           },
           "response": []
         },
@@ -717,10 +1794,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.environment.unset(\"authAdminToken\");",
-                  "pm.variables.set('authRequestBody', JSON.stringify({",
+                  "const body = {",
                   "  email: pm.variables.get(\"authAdminEmail\"),",
                   "  password: pm.variables.get(\"authAdminPassword\"),",
-                  "}));"
+                  "};",
+                  "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                  "if (captcha) body.recaptchaToken = captcha;",
+                  "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
                 ]
               }
             },
@@ -759,7 +1839,7 @@
               }
             },
             "url": "{{baseUrl}}/api/auth/login",
-            "description": "Envía email y password desde authAdminEmail y authAdminPassword. Guarda el token en el ambiente activo."
+            "description": "Envía email y password desde authAdminEmail y authAdminPassword. Guarda el token en el ambiente activo. Si el CAPTCHA está activo, usá un token nuevo en authRecaptchaToken para esta solicitud."
           },
           "response": []
         },
@@ -814,6 +1894,288 @@
             "description": "Promueve la cuenta nueva indicada por authUserId. Requiere el token obtenido con la cuenta administradora."
           },
           "response": []
+        },
+        {
+          "name": "Iniciar sesión como organizador",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset(\"authOrganizerToken\");",
+                  "const body = {",
+                  "  email: pm.variables.get(\"authOrganizerEmail\"),",
+                  "  password: pm.variables.get(\"authOrganizerPassword\"),",
+                  "};",
+                  "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                  "if (captcha) body.recaptchaToken = captcha;",
+                  "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Inicio de sesión correcto\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const token = pm.response.json().token;",
+                  "  pm.test('La respuesta incluye un token', () => {",
+                  "    pm.expect(token).to.be.a('string').and.not.empty;",
+                  "  });",
+                  "  if (typeof token === 'string' && token) pm.environment.set(\"authOrganizerToken\", token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{authRequestBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Usa authOrganizerEmail y authOrganizerPassword del ambiente. Guarda authOrganizerToken. Si el CAPTCHA está activo, usá un token nuevo en authRecaptchaToken para esta solicitud."
+          },
+          "response": []
+        },
+        {
+          "name": "Verificación de correo y recuperación",
+          "description": "Pruebas manuales con Resend configurado y un buzón de prueba. Los tokens de los enlaces se cargan en el ambiente activo. La aceptación de una solicitud no confirma que el correo haya llegado.",
+          "item": [
+            {
+              "name": "Reenviar correo de verificación",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = {",
+                      "  email: pm.variables.get(\"authEmail\"),",
+                      "};",
+                      "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                      "if (captcha) body.recaptchaToken = captcha;",
+                      "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Solicitud aceptada\", () => pm.response.to.have.status(202));",
+                      "if (pm.response.code === 202) {",
+                      "  pm.test(\"Devuelve una confirmación\", () => {",
+                      "    const result = pm.response.json();",
+                      "    pm.expect(result.success).to.equal(true);",
+                      "    pm.expect(result.message).to.be.a(\"string\");",
+                      "  });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{authRequestBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/auth/resend-verification",
+                "description": "Usá authEmail para una cuenta pendiente y, si el CAPTCHA está activo, un token nuevo en authRecaptchaToken. Responde 202 con un mensaje genérico."
+              }
+            },
+            {
+              "name": "Confirmar correo electrónico",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = {",
+                      "  token: pm.variables.get(\"authVerificationToken\"),",
+                      "  password: pm.variables.get(\"authPassword\"),",
+                      "};",
+                      "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Operación completada\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  pm.test(\"Devuelve una confirmación\", () => {",
+                      "    const result = pm.response.json();",
+                      "    pm.expect(result.success).to.equal(true);",
+                      "    pm.expect(result.message).to.be.a(\"string\");",
+                      "  });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{authRequestBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/auth/verify-email",
+                "description": "Cargá authVerificationToken con el valor de token del enlace recibido y authPassword con la contraseña elegida al registrarte. El enlace vence en 24 horas y se usa una sola vez."
+              }
+            },
+            {
+              "name": "Solicitar recuperación de contraseña",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = {",
+                      "  email: pm.variables.get(\"authEmail\"),",
+                      "};",
+                      "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                      "if (captcha) body.recaptchaToken = captcha;",
+                      "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Solicitud aceptada\", () => pm.response.to.have.status(202));",
+                      "if (pm.response.code === 202) {",
+                      "  pm.test(\"Devuelve una confirmación\", () => {",
+                      "    const result = pm.response.json();",
+                      "    pm.expect(result.success).to.equal(true);",
+                      "    pm.expect(result.message).to.be.a(\"string\");",
+                      "  });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{authRequestBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/auth/forgot-password",
+                "description": "Usá authEmail y, si el CAPTCHA está activo, un token nuevo en authRecaptchaToken. Responde 202 con un mensaje genérico."
+              }
+            },
+            {
+              "name": "Restablecer contraseña",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = {",
+                      "  token: pm.variables.get(\"authPasswordResetToken\"),",
+                      "  password: pm.variables.get(\"authNewPassword\"),",
+                      "};",
+                      "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Operación completada\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  pm.test(\"Devuelve una confirmación\", () => {",
+                      "    const result = pm.response.json();",
+                      "    pm.expect(result.success).to.equal(true);",
+                      "    pm.expect(result.message).to.be.a(\"string\");",
+                      "  });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{authRequestBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/auth/reset-password",
+                "description": "Cargá authPasswordResetToken del correo y authNewPassword con la contraseña nueva. El enlace vence en 30 minutos, se usa una sola vez y el cambio invalida las sesiones anteriores."
+              }
+            }
+          ]
         }
       ]
     },
@@ -868,9 +2230,27 @@
                 }
               }
             },
-            "url": "{{baseUrl}}/api/teams/{{teamId}}/join-requests"
+            "url": "{{baseUrl}}/api/teams/{{teamId}}/join-requests",
+            "description": "Participante. Guarda el ID de la solicitud si se crea. Cambiá teamActorToken antes de responder como capitán."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const response = pm.response.json();",
+                  "  const value = response.data?.id;",
+                  "  if (Number.isInteger(value) && value >= 0) {",
+                  "    pm.collectionVariables.set('membershipRequestId', String(value));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Invitar a una cuenta",
@@ -891,9 +2271,27 @@
                 }
               }
             },
-            "url": "{{baseUrl}}/api/teams/{{teamId}}/invitations"
+            "url": "{{baseUrl}}/api/teams/{{teamId}}/invitations",
+            "description": "Capitán. Guarda el ID de la invitación si se crea. Cambiá teamActorToken antes de responder como cuenta invitada."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const response = pm.response.json();",
+                  "  const value = response.data?.id;",
+                  "  if (Number.isInteger(value) && value >= 0) {",
+                  "    pm.collectionVariables.set('membershipRequestId', String(value));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Ver solicitudes recibidas",
@@ -965,9 +2363,1434 @@
           "request": {
             "method": "PATCH",
             "header": [],
-            "url": "{{baseUrl}}/api/notifications/{{membershipRequestId}}/read"
+            "url": "{{baseUrl}}/api/notifications/{{membershipRequestId}}/read",
+            "description": "Usá teamActorToken de quien recibió el aviso y el requestId de la respuesta de su bandeja."
           },
           "response": []
+        }
+      ]
+    },
+    {
+      "name": "09 - Partidas y resultados",
+      "description": "Abrí inscripciones, cargá los inscritos e iniciá un torneo propio antes de probar esta carpeta. Consultá el sorteo para completar los índices e IDs. Los ejemplos de cada formato son alternativas.",
+      "item": [
+        {
+          "name": "Ver sorteo y resultados",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tournaments",
+                "{{tournamentId}}",
+                "draw"
+              ]
+            },
+            "description": "Devuelve el sorteo y los resultados visibles. Si el torneo aún no tiene sorteo, data es null. Para Free-for-All sincroniza freeForAllRevision."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "  const response = pm.response.json();",
+                  "  const value = response.data?.format === 'free_for_all' ? (response.data.freeForAllResult?.revision ?? 0) : undefined;",
+                  "  if (Number.isInteger(value) && value >= 0) {",
+                  "    pm.collectionVariables.set('freeForAllRevision', String(value));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cruces de Eliminación, Suizo, Gauntlet y playoff",
+          "item": [
+            {
+              "name": "Confirmar ganador por marcador",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"entrantIds\": [\n    {{entrantAId}},\n    {{entrantBId}}\n  ],\n  \"expectedWinnerId\": null,\n  \"winnerId\": {{entrantAId}},\n  \"score\": [\n    2,\n    1\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/results",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "results"
+                  ]
+                },
+                "description": "Ejemplo con ganador entrantAId y marcador 2 a 1. Los IDs van en el orden del cruce. Para Gauntlet, matchIndex es 0."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Confirmar un desempate de cruce",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"entrantIds\": [\n    {{entrantAId}},\n    {{entrantBId}}\n  ],\n  \"expectedWinnerId\": null,\n  \"winnerId\": {{entrantAId}},\n  \"score\": [\n    1,\n    1\n  ],\n  \"tieBreakReason\": \"Ganó el desempate presencial\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/results",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "results"
+                  ]
+                },
+                "description": "Con marcador igualado, elegí un ganador del cruce y explicá el motivo."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Deshacer resultado de un cruce",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"entrantIds\": [\n    {{entrantAId}},\n    {{entrantBId}}\n  ],\n  \"expectedWinnerId\": {{winnerId}},\n  \"winnerId\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/results",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "results"
+                  ]
+                },
+                "description": "Colocá en winnerId de la colección el ID del ganador actual. Para deshacer, el cuerpo envía winnerId nulo. Si hay un resultado dependiente, deshacelo primero."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Liga",
+          "item": [
+            {
+              "name": "Cargar marcador de Liga",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"score\": [\n    2,\n    1\n  ],\n  \"expectedScore\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/league-results",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "league-results"
+                  ]
+                },
+                "description": "Usá índices del sorteo y expectedScore nulo para un cruce nuevo. Para editar, usá el marcador previo en expectedScore."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Deshacer marcador de Liga",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"score\": null,\n  \"expectedScore\": [\n    2,\n    1\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/league-results",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "league-results"
+                  ]
+                },
+                "description": "Ajustá expectedScore al marcador actual y enviá score nulo."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Grupos + Playoff",
+          "item": [
+            {
+              "name": "Cargar marcador de grupos",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"groupIndex\": {{groupIndex}},\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"score\": [\n    2,\n    1\n  ],\n  \"expectedScore\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/group-results",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "group-results"
+                  ]
+                },
+                "description": "groupIndex empieza en 0. Usá roundIndex y matchIndex de groupFixtures. Para corregir enviá el marcador anterior en expectedScore. Para deshacer usá score nulo."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Generar playoff sin empates en el corte",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tieBreaks\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/playoff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "playoff"
+                  ]
+                },
+                "description": "Cargá todos los marcadores de grupos antes de generar la llave."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Generar playoff con desempate",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tieBreaks\": [\n    {\n      \"groupIndex\": {{groupIndex}},\n      \"entrantIds\": [\n        {{entrantAId}}\n      ],\n      \"reason\": \"Ganó el desempate presencial\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/playoff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "playoff"
+                  ]
+                },
+                "description": "Ejemplo con un cupo por resolver en un grupo. Repetí el objeto por cada grupo afectado y elegí solo IDs empatados."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Clasificación del Suizo",
+          "item": [
+            {
+              "name": "Desempatar posiciones del Suizo",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"entrantIds\": [\n    {{entrantAId}},\n    {{entrantBId}}\n  ],\n  \"points\": 3,\n  \"scoredPoints\": 17,\n  \"expected\": null,\n  \"tieBreak\": {\n    \"order\": [\n      {{entrantAId}},\n      {{entrantBId}}\n    ],\n    \"reason\": \"Ganó el enfrentamiento directo\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/swiss-tie-breaks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "swiss-tie-breaks"
+                  ]
+                },
+                "description": "Completá todas las rondas. Ajustá points, scoredPoints, los IDs del empate y su orden. Para quitar la decisión enviá tieBreak nulo y en expected el desempate guardado."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Free-for-All",
+          "item": [
+            {
+              "name": "Guardar puntajes",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kind\": \"scores\",\n  \"scores\": [\n    {\n      \"entrantId\": {{entrantAId}},\n      \"points\": 10\n    },\n    {\n      \"entrantId\": {{entrantBId}},\n      \"points\": 7\n    },\n    {\n      \"entrantId\": {{entrantCId}},\n      \"points\": 5\n    }\n  ],\n  \"expectedRevision\": {{freeForAllRevision}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/free-for-all-result",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "free-for-all-result"
+                  ]
+                },
+                "description": "Modo por puntos. Incluí a todos los inscritos, una sola vez. El ejemplo usa tres inscripciones."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code === 200) {",
+                      "  const response = pm.response.json();",
+                      "  const value = response.data?.freeForAllResult?.revision;",
+                      "  if (Number.isInteger(value) && value >= 0) {",
+                      "    pm.collectionVariables.set('freeForAllRevision', String(value));",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Guardar puntajes con desempate",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kind\": \"scores\",\n  \"scores\": [\n    {\n      \"entrantId\": {{entrantAId}},\n      \"points\": 10\n    },\n    {\n      \"entrantId\": {{entrantBId}},\n      \"points\": 10\n    },\n    {\n      \"entrantId\": {{entrantCId}},\n      \"points\": 5\n    }\n  ],\n  \"tieBreak\": {\n    \"winnerId\": {{entrantAId}},\n    \"reason\": \"Ganó el desempate presencial\"\n  },\n  \"expectedRevision\": {{freeForAllRevision}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/free-for-all-result",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "free-for-all-result"
+                  ]
+                },
+                "description": "Modo por puntos. Si empatan en el primer puesto, elegí entre los líderes e incluí un motivo."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code === 200) {",
+                      "  const response = pm.response.json();",
+                      "  const value = response.data?.freeForAllResult?.revision;",
+                      "  if (Number.isInteger(value) && value >= 0) {",
+                      "    pm.collectionVariables.set('freeForAllRevision', String(value));",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Confirmar eliminación",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kind\": \"eliminate\",\n  \"entrantId\": {{entrantAId}},\n  \"expectedRevision\": {{freeForAllRevision}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/free-for-all-result",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "free-for-all-result"
+                  ]
+                },
+                "description": "Modo por eliminación. Cambiá entrantAId por la inscripción que sale. Gana la última que queda en juego."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code === 200) {",
+                      "  const response = pm.response.json();",
+                      "  const value = response.data?.freeForAllResult?.revision;",
+                      "  if (Number.isInteger(value) && value >= 0) {",
+                      "    pm.collectionVariables.set('freeForAllRevision', String(value));",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Deshacer la última eliminación",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kind\": \"undo_elimination\",\n  \"expectedRevision\": {{freeForAllRevision}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/free-for-all-result",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tournaments",
+                    "{{tournamentId}}",
+                    "draw",
+                    "free-for-all-result"
+                  ]
+                },
+                "description": "Modo por eliminación. La última inscripción eliminada vuelve a quedar en juego."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code === 200) {",
+                      "  const response = pm.response.json();",
+                      "  const value = response.data?.freeForAllResult?.revision;",
+                      "  if (Number.isInteger(value) && value >= 0) {",
+                      "    pm.collectionVariables.set('freeForAllRevision', String(value));",
+                      "  }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 - Administración de usuarios y roles",
+      "item": [
+        {
+          "name": "Listar usuarios",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Administrador. Lista cuentas activas."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar usuario",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{accountId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{accountId}}"
+              ]
+            },
+            "description": "Administrador. Usá accountId de una cuenta activa."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar nombre del usuario",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Cuenta de prueba actualizada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{accountId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{accountId}}"
+              ]
+            },
+            "description": "Administrador. Edita nombre o correo, con opción de enviar solo el campo necesario."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dar de baja un usuario de prueba",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{accountId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{accountId}}"
+              ]
+            },
+            "description": "Administrador. Aplica la baja lógica a la cuenta de prueba indicada en accountId."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar roles",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "roles"
+              ]
+            },
+            "description": "Consulta pública del catálogo de roles."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar un rol",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/roles/{{roleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "roles",
+                "{{roleId}}"
+              ]
+            },
+            "description": "Consulta pública de roleId. Tomá el ID del listado de roles."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear rol auxiliar de prueba",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"rol_de_prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "roles"
+              ]
+            },
+            "description": "Administrador. Crea un rol auxiliar para probar el catálogo. Usá un nombre nuevo."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "",
+                  "if (pm.response.code === 201) {",
+                  "  const response = pm.response.json();",
+                  "  const value = response.data?.idRol;",
+                  "  if (Number.isInteger(value) && value >= 0) {",
+                  "    pm.collectionVariables.set('roleId', String(value));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar rol auxiliar de prueba",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"rol_de_prueba_actualizado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/roles/{{roleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "roles",
+                "{{roleId}}"
+              ]
+            },
+            "description": "Administrador. Usá el roleId de un rol auxiliar. Los roles base están protegidos."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar rol auxiliar de prueba",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/roles/{{roleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "roles",
+                "{{roleId}}"
+              ]
+            },
+            "description": "Administrador. Usá el roleId de un rol auxiliar sin cuentas asignadas."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Solicitudes de organizador",
+          "description": "Usá una cuenta participante sin solicitud pendiente. El administrador puede aprobar o rechazar el pedido.",
+          "item": [
+            {
+              "name": "Consultar mi solicitud",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Consulta correcta\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) pm.expect(pm.response.json().state).to.be.oneOf(['none', 'pending', 'accepted', 'rejected']);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{authParticipantToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/organizer-requests/mine",
+                "description": "Devuelve el estado de la solicitud de la cuenta autenticada."
+              }
+            },
+            {
+              "name": "Pedir el rol de organizador",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Solicitud creada\", () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) {",
+                      "  const result = pm.response.json().data;",
+                      "  pm.expect(result.status).to.equal(\"pending\");",
+                      "  pm.expect(result.id).to.be.a(\"number\");",
+                      "  pm.environment.set(\"organizerRequestId\", result.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{authParticipantToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Quiero organizar y gestionar un torneo de demostración.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/organizer-requests",
+                "description": "Usá el token de un participante. Guarda el identificador del pedido en organizerRequestId."
+              }
+            },
+            {
+              "name": "Listar solicitudes pendientes",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Listado correcto\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) pm.expect(pm.response.json().data).to.be.an(\"array\");"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{authAdminToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/organizer-requests?status=pending&page=1&limit=10",
+                "description": "Requiere el token de un administrador. Consultá los ID devueltos si querés responder un pedido diferente."
+              }
+            },
+            {
+              "name": "Responder solicitud de organizador",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = {",
+                      "  status: pm.variables.get(\"organizerRequestDecision\"),",
+                      "};",
+                      "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Solicitud respondida\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) pm.expect(pm.response.json().data.status).to.equal(pm.variables.get(\"organizerRequestDecision\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{authAdminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{authRequestBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/organizer-requests/{{organizerRequestId}}",
+                "description": "Requiere el token de un administrador. Cambiá organizerRequestDecision a rejected si querés rechazarla. Aprobarla otorga el rol de organizador."
+              }
+            }
+          ]
         }
       ]
     }

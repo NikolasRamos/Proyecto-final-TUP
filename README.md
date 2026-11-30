@@ -12,30 +12,14 @@ inscripciones desde una única plataforma. Es un proyecto académico del
 
 ## Estado actual
 
-El proyecto está en desarrollo. Actualmente incluye:
+- Torneos con seis formatos, búsqueda, filtros, paginación, edición y retiro administrativo. [Alcance funcional](docs/product-scope.md).
+- Inscripciones individuales o por equipos, con selección de plantel y reporte PDF de inscripciones.
+- Tablero de partidas para los seis formatos, con sorteo, marcadores, avance, desempates según el formato y cierre.
+- Equipos, integrantes y gestión de capitanes.
+- Registro e inicio de sesión con reCAPTCHA, verificación de correo, recuperación de contraseña y permisos por rol. Las cuentas pueden usar **Mis equipos**, **Solicitudes** y **Notificaciones**. Organizadores y administradores también tienen **Mis torneos**.
+- PostgreSQL con migraciones, datos de demostración y pruebas del backend y el frontend.
 
-- API REST para torneos, equipos, integrantes e inscripciones.
-- Catálogo unificado de formatos: Liga, Eliminación simple, Grupos + Playoff,
-  Suizo, Free-for-all y Gauntlet. Strategy ya está aplicado a Liga, que exige
-  un mínimo de tres participantes, y a Eliminación simple, que utiliza cupos
-  potencia de dos para formar llaves completas. Grupos + Playoff permite
-  configurar lugares de playoff, cantidad de grupos y límite por grupo. Suizo
-  permite definir sus rondas y recomienda `ceil(log2(cupo))` como referencia.
-  Free-for-all exige al menos tres participantes y Gauntlet al menos dos.
-- Persistencia en PostgreSQL mediante Sequelize y migraciones.
-- Validaciones de entrada y reglas de negocio para estados, cupos y retiros.
-- Frontend en React con panel, creación, detalle, edición y eliminación de
-  torneos y equipos, además de búsqueda, filtros, ordenamiento, paginación e
-  inscripción y retiro de equipos desde el detalle del torneo, con reportes PDF
-  exportables.
-- Pruebas automatizadas del backend y del frontend.
-
-Todavía están pendientes la autenticación e integración definitiva con
-usuarios, la gestión de partidas y resultados, las clasificaciones, las
-estadísticas y varias pantallas de administración.
-
-El alcance completo y la diferencia entre lo implementado y lo planificado se
-detallan en [`docs/product-scope.md`](docs/product-scope.md).
+El grupo integra los cambios en `dev` y publica la entrega desde `main`. El sitio público usa PostgreSQL administrado en Neon. [Aplicación en Vercel](https://proyecto-final-tup.vercel.app/) · [Guía de despliegue](docs/deployment-vercel.md).
 
 ## Tecnologías principales
 
@@ -61,6 +45,7 @@ detallan en [`docs/product-scope.md`](docs/product-scope.md).
    ```bash
    git clone https://github.com/NikolasRamos/Proyecto-final-TUP.git
    cd Proyecto-final-TUP
+   git switch main
    ```
 
 2. Instalar exactamente las dependencias del lockfile:
@@ -97,8 +82,8 @@ detallan en [`docs/product-scope.md`](docs/product-scope.md).
    Compose inicia PostgreSQL, ejecuta las migraciones pendientes y, solamente
    si finalizan correctamente, inicia la API y el frontend.
 
-5. Para desarrollar con recarga automática, se puede levantar solamente
-   PostgreSQL y ejecutar las aplicaciones con Node:
+5. Para desarrollar con recarga automática, usá esta variante de inicio.
+   Levantá solo PostgreSQL en Docker y ejecutá las aplicaciones con Node.
 
    ```bash
    docker compose up -d postgres
@@ -117,26 +102,19 @@ Servicios locales:
 
 ## Datos de demostración
 
-Con el sistema y PostgreSQL encendidos, cargar el conjunto reproducible:
+Para una demo local con cuentas vinculadas, aplicá las migraciones y ejecutá
+`npm run db:seed:local`. La carga deja preparados **Mis torneos**, **Mis equipos**,
+inscripciones con plantel, solicitudes y notificaciones. [Cuentas y recorrido de la demo](docs/development.md#demo-local-con-cuentas-vinculadas).
+
+Para probar en una **base local**, ejecutá la carga desde la raíz con PostgreSQL iniciado y las migraciones aplicadas.
 
 ```bash
 npm run db:seed
 ```
 
-La carga incluye 6 torneos, 16 equipos, 96 integrantes, inscripciones activas
-y retiros históricos. Los IDs de organizadores, capitanes e integrantes son
-temporales hasta integrar definitivamente el módulo de usuarios. Sequelize
-registra el seeder para evitar duplicados en ejecuciones posteriores.
+La carga incluye seis torneos, 16 equipos, sus integrantes e inscripciones, los tres roles y cuatro cuentas de prueba locales. Los equipos y torneos de ejemplo conservan sus identificadores históricos. Un administrador puede vincular capitanes desde el detalle del equipo. [Datos de prueba y recorridos manuales](docs/development.md#pruebas-manuales-del-prototipo).
 
-Para retirar solamente estos datos y conservar los registros creados
-manualmente:
-
-```bash
-npm run db:seed:undo
-```
-
-Si PowerShell bloquea `npm.ps1`, se puede reemplazar `npm` por `npm.cmd`
-en los comandos anteriores.
+Para preparar una base nueva de Vercel se usa `db:seed:demo`, que carga los ejemplos y roles sin crear las cuentas ficticias locales. [Preparación de producción](docs/deployment-vercel.md#entrega-del-prototipo-con-una-base-nueva).
 
 ## Configuración mínima
 
@@ -151,11 +129,21 @@ El backend lee las variables del archivo `.env` ubicado en la raíz:
 | `DB_HOST`, `DB_PORT`                | Dirección de PostgreSQL local        |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Base de datos y credenciales locales |
 | `DB_SSL`, `DB_POOL_MAX`             | SSL y límite de conexiones           |
-| `JWT_SECRET`                        | Secreto reservado para autenticación |
+| `JWT_SECRET`                        | Secreto para firmar y validar JWT    |
+| `RECAPTCHA_SECRET_KEY`              | Secreto de reCAPTCHA v2 en el backend |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Envío de correo desde el backend |
+| `APP_PUBLIC_URL`                    | Origen del frontend para los enlaces de cuenta |
 | `VITE_API_URL`                      | URL pública de la API para React     |
+| `VITE_RECAPTCHA_SITE_KEY`           | Site key de reCAPTCHA v2 en el front |
 
-El frontend lee `VITE_API_URL` desde `frontend/.env`. En desarrollo utiliza
-`http://localhost:3000` si la variable no está definida.
+En desarrollo, Vite reenvía `/api` a Express usando `VITE_API_URL` de
+`frontend/.env` o `http://127.0.0.1:3000` por defecto. Abrí la dirección
+que muestre Vite si `5173` está ocupado.
+
+El CAPTCHA v2 de registro y login requiere `RECAPTCHA_SECRET_KEY` en la API y
+`VITE_RECAPTCHA_SITE_KEY` en el frontend. Para una prueba local sin CAPTCHA, dejá
+ambas variables vacías. Las claves se obtienen en
+[Google reCAPTCHA](https://www.google.com/recaptcha/admin).
 
 La explicación completa de los archivos de entorno, Docker y procedimientos
 habituales está en [`docs/development.md`](docs/development.md).
@@ -195,6 +183,7 @@ Proyecto-final-TUP/
 ├── api/           Entrada serverless de Express para Vercel
 ├── backend/       API, reglas de negocio, persistencia y pruebas
 ├── frontend/      Aplicación React y pruebas de interfaz
+├── shared/        Reglas de formatos usadas por el backend y el frontend
 ├── docs/          Documentación técnica y decisiones
 ├── postman/       Colección, ambiente local y guía de uso de la API
 ├── output/        Entregables generados
@@ -219,6 +208,8 @@ Proyecto-final-TUP/
 | [`docs/design-patterns.md`](docs/design-patterns.md)                     | Patrones aplicados, descartados y candidatos futuros                   |
 | [`docs/decisiones-diseno.md`](docs/decisiones-diseno.md)                 | Diagnóstico, alternativas, decisiones, evidencia y trade-offs          |
 | [`postman/README.md`](postman/README.md)                                 | Importación, variables y recorrido recomendado de la colección         |
+
+[Colección Postman v2.1](postman/Gestion-Torneos.postman_collection.json) · [Propuesta inicial del Grupo 16](output/pdf/Propuesta-Tecnica-Sistema-Gestion-Torneos.pdf).
 
 La documentación debe actualizarse junto con el código cuando cambien los
 comandos, contratos, variables o decisiones que describe.

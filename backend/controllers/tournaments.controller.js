@@ -1,11 +1,16 @@
-import { canManageCompetition } from "../middlewares/competition-access.middleware.js";
 import {
   createTournamentSchema,
   listTournamentsQuerySchema,
   tournamentIdSchema,
   updateTournamentSchema,
   updateTournamentStatusSchema,
+  updateTournamentArchiveSchema,
 } from "../schemas/tournament.schema.js";
+import {
+  changeIndividualRegistration,
+  listActiveIndividualRegistrations,
+} from "../services/individual-registrations.service.js";
+import { getTournamentInitialDraw } from "../services/tournament-initial-draws.service.js";
 import {
   createTournament,
   deleteTournament,
@@ -13,9 +18,36 @@ import {
   listTournaments,
   updateTournament,
   updateTournamentStatus,
+  updateTournamentArchive,
 } from "../services/tournaments.service.js";
 
-export async function listTournamentsHandler(request, response) {
+function getTournamentVisibility({ authRole, authUser }) {
+  if (authRole === "administrador") return { publicOnly: false };
+  if (authRole === "organizador") {
+    return { publicOnly: true, organizerAccountId: authUser.idUsuario };
+  }
+  return { publicOnly: true };
+}
+
+export function listTournamentsHandler(request, response) {
+  return sendTournamentList(
+    request,
+    response,
+    getTournamentVisibility(response.locals),
+  );
+}
+
+export function listMyTournamentsHandler(request, response) {
+  return sendTournamentList(request, response, {
+    organizerAccountId: response.locals.authUser.idUsuario,
+  });
+}
+
+export function listArchivedTournamentsHandler(request, response) {
+  return sendTournamentList(request, response, { archivedOnly: true });
+}
+
+async function sendTournamentList(request, response, visibility) {
   const validation = listTournamentsQuerySchema.safeParse(request.query);
 
   if (!validation.success) {
@@ -30,9 +62,7 @@ export async function listTournamentsHandler(request, response) {
 
   try {
     const { page, limit } = validation.data;
-    const { count, rows } = await listTournaments(validation.data, {
-      publicOnly: !canManageCompetition(response.locals.authRole),
-    });
+    const { count, rows } = await listTournaments(validation.data, visibility);
 
     return response.status(200).json({
       data: rows,
@@ -61,7 +91,10 @@ export async function getTournamentByIdHandler(request, response) {
 
   try {
     const tournament = await getTournamentById(validation.data, {
-      publicOnly: !canManageCompetition(response.locals.authRole),
+      ...getTournamentVisibility(response.locals),
+      ...(response.locals.authRole === "administrador"
+        ? { includeArchived: true }
+        : {}),
     });
 
     if (!tournament) {
@@ -80,6 +113,113 @@ export async function getTournamentByIdHandler(request, response) {
   }
 }
 
+export async function getTournamentInitialDrawHandler(request, response) {
+  const validation = tournamentIdSchema.safeParse(request.params.id);
+  if (!validation.success) {
+    return response.status(400).json({
+      message: "El identificador del torneo no es valido",
+    });
+  }
+
+  try {
+    const tournament = await getTournamentById(
+      validation.data,
+      getTournamentVisibility(response.locals),
+    );
+    if (!tournament) {
+      return response.status(404).json({ message: "Torneo no encontrado" });
+    }
+
+    const data = await getTournamentInitialDraw(tournament.id);
+    return response.status(200).json({ data });
+  } catch {
+    return response
+      .status(500)
+      .json({ message: "No se pudo obtener el sorteo" });
+  }
+}
+
+export async function getIndividualRegistrationsHandler(request, response) {
+  const validation = tournamentIdSchema.safeParse(request.params.id);
+  if (!validation.success) {
+    return response
+      .status(400)
+      .json({ message: "El identificador del torneo no es valido" });
+  }
+
+  try {
+    const tournament = await getTournamentById(
+      validation.data,
+      getTournamentVisibility(response.locals),
+    );
+    if (!tournament)
+      return response.status(404).json({ message: "Torneo no encontrado" });
+    if (tournament.isTeamTournament) {
+      return response
+        .status(409)
+        .json({ message: "Este torneo requiere inscripciones por equipos" });
+    }
+
+    const { authUser, authRole } = response.locals;
+    const userId = authUser?.idUsuario;
+    const canManage =
+      authRole === "administrador" ||
+      (authRole === "organizador" && tournament.organizerAccountId === userId);
+    const entries = await listActiveIndividualRegistrations(tournament.id);
+    return response.status(200).json({
+      data: {
+        count: entries.length,
+        isRegistered: entries.some((entry) => entry.userId === userId),
+        ...(canManage && {
+          participants: entries.map(({ id, name }) => ({ id, name })),
+        }),
+      },
+    });
+  } catch {
+    return response.status(500).json({
+      message: "No se pudieron consultar las inscripciones individuales",
+    });
+  }
+}
+
+const individualRegistrationConflicts = {
+  closed: "Las inscripciones del torneo están cerradas",
+  team_tournament: "Este torneo requiere inscripciones por equipos",
+  full: "El torneo ya alcanzó el cupo de participantes",
+};
+
+export function setIndividualRegistrationHandler(status) {
+  return async (request, response) => {
+    const validation = tournamentIdSchema.safeParse(request.params.id);
+    if (!validation.success) {
+      return response
+        .status(400)
+        .json({ message: "El identificador del torneo no es valido" });
+    }
+
+    try {
+      const result = await changeIndividualRegistration(
+        validation.data,
+        response.locals.authUser.idUsuario,
+        status,
+      );
+      if (result.outcome === "not_found") {
+        return response.status(404).json({ message: "Torneo no encontrado" });
+      }
+      if (result.outcome !== "updated") {
+        return response
+          .status(409)
+          .json({ message: individualRegistrationConflicts[result.outcome] });
+      }
+      return response.status(200).json({ data: result.data });
+    } catch {
+      return response
+        .status(500)
+        .json({ message: "No se pudo actualizar la inscripción individual" });
+    }
+  };
+}
+
 export async function createTournamentHandler(request, response) {
   const validation = createTournamentSchema.safeParse(request.body);
 
@@ -94,7 +234,12 @@ export async function createTournamentHandler(request, response) {
   }
 
   try {
-    const tournament = await createTournament(validation.data);
+    const organizerAccountId = response.locals.authUser.idUsuario;
+    const tournament = await createTournament({
+      ...validation.data,
+      organizerId: organizerAccountId,
+      organizerAccountId,
+    });
 
     return response.status(201).json({
       message: "Torneo creado correctamente",
@@ -144,6 +289,12 @@ export async function updateTournamentHandler(request, response) {
       return response.status(409).json({
         message:
           "La configuracion de participacion no puede cambiarse despues de abrir las inscripciones",
+      });
+    }
+
+    if (result.outcome === "free_for_all_method_required") {
+      return response.status(400).json({
+        message: "Elegí el método de victoria de Free-for-All",
       });
     }
 
@@ -197,6 +348,10 @@ export async function updateTournamentStatusHandler(request, response) {
       });
     }
 
+    if (result.outcome === "draw_unavailable") {
+      return response.status(409).json({ message: result.message });
+    }
+
     return response.status(200).json({
       message: "Estado del torneo actualizado correctamente",
       data: result.tournament,
@@ -239,5 +394,34 @@ export async function deleteTournamentHandler(request, response) {
     return response.status(500).json({
       message: "No se pudo eliminar el torneo",
     });
+  }
+}
+
+export async function updateTournamentArchiveHandler(request, response) {
+  const id = tournamentIdSchema.safeParse(request.params.id);
+  const archive = updateTournamentArchiveSchema.safeParse(request.body);
+  if (!id.success || !archive.success) {
+    return response
+      .status(400)
+      .json({ message: "Indicá un motivo válido para retirar el torneo" });
+  }
+  try {
+    const { reason } = archive.data;
+    const result = await updateTournamentArchive(
+      id.data,
+      reason,
+      response.locals.authUser.idUsuario,
+    );
+    if (result.outcome === "not_found") {
+      return response.status(404).json({ message: "Torneo no encontrado" });
+    }
+    return response.status(200).json({
+      message: reason === null ? "Torneo restaurado." : "Torneo retirado.",
+      data: result.tournament,
+    });
+  } catch {
+    return response
+      .status(500)
+      .json({ message: "No se pudo cambiar el estado de retiro del torneo" });
   }
 }

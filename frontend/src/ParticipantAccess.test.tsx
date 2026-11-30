@@ -99,20 +99,28 @@ describe("Permisos del participante en React", () => {
   });
 
   it("ofrece el catálogo público y un acceso para crear equipos", async () => {
+    const user = userEvent.setup();
     renderSession("/");
 
     expect(
-      await screen.findByRole("link", { name: "Crear equipo" }),
-    ).toHaveAttribute("href", "/teams/new");
-    expect(
-      screen.getByRole("link", { name: "Buscar equipos" }),
-    ).toHaveAttribute("href", "/teams");
-    expect(
-      screen.getByRole("link", { name: "Buscar torneos" }),
-    ).toHaveAttribute("href", "/tournaments");
+      await screen.findByRole("link", { name: "Mis equipos" }),
+    ).toHaveAttribute("href", "/my-teams");
+
+    expect(screen.getByRole("link", { name: "Ver todos" })).toHaveAttribute(
+      "href",
+      "/tournaments",
+    );
     expect(
       screen.queryByRole("link", { name: "Crear torneo" }),
     ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Ver equipos" }));
+    expect(
+      await screen.findByRole("heading", { name: "Equipos", level: 1 }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: "Crear equipo" }),
+    ).toHaveAttribute("href", "/teams/new");
   });
 
   it("redirige una URL de creación de torneos hacia el listado vigente", async () => {
@@ -138,8 +146,8 @@ describe("Permisos del participante en React", () => {
     await user.click(screen.getByRole("button", { name: "Crear equipo" }));
 
     expect(
-      await screen.findByRole("link", { name: "Ver equipo creado" }),
-    ).toHaveAttribute("href", "/teams/42");
+      await screen.findByRole("heading", { name: "Equipo propio" }),
+    ).toBeInTheDocument();
     const postRequest = fetchMock.mock.calls.find(
       ([, options]) => options?.method === "POST",
     );

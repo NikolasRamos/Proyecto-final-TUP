@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+import { FREE_FOR_ALL_WIN_METHODS } from "../../shared/free-for-all.js";
+import { MAX_TOURNAMENT_ARCHIVE_REASON_LENGTH } from "../../shared/tournament-archive.js";
+import {
+  MIN_GROUP_COUNT,
+  MIN_KNOCKOUT_SLOTS,
+  MIN_SWISS_ROUNDS,
+  MIN_SWISS_ROUNDS_MESSAGE,
+  MIN_TOURNAMENT_PARTICIPANTS,
+} from "../../shared/tournament-format-rules.js";
 import {
   TOURNAMENT_MODALITIES,
   TOURNAMENT_STATUSES,
@@ -10,6 +19,15 @@ import { entityIdSchema } from "./id.schema.js";
 const tournamentSortFields = ["createdAt", "name", "startDate"];
 
 export const tournamentIdSchema = entityIdSchema;
+
+export const updateTournamentArchiveSchema = z.strictObject({
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_TOURNAMENT_ARCHIVE_REASON_LENGTH)
+    .nullable(),
+});
 
 const dateSchema = z.iso.date({
   error: "Debe utilizar el formato de fecha AAAA-MM-DD",
@@ -33,17 +51,26 @@ const tournamentFields = {
   maxParticipants: z
     .number()
     .int("La cantidad maxima de participantes debe ser un numero entero")
-    .min(2, "El torneo debe admitir al menos 2 participantes"),
+    .min(
+      MIN_TOURNAMENT_PARTICIPANTS,
+      `El torneo debe admitir al menos ${MIN_TOURNAMENT_PARTICIPANTS} participantes`,
+    ),
   playoffSpots: z
     .number({ error: "Los lugares del playoff deben ser un numero" })
     .int("Los lugares del playoff deben ser un numero entero")
-    .min(2, "El playoff debe admitir al menos 2 participantes")
+    .min(
+      MIN_KNOCKOUT_SLOTS,
+      `El playoff debe admitir al menos ${MIN_KNOCKOUT_SLOTS} participantes`,
+    )
     .nullable()
     .optional(),
   groupCount: z
     .number({ error: "La cantidad de grupos debe ser un numero" })
     .int("La cantidad de grupos debe ser un numero entero")
-    .min(2, "El torneo debe tener al menos 2 grupos")
+    .min(
+      MIN_GROUP_COUNT,
+      `El torneo debe tener al menos ${MIN_GROUP_COUNT} grupos`,
+    )
     .nullable()
     .optional(),
   maxParticipantsPerGroup: z
@@ -55,7 +82,13 @@ const tournamentFields = {
   swissRounds: z
     .number({ error: "La cantidad de rondas debe ser un numero" })
     .int("La cantidad de rondas debe ser un numero entero")
-    .min(1, "El torneo Suizo debe tener al menos una ronda")
+    .min(MIN_SWISS_ROUNDS, MIN_SWISS_ROUNDS_MESSAGE)
+    .nullable()
+    .optional(),
+  freeForAllWinMethod: z
+    .enum(FREE_FOR_ALL_WIN_METHODS, {
+      error: "El método de victoria debe ser por puntos o por eliminación",
+    })
     .nullable()
     .optional(),
   isTeamTournament: z.boolean({
@@ -167,6 +200,7 @@ function validateTournamentFormat(
   {
     allowUnsetGroupConfiguration = false,
     allowUnsetSwissConfiguration = false,
+    allowUnsetFreeForAllMethod = false,
   } = {},
 ) {
   const groupConfigurationFields = [
@@ -177,6 +211,28 @@ function validateTournamentFormat(
   const groupConfigurationIsUnset = groupConfigurationFields.every(
     (field) => tournament[field] === null || tournament[field] === undefined,
   );
+
+  if (tournament.modality === "free_for_all") {
+    if (
+      !tournament.freeForAllWinMethod &&
+      !(
+        allowUnsetFreeForAllMethod &&
+        tournament.freeForAllWinMethod === undefined
+      )
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["freeForAllWinMethod"],
+        message: "Elegí el método de victoria de Free-for-All",
+      });
+    }
+  } else if (tournament.freeForAllWinMethod != null) {
+    context.addIssue({
+      code: "custom",
+      path: ["freeForAllWinMethod"],
+      message: "Este método de victoria solo corresponde a Free-for-All",
+    });
+  }
 
   if (tournament.modality !== "groups_playoff") {
     for (const field of groupConfigurationFields) {
@@ -247,14 +303,12 @@ function validateTournamentUpdate(tournament, context) {
   validateTournamentFormat(tournament, context, {
     allowUnsetGroupConfiguration: true,
     allowUnsetSwissConfiguration: true,
+    allowUnsetFreeForAllMethod: true,
   });
 }
 
 export const createTournamentSchema = z
-  .object({
-    ...tournamentFields,
-    organizerId: entityIdSchema,
-  })
+  .object(tournamentFields)
   .superRefine(validateTournament);
 
 export const updateTournamentSchema = z

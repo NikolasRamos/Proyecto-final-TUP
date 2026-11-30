@@ -5,25 +5,18 @@ inscripciones. Su objetivo es permitir que cualquier integrante del grupo pueda
 ubicar el código, explicar el diagnóstico, comparar alternativas y defender las
 decisiones tomadas.
 
-## Estado frente a la consigna
+## Base de la revisión
 
-Fecha de revisión inicial: **13 de octubre de 2026**. Última actualización
-documental: **25 de octubre de 2026**.
+La primera revisión del flujo de inscripciones se hizo el 13 de octubre
+de 2026. Esta guía toma como base `dev` después de integrar los permisos
+del organizador (`e62b639`) y las reglas compartidas (`2672f2b`).
+[Repositorio de la entrega](https://github.com/NikolasRamos/Proyecto-final-TUP/tree/main).
 
-- **Repositorio:**
-  [NikolasRamos/Proyecto-final-TUP](https://github.com/NikolasRamos/Proyecto-final-TUP).
-- **Rama revisada:** `feature/tournaments-teams`.
-- **Commits backend principales:** `b32cc47` y `92906fd`.
-
-| Requisito                                    | Estado del bloque     | Evidencia o acción pendiente                                                                                                                                                                      |
-| -------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Proyecto actualizado y repositorio accesible | Parcialmente cumplido | El backend está publicado en `feature/tournaments-teams`, commits `b32cc47` y `92906fd`. Los cambios actuales del frontend y la documentación deben commitearse y subirse antes de la evaluación. |
-| Análisis profundo, concreto y documentado    | Cumplido localmente   | Este documento analiza el flujo real de inscripciones y sus decisiones asociadas. Debe estar en el repositorio remoto para completar formalmente el requisito.                                    |
-| Código y documentación localizables          | Cumplido localmente   | Las referencias siguientes enlazan servicios, controladores, migraciones y pruebas. Antes de presentar se debe comprobar que la rama esté sincronizada.                                           |
-
-Este estado se limita al bloque analizado. El grupo debe verificar por separado
-la documentación y disponibilidad de los bloques de usuarios, autenticación,
-partidas, resultados y cualquier otra responsabilidad distribuida.
+| Requisito                           | Evidencia                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Proyecto y repositorio accesibles   | Rama de entrega `main` y [prototipo en Vercel](https://proyecto-final-tup.vercel.app/).             |
+| Análisis de código real             | Secciones 1 a 5 de este documento, con diagnóstico, alternativas, decisiones y costos.                 |
+| Código y documentación localizables | Referencias a servicios, migraciones y pruebas. [Índice de documentación](../README.md#documentación). |
 
 ## Resumen ejecutivo
 
@@ -39,9 +32,9 @@ negocio cuando varios equipos intentan inscribirse en un torneo:
 - dos solicitudes concurrentes no deben ocupar el último cupo simultáneamente.
 
 La solución conserva servicios pequeños, validaciones en el borde de la API,
-restricciones en PostgreSQL y transacciones de Sequelize. Se evaluaron patrones
-GoF, pero no se aplicó ninguno formal porque el flujo actual sigue siendo único,
-sin variantes ni necesidad de encolado, deshacer o coordinación reutilizada.
+restricciones en PostgreSQL y transacciones de Sequelize. La inscripción se
+coordina en el servicio. En los formatos, Strategy separa las validaciones
+según la modalidad elegida.
 
 ## 1. Código analizado
 
@@ -138,12 +131,23 @@ Esta separación favorece la responsabilidad única y permite probar las reglas
 sin levantar un servidor real. No se afirma que el proyecto aplique todos los
 principios SOLID; solo se identifica la separación concreta presente.
 
-### 2.6 Limitación conocida: usuarios
+### 2.6 Propiedad de los torneos
 
-`organizerId`, `captainId` y `userId` validan enteros positivos, pero todavía
-no poseen todas las claves foráneas hacia `users`, porque ese módulo corresponde
-al bloque 1. La integración futura debe realizarse con migraciones nuevas, sin
-reescribir las ya ejecutadas, y debe obtener el usuario autenticado desde JWT.
+Los torneos del prototipo guardaban el `organizerId` ingresado en el formulario.
+Como ese número podía coincidir con el ID de una cuenta creada después,
+reutilizarlo como prueba de propiedad podía otorgar permisos sobre otro torneo.
+
+La [migración 017](../backend/migrations/017-link-tournament-organizer-accounts.cjs)
+agrega una columna opcional que el servidor completa a partir de la sesión.
+Los datos anteriores siguen disponibles para los administradores. La decisión
+evita asignaciones incorrectas y requiere una columna adicional y una consulta
+de permisos por operación del organizador.
+
+El [middleware de acceso](../backend/middlewares/tournament-access.middleware.js)
+se reutiliza en edición, estado, eliminación, inscripciones y reportes. Esto
+mantiene la misma regla aunque la petición venga de Postman o del navegador.
+Las [pruebas de acceso](../backend/tests/guest-access.routes.test.js) cubren
+cuentas ajenas, torneos del prototipo y el filtro de Mis torneos.
 
 ## 3. Alternativas consideradas
 
@@ -165,10 +169,11 @@ reescribir las ya ejecutadas, y debe obtener el usuario autenticado desde JWT.
 - **Command (comportamiento):** reconsiderar si las acciones deben encolarse,
   reintentarse, auditarse o deshacerse.
 - **Strategy (comportamiento):** aplicado a las reglas de creación de Liga,
-  Eliminación simple, Grupos + Playoff, Suizo, Free-for-all y Gauntlet;
-  pendiente para la generación de enfrentamientos.
-- **Factory (creacional):** podría seleccionar la estrategia de generación
-  cuando existan varias implementaciones reales.
+  Eliminación simple, Grupos + Playoff, Suizo, Free-for-all y Gauntlet, y a
+  sus sorteos iniciales.
+- **Factory (creacional):** el registro selecciona una estrategia existente.
+  Evaluar una factoría si la creación de las estrategias pasa a requerir
+  dependencias o distinta configuración.
 - **Observer (comportamiento):** candidato para actualizar posiciones,
   estadísticas y notificaciones después de registrar resultados.
 - **Builder (creacional):** no es necesario mientras cada entidad tenga un
@@ -192,8 +197,8 @@ Se decidió mantener la solución actual con estas reglas:
 5. Retiro lógico mediante `withdrawn`, conservando el historial.
 6. Resultados `outcome` para situaciones esperables y excepciones para fallas
    inesperadas.
-7. Strategy se aplica donde ya existe una variación concreta: las validaciones
-   específicas de las seis modalidades disponibles.
+7. Strategy encapsula las validaciones y el sorteo inicial de las seis
+   modalidades disponibles.
 
 La decisión evita sobreingeniería y cubre las reglas actuales. Si el flujo
 incorpora pagos, aprobaciones, eventos o procesamiento en segundo plano, deberá
@@ -220,14 +225,14 @@ revisarse el límite del servicio y reconsiderar Facade, Command u Observer.
 
 ### Trade-offs asumidos
 
-| Beneficio                                                        | Costo aceptado                                                                         |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| El cupo no se supera con solicitudes concurrentes.               | Las inscripciones del mismo torneo se procesan secuencialmente durante la transacción. |
-| Se conserva el historial de retiros.                             | Las consultas deben filtrar el estado y la tabla crece con el historial.               |
-| La base impide duplicados y referencias rotas.                   | Algunas eliminaciones dejan de estar permitidas y requieren respuestas `409`.          |
-| Los resultados `outcome` hacen explícitas las reglas esperables. | Los controladores contienen varias ramas de traducción a HTTP.                         |
-| No hay abstracciones GoF prematuras.                             | Si el caso de uso crece mucho, el servicio deberá refactorizarse.                      |
-| El bloque avanzó sin esperar `users`.                            | Hasta integrar el bloque 1, un ID válido no garantiza que el usuario exista.           |
+| Beneficio                                                        | Costo aceptado                                                                            |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| El cupo no se supera con solicitudes concurrentes.               | Las inscripciones del mismo torneo se procesan secuencialmente durante la transacción.    |
+| Se conserva el historial de retiros.                             | Las consultas deben filtrar el estado y la tabla crece con el historial.                  |
+| La base impide duplicados y referencias rotas.                   | Algunas eliminaciones dejan de estar permitidas y requieren respuestas `409`.             |
+| Los resultados `outcome` hacen explícitas las reglas esperables. | Los controladores contienen varias ramas de traducción a HTTP.                            |
+| No hay abstracciones GoF prematuras.                             | Si el caso de uso crece mucho, el servicio deberá refactorizarse.                         |
+| Se mantienen los datos históricos de demostración.               | La capitanía y la propiedad de torneos requieren vínculos explícitos con cuentas activas. |
 
 ## Pruebas y comprobaciones
 
@@ -302,8 +307,9 @@ Sequelize registra su ejecución en `SequelizeData`, evitando duplicados, y el
 `down` identifica únicamente los nombres definidos por la carga. Se eligió un
 seeder en lugar de incluir datos en las migraciones porque el esquema es
 obligatorio, mientras que la demostración debe poder agregarse y retirarse sin
-alterar la estructura ni los registros manuales. Los IDs de usuarios son
-temporales hasta integrar autenticación.
+alterar la estructura. Los identificadores históricos de esa carga se conservan
+junto con los nuevos vínculos a cuentas reales
+[descritos en el modelo de datos](database.md#identificadores-y-cuentas-de-usuario).
 
 ### Identificadores del prototipo (25 de octubre de 2026)
 
@@ -330,10 +336,8 @@ npm.cmd run build
 npm.cmd test
 ```
 
-Resultado del 25/10/2026: **15 archivos de prueba y 175 pruebas aprobadas**,
-incluyendo las pruebas actuales del frontend. El commit backend `92906fd` fue
-subido antes de esas incorporaciones visuales; por eso el número del repositorio
-remoto puede ser menor hasta realizar el próximo commit.
+Resultado histórico del 25/10/2026: **15 archivos de prueba y 175 pruebas
+aprobadas**, incluidas las pruebas del frontend de esa revisión.
 
 Casos importantes cubiertos:
 
@@ -412,16 +416,17 @@ selecciona la implementación usando `modality`.
 Liga exige un mínimo de tres participantes, sean personas o equipos. No se
 exige paridad ni potencia de dos porque todos contra todos puede programarse con
 cualquier cantidad mayor o igual a tres. Eliminación simple acepta cupos de 2,
-4, 8, 16 y sucesivos, porque así la llave queda completa sin partidos libres.
-Permitir cantidades intermedias requerirá definir y generar `byes`; esa variante
-se reevaluará al implementar las partidas.
+4, 8, 16 y sucesivos. Si al iniciar hay menos inscripciones que el cupo,
+la llave usa pases libres para cubrir la potencia de dos más pequeña que
+admite a todos los inscritos.
 
 Grupos + Playoff define `playoffSpots`, `groupCount` y
 `maxParticipantsPerGroup`. Los lugares del playoff deben ser potencia de dos y
 divisibles por la cantidad de grupos. Los clasificados por grupo se derivan de
 esa división y el cupo total se calcula multiplicando grupos por máximo del
-grupo. La aplicación no decide criterios deportivos ni desempates; esa libertad
-permanece en el coordinador. La creación y la edición en borrador calculan el
+grupo. Las posiciones usan puntos, diferencia y tantos a favor. Cuando los
+criterios empatan en el corte, el coordinador define quién pasa y registra
+el motivo. La creación y la edición en borrador calculan el
 cupo automáticamente, y la configuración queda bloqueada al abrir
 inscripciones. Los registros anteriores con configuración vacía conservan
 compatibilidad para editar datos no estructurales.
@@ -432,11 +437,11 @@ Suizo admite cupos pares o impares desde cuatro participantes. Define
 rivales distintos. La interfaz recomienda `ceil(log2(maxParticipants))`, pero
 no la impone: el coordinador mantiene la decisión deportiva. Las rondas pueden
 ajustarse mientras el torneo está en `draft` u `open` y se bloquean desde
-`in_progress`. Los descansos, emparejamientos por puntaje, desempates y rivales
-repetidos se posponen deliberadamente al módulo de partidas. Free-for-all exige
-un mínimo de tres participantes porque con dos sería un enfrentamiento directo;
-la cantidad concreta de competidores y clasificados de cada encuentro se
-definirá con las partidas. Gauntlet exige al menos dos participantes. Aunque
+`in_progress`. El tablero genera las rondas sucesivas según el puntaje, asigna
+descansos cuando corresponde y evita repetir rivales. Free-for-All exige
+un mínimo de tres participantes. El organizador elige por puntos o por
+eliminación y cada método resuelve un ganador para la partida única.
+Gauntlet exige al menos dos participantes. Aunque
 este límite coincide con el mínimo general, su Strategy propia permite agregar
 el orden de entrada y la permanencia del ganador sin condicionar otros formatos.
 
@@ -454,7 +459,10 @@ el orden de entrada y la permanencia del ganador sin condicionar otros formatos.
   rondas, además de un Free-for-all con cupo 2, aunque la petición no provenga
   del formulario.
 - La suite completa aprobó **24 archivos y 313 pruebas** después de completar
-  las Strategies de las seis modalidades.
+  las Strategies de las seis modalidades en esa etapa.
+
+El [registro de patrones](design-patterns.md) documenta el avance de las
+partidas y sus decisiones posteriores al catálogo inicial.
 
 El beneficio principal es extender cada formato sin modificar un bloque
 central de condicionales. El costo es agregar clases, un registro y pruebas por
@@ -462,6 +470,33 @@ estrategia, además de reflejar en React la regla necesaria para una respuesta
 inmediata. El backend continúa siendo la autoridad final. Más adelante se puede
 exponer un endpoint de metadatos si las reglas dinámicas necesitan evitar esa
 duplicación.
+
+### Permisos, membresías y notificaciones
+
+El rol habilita acciones generales y la propiedad o la capitanía determina
+el recurso sobre el que se puede actuar. La creación de un torneo toma su
+organizador de la sesión. Vincularlo con la columna de cuenta conserva los
+identificadores históricos sin convertirlos en permisos.
+[Middleware de acceso al torneo](../backend/middlewares/tournament-access.middleware.js) ·
+[Pruebas por rol y propiedad](../backend/tests/guest-access.routes.test.js).
+
+Las solicitudes e invitaciones guardan un trámite por equipo y cuenta. La
+aceptación confirma la membresía en la misma transacción. La bandeja deriva
+los avisos de esos trámites y guarda una lectura por evento y destinatario.
+La unicidad y las transacciones mantienen los datos consistentes. La bandeja
+requiere consultar las solicitudes visibles en cada carga.
+[Servicio de membresías](../backend/services/team-membership-requests.service.js) ·
+[Servicio de avisos](../backend/services/team-notifications.service.js).
+
+### Evidencia de la revisión actual
+
+El commit `2672f2b` pasó **429 pruebas** y compiló el frontend y las imágenes
+de Docker. Se verificó que Vite y la imagen de la API carguen las reglas
+compartidas. La migración `017` y la separación entre cuentas organizadoras se
+verificaron con PostgreSQL local antes del despliegue de `e62b639`. En el
+dominio público se comprobaron salud, catálogos y autenticación de **Mis
+torneos**. El [recorrido manual](development.md#pruebas-manuales-del-prototipo)
+permite repetir esas verificaciones con las cuentas de la entrega.
 
 ## Guion sugerido para la explicación grupal
 
@@ -473,7 +508,8 @@ duplicación.
 4. Abrir una prueba de cupo, duplicado o reactivación.
 5. Explicar por qué el retiro cambia el estado en lugar de borrar la fila.
 6. Explicar por qué Facade y Command se evaluaron pero no se aplicaron.
-7. Mostrar la limitación pendiente de integración con `users`.
+7. Mostrar cómo la propiedad del torneo y la capitanía se vinculan a cuentas.
+8. Abrir el módulo compartido y señalar qué regla se cambia una sola vez.
 
 ### Diagnóstico en una frase
 
@@ -511,11 +547,13 @@ auditoría de comandos.
 **¿Qué patrón utilizan para los formatos?**
 Strategy encapsula las reglas de cada formato. Las seis modalidades poseen una
 implementación concreta y un registro selecciona la correspondiente mediante
-`modality`. El siguiente paso será extenderlas para generar partidas.
+`modality`. Esa implementación valida el torneo y genera su sorteo inicial.
 
-**¿Qué cambiará al integrar usuarios?**
-Se agregarán claves foráneas mediante nuevas migraciones, asociaciones de
-Sequelize y autorización basada en el usuario obtenido del JWT.
+**¿Por qué el identificador anterior no otorga permisos de organizador?**
+
+El identificador anterior podía ingresarse a mano. La API toma la cuenta de
+la sesión y usa `organizerAccountId` para comprobar quién puede gestionar
+ese torneo.
 
 **¿Cuál es el costo del bloqueo?**
 Las operaciones sobre el mismo torneo esperan mientras la transacción está
@@ -526,9 +564,9 @@ activa. Se acepta porque prioriza no exceder el cupo.
 ### En la computadora que se presentará
 
 ```powershell
-git switch feature/tournaments-teams
-git pull --ff-only origin feature/tournaments-teams
-npm install
+git switch main
+git pull --ff-only origin main
+npm.cmd ci
 docker compose up -d postgres
 npm.cmd run db:migrate
 npm.cmd test
@@ -540,10 +578,8 @@ anteriores.
 
 ### Lista de control del grupo
 
-- [ ] Commitear y subir el frontend y este documento.
-- [ ] Confirmar que GitHub muestra `docs/decisiones-diseno.md`.
-- [ ] Confirmar que todos tienen acceso al repositorio y a la rama elegida.
-- [ ] Decidir si se presenta esta rama o si se combina con `main`.
+- [ ] Confirmar que los integrantes pueden abrir `main` y la documentación en GitHub.
+- [ ] Verificar la URL pública y las cuentas de prueba que usará el grupo.
 - [ ] Abrir Docker Desktop antes de iniciar la demostración.
 - [ ] Ejecutar migraciones y pruebas en la computadora de presentación.
 - [ ] Tener Postman preparado con los endpoints de torneos, equipos e
@@ -555,10 +591,10 @@ anteriores.
 - [ ] Cada integrante debe poder abrir una función propia y explicar por qué
       está diseñada de esa manera.
 
-## Conclusión
+## Para la evaluación
 
-El bloque de torneos, equipos e inscripciones cumple técnicamente el análisis
-pedido y posee evidencia concreta en código y pruebas. Para cumplir la consigna
-de forma verificable durante la evaluación todavía es indispensable subir este
-documento y los cambios locales del frontend, acordar la rama que se mostrará y
-comprobar el entorno de presentación.
+Abrí el código del flujo de inscripción, su migración y una prueba de cupo o
+duplicados. Mostrá el registro de [Strategy y reglas compartidas](design-patterns.md)
+para explicar el problema de duplicación que se corrigió. Usá el
+[alcance funcional](product-scope.md) para identificar qué está disponible en la
+demostración y qué sigue en desarrollo.

@@ -30,6 +30,7 @@ export async function requireSession(
   }
 
   let userId: number;
+  let sessionVersion: number;
   try {
     const payload = jwt.verify(token, secret, { algorithms: ["HS256"] });
     if (
@@ -43,15 +44,31 @@ export async function requireSession(
       return unauthorized(response);
     }
     userId = payload.idUsuario;
+    sessionVersion = payload.sessionVersion ?? 0;
+    if (!Number.isSafeInteger(sessionVersion) || sessionVersion < 0)
+      return unauthorized(response);
   } catch {
     return unauthorized(response);
   }
 
   try {
     const user = await User.findByPk(userId, {
-      attributes: ["idUsuario", "nombre", "email", "idRol"],
+      attributes: [
+        "idUsuario",
+        "nombre",
+        "email",
+        "idRol",
+        "emailVerificationPending",
+        "sessionVersion",
+      ],
     });
-    if (!user) return unauthorized(response);
+    if (
+      !user ||
+      user.emailVerificationPending ||
+      (user.sessionVersion ?? 0) !== sessionVersion
+    ) {
+      return unauthorized(response);
+    }
     response.locals.authUser = user;
   } catch {
     return response.status(500).json({

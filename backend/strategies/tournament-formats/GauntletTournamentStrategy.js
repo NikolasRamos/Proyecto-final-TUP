@@ -1,6 +1,7 @@
+import { MIN_PARTICIPANTS_BY_FORMAT } from "../../../shared/tournament-format-rules.js";
 import TournamentFormatStrategy from "./TournamentFormatStrategy.js";
 
-export const GAUNTLET_MIN_PARTICIPANTS = 2;
+export const GAUNTLET_MIN_PARTICIPANTS = MIN_PARTICIPANTS_BY_FORMAT.gauntlet;
 
 export default class GauntletTournamentStrategy extends TournamentFormatStrategy {
   constructor() {
@@ -18,5 +19,13 @@ export default class GauntletTournamentStrategy extends TournamentFormatStrategy
     }
 
     return [];
+  }
+
+  initialDraw(tournament, teamIds) {
+    const slots = [{ kind: "match", teamIds: teamIds.slice(0, 2) }];
+    if (teamIds.length > 2) {
+      slots.push({ kind: "queue", teamIds: teamIds.slice(2) });
+    }
+    return { sections: [{ title: "Primer duelo", slots }] };
   }
 }

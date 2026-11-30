@@ -6,22 +6,27 @@ evolucionar sin perder sincronización entre ambientes.
 
 ## Modelo actual
 
-```mermaid
-erDiagram
-    TOURNAMENTS ||--o{ TOURNAMENT_REGISTRATIONS : recibe
-    TEAMS ||--o{ TOURNAMENT_REGISTRATIONS : participa
-    TEAMS ||--o{ TEAM_MEMBERS : contiene
-    TOURNAMENTS ||--o{ MATCHES : programa
-    TEAMS ||--o{ MATCHES : disputa
-    MATCHES ||--o| RESULTS : registra
-    TOURNAMENTS ||--o{ STANDINGS : clasifica
-    TEAMS ||--o{ STANDINGS : ocupa
-```
+El [diagrama entidad-relación](diagrama-entidad-relacion.md) distingue las
+claves foráneas de los vínculos que verifica la aplicación.
+
+### `rol` y `usuario`
+
+`rol` tiene un `idRol` y un nombre único. `usuario` guarda `idUsuario`,
+nombre, correo único y el hash de la contraseña. `usuario.idRol` referencia a
+`rol.idRol`. La baja lógica de una cuenta usa `deletedAt`. La API comprueba
+que la cuenta siga activa y utiliza su rol vigente para autorizar operaciones.
 
 ### `tournaments`
 
 Almacena nombre, descripción, formato en la columna `modality`, cupo, fechas,
 estado y `organizer_id`. Los identificadores son enteros autoincrementales.
+
+La migración `017-link-tournament-organizer-accounts.cjs` agrega
+`organizer_account_id` y un índice para el listado Mis torneos. El servidor
+guarda ahí el ID de la cuenta autenticada al crear un torneo. Los torneos
+anteriores conservan `organizer_id` y quedan sin una cuenta vinculada, porque
+ese identificador originalmente se ingresaba manualmente. Los administradores
+pueden seguir gestionando esos torneos.
 
 La migración `012-add-groups-playoff-configuration.cjs` agrega:
 
@@ -37,9 +42,16 @@ cupo total coincida con `group_count * max_participants_per_group`.
 La migración `013-add-swiss-rounds.cjs` agrega `swiss_rounds`. La columna es
 opcional para conservar torneos Suizos anteriores, pero cuando tiene un valor la
 base exige que la modalidad sea `swiss`, que exista al menos una ronda y que no
-supere `max_participants - 1`. Este último límite evita prometer más rondas que
-rivales distintos; la lógica concreta de emparejamientos se implementará con las
-partidas.
+supere `max_participants - 1`. El emparejamiento del tablero usa ese límite
+para completar las rondas sin repetir rivales.
+
+La migración `020-add-tournament-archive.cjs` agrega `is_archived` y
+`archive_record`. El retiro administrativo conserva el estado del torneo y
+registra el motivo, la fecha y el ID de quien lo realizó.
+
+La migración `021-add-free-for-all-win-method.cjs` agrega
+`free_for_all_win_method`. La base admite `points` o `elimination` en
+Free-for-All. Un valor nulo en un torneo anterior se interpreta como eliminación.
 
 Valores actuales de `modality`:
 
@@ -55,23 +67,69 @@ anterior `group_stage` en `groups_playoff`. Se conserva el nombre de columna
 `modality` para no romper el contrato existente; en el dominio y la interfaz se
 presenta como formato del torneo.
 
+La migración `009` agrega `is_team_tournament`, `min_team_members` y
+`max_team_members`. Un torneo individual conserva ambos límites vacíos. Los
+torneos por equipos admiten límites opcionales para filas anteriores al cambio.
+
 Índices principales:
 
-- `organizer_id`;
+- `organizer_id` y `organizer_account_id`;
 - `status`.
 
-### `teams`
+### `tournament_initial_draws`
 
-Almacena nombre, descripción y `captain_id`. El capitán se incorpora también
-a `team_members` cuando se crea el equipo.
+La migración `018-create-tournament-initial-draws.cjs` incorpora un registro por
+torneo, identificado por `tournament_id`, con el formato y la distribución
+inicial en `draw` (`JSONB`) y la fecha del sorteo en `created_at`. El servidor
+lee las inscripciones activas y guarda el sorteo en la misma transacción que
+inicia el torneo. Los torneos ya iniciados al aplicar la migración conservan
+su estado y pueden carecer de sorteo.
 
-### `team_members`
+El mismo documento conserva la evolución del tablero. Los IDs apuntan a
+equipos o a inscripciones individuales del sorteo.
 
-Relaciona equipos con identificadores numéricos de usuarios.
+| Formato | Datos guardados además de la distribución inicial |
+| --- | --- |
+| Liga | `leagueResults` con marcadores por fecha y cruce. |
+| Eliminación simple y Gauntlet | `results` con el ganador, marcador y motivo de desempate cuando corresponde. |
+| Suizo | Las rondas que se habilitan, `results` y los desempates de la clasificación en `swissTieBreaks`. |
+| Grupos + Playoff | `groupResults`, `groupTieBreaks`, `playoffSections` y `results` de la llave. Las fechas de grupos se calculan a partir del sorteo. |
+| Free-for-All | `freeForAllResult` con puntajes y ganador o el orden de las eliminaciones. Incluye la revisión para detectar cambios simultáneos. |
 
-- `team_id` referencia `teams.id`.
-- La eliminación de un equipo elimina sus integrantes mediante `CASCADE`.
-- La combinación `team_id + user_id` es única.
+Las posiciones y el avance de las llaves se calculan a partir de estos
+datos. El bloqueo de la fila del torneo coordina las escrituras y el cierre.
+
+### `tournament_individual_registrations`
+
+La migración `019` registra una inscripción por combinación de torneo y
+cuenta. `tournament_id` referencia a `tournaments`. `user_id` identifica la
+cuenta que la API verifica con el sistema de autenticación. `status` distingue
+las inscripciones activas (`registered`) de los retiros (`withdrawn`). La API
+bloquea la fila del torneo al cambiar la inscripción o iniciar el sorteo para
+mantener el cupo y la lista sorteada consistentes.
+
+### `teams` y `team_members`
+
+`teams` almacena el nombre, la descripción y el `captain_id` histórico.
+La migración `014` agrega `captain_account_id` para identificar la cuenta que
+puede actuar como capitán. Un administrador puede vincular capitanes desde el
+detalle de los equipos de demostración.
+
+`team_members.team_id` tiene una clave foránea con borrado en cascada. La
+combinación `team_id + user_id` es única. Desde la migración `015`,
+`account_linked` distingue las membresías verificadas de las filas históricas.
+**Mis equipos** solo devuelve membresías vinculadas a la cuenta autenticada.
+
+### `team_membership_requests` y `team_notification_reads`
+
+La migración `015` guarda solicitudes e invitaciones en
+`team_membership_requests` con equipo, cuenta, iniciador, tipo y estado. Su
+índice único parcial permite un solo trámite `pending` por equipo y cuenta.
+La aceptación actualiza el trámite y vincula la membresía en una transacción.
+
+La migración `016` guarda lecturas en `team_notification_reads`. La clave
+compuesta combina `request_id`, `user_id` y `event`. Los avisos se calculan
+desde los trámites visibles. La tabla registra qué cuenta leyó cada evento.
 
 ### `tournament_registrations`
 
@@ -82,7 +140,18 @@ Relaciona torneos y equipos con estado `registered` o `withdrawn`.
 - Ambas claves usan `ON DELETE RESTRICT` para conservar el historial.
 - La combinación `tournament_id + team_id` es única.
 
+### `tournament_registration_members`
+
+La migración `010` guarda el plantel elegido para una inscripción. Cada fila
+referencia a `tournament_registrations.id` con borrado en cascada y el par
+`registration_id + user_id` es único. Reactivar una inscripción reemplaza el
+plantel anterior.
+
 ### `matches`
+
+Las tablas `matches`, `results` y `standings` siguen en el esquema de una
+implementación anterior. El tablero actual persiste sus datos en
+`tournament_initial_draws`.
 
 Almacena los partidos programados para un torneo, los equipos local y
 visitante, la ronda, la fecha y su estado.
@@ -107,26 +176,18 @@ victorias, empates, derrotas, goles, diferencia y puntos.
 - `team_id` referencia `teams.id`.
 - La combinación `tournament_id + team_id` es única.
 
-## Integración pendiente con usuarios
+## Identificadores y cuentas de usuario
 
-`tournaments.organizer_id`, `teams.captain_id` y
-`team_members.user_id` ya almacenan enteros positivos, pero todavía no poseen claves
-foráneas hacia `users.id`.
-
-Cuando la tabla `users` esté disponible se deben crear migraciones nuevas para:
-
-- agregar las claves foráneas;
-- utilizar `ON UPDATE CASCADE`;
-- utilizar `ON DELETE RESTRICT` donde exista información histórica;
-- agregar las asociaciones de Sequelize;
-- devolver datos públicos del usuario en lugar de solamente su identificador.
-
-Las migraciones existentes no deben modificarse para incorporar esta relación.
+La tabla `usuario` identifica cada cuenta con `idUsuario`. Los identificadores
+del prototipo (`tournaments.organizer_id`, `teams.captain_id` y
+`team_members.user_id`) pueden contener datos anteriores a la autenticación.
+Los permisos de propiedad de torneos y capitanía se comprueban con
+`organizer_account_id` y `captain_account_id`, respectivamente.
 
 ## Identificadores simplificados del prototipo
 
 Las entidades del bloque utilizan `INTEGER` autoincremental para facilitar las
-pruebas, las URLs y la integración con `users.idUsuario`. El tipo se encuentra
+pruebas, las URLs y la integración con `usuario.idUsuario`. El tipo se encuentra
 centralizado en el schema `backend/schemas/id.schema.js` y en el tipo
 `frontend/src/types/id.ts`, por lo que el resto del código trata cada ID como
 un valor opaco.
@@ -218,25 +279,18 @@ Aplicar migraciones:
 npm run db:migrate
 ```
 
-Ejecutar el seeder de demostración:
+Para cargar torneos, equipos, integrantes de demostración y roles en una base
+nueva, usar:
 
 ```bash
-npm run db:seed
+npm run db:seed:demo
 ```
 
-El archivo `backend/seeders/001-demo-data.cjs` carga 6 torneos, 16 equipos,
-96 integrantes y sus inscripciones. `SequelizeData` registra su ejecución, por
-lo que repetir el comando no duplica registros.
-
-Retirar solamente los datos creados por los seeders:
-
-```bash
-npm run db:seed:undo
-```
-
-Los IDs de usuario son temporales y no tienen clave foránea hasta integrar el
-módulo de autenticación. Los registros manuales no forman parte del `down` del
-seeder.
+En local, `npm run db:seed` también crea cuatro cuentas ficticias. Sequelize
+registra las ejecuciones en `SequelizeData`. Los datos históricos de ejemplo
+conservan sus IDs y se vinculan a cuentas mediante las operaciones descritas
+arriba. Para operar sobre una base administrada, ver la
+[guía de despliegue](deployment-vercel.md).
 
 Detener PostgreSQL conservando los datos:
 
@@ -247,15 +301,8 @@ docker compose down
 El volumen `postgres_data` mantiene la información entre reinicios. Eliminar
 el volumen borra los datos locales y solo debe hacerse de manera intencional.
 
-Como las migraciones iniciales se renombraron de marcas temporales a la
-secuencia `001` a `005`, las bases locales anteriores deben reconstruirse una
-sola vez. Este procedimiento está permitido únicamente mientras contengan
-datos de prueba:
-
-```bash
-docker compose down -v
-npm run docker:up
-```
+Si una base de prueba registra los nombres históricos, seguir el procedimiento
+para bases descartables de la [guía de desarrollo](development.md#docker-y-base-de-datos).
 
 ## Reglas para cambios del esquema
 

@@ -1,7 +1,7 @@
 # Colección de Postman
 
-Esta carpeta contiene una copia versionada y entregable de las peticiones de la
-API. No contiene contraseñas, tokens ni otros secretos.
+La colección entregable cubre la API de TorneX e incluye ejemplos para los seis
+formatos. El JSON versionado deja vacíos los tokens y las contraseñas.
 
 ## Archivos
 
@@ -11,29 +11,42 @@ API. No contiene contraseñas, tokens ni otros secretos.
 
 ## Importar en Postman
 
-1. Abrir Postman y seleccionar **Import**.
-2. Seleccionar los dos archivos JSON de esta carpeta.
-3. Elegir el ambiente **Local - Gestión de torneos**.
-4. Abrir la colección **Gestión de torneos - API**.
-5. Ejecutar primero `01 - Salud > Comprobar API`.
+1. Abrí **Import** y seleccioná [la colección JSON v2.1](Gestion-Torneos.postman_collection.json).
+2. Para iniciar sesión y usar las peticiones protegidas, importá también el
+   [ambiente local](Local.postman_environment.json) y seleccionalo en Postman.
+3. Abrí **Gestión de torneos - API** y ejecutá **01 - Salud → Comprobar API**.
+4. Probá el listado de torneos o el de equipos para verificar la consulta a PostgreSQL.
 
-Si la API está iniciada, la comprobación debe responder `200 OK`.
+Sin un ambiente seleccionado, las consultas públicas usan el `baseUrl` de
+la colección. Para probar Vercel, duplicá el ambiente local, cambiá `baseUrl` a
+`https://proyecto-final-tup.vercel.app` e iniciá sesión con cuentas de ese entorno.
+La variable debe contener el dominio y omitir el sufijo `/api`.
+[Guía de verificación](../docs/deployment-vercel.md#8-desplegar-y-validar).
 
 ## Variables utilizadas
 
-| Variable       | Uso                                                    |
-| -------------- | ------------------------------------------------------ |
-| `baseUrl`      | Dirección de la API local                              |
-| `tournamentId` | Torneo utilizado en consultas, cambios e inscripciones |
-| `teamId`       | Equipo utilizado en consultas y operaciones            |
-| `organizerId`  | Usuario organizador al crear un torneo                 |
-| `captainId`    | Usuario capitán al crear un equipo                     |
-| `userId`       | Usuario utilizado para agregar o retirar integrantes   |
+| Variable              | Uso                                                                         |
+| --------------------- | --------------------------------------------------------------------------- |
+| `baseUrl`             | Dominio de la API. El ambiente seleccionado tiene prioridad. |
+| `tournamentId`        | Torneo utilizado en consultas, cambios e inscripciones                      |
+| `teamId`              | Equipo utilizado en consultas y operaciones                                 |
+| `captainId`           | ID del capitán al crear o vincular un equipo y al preparar un plantel |
+| `userId`              | Usuario utilizado para agregar o retirar integrantes                        |
+| `teamActorToken`      | Token de la cuenta que pide ingreso, invita, responde o consulta sus avisos |
+| `membershipRequestId` | ID del trámite o `requestId` del aviso que querés marcar como leído         |
+| `accountId`, `roleId` | Cuenta o rol que se quiere consultar o administrar. |
+| `authRecaptchaToken` | Token nuevo de Google para una solicitud de login, registro o envío de enlace. |
+| `authVerificationToken`, `authPasswordResetToken` | Valor `token` del enlace de cada correo recibido. |
+| `authNewPassword` | Contraseña nueva para completar la recuperación. |
+| `organizerRequestId`, `organizerRequestDecision` | Solicitud de organizador y decisión administrativa (`accepted` o `rejected`). |
+| `groupIndex`, `roundIndex`, `matchIndex` | Posiciones numeradas desde cero. Usá el sorteo para elegirlas. |
+| `entrantAId`, `entrantBId`, `entrantCId`, `winnerId` | IDs del sorteo. En torneos individuales son IDs de inscripción. |
+| `freeForAllRevision` | Revisión de Free-for-All. Se actualiza al ver el sorteo o guardar un resultado. |
 
-Las peticiones **Crear torneo** y **Crear equipo** guardan automáticamente los
-identificadores devueltos por la API en `tournamentId` y `teamId`. Los demás
-identificadores se pueden cambiar desde la pestaña **Variables** de la
-colección.
+Las peticiones de creación guardan `tournamentId` y `teamId` según la
+respuesta. Completá los demás identificadores en **Variables** de la colección
+con datos del ambiente que estás probando. Los campos numéricos se insertan
+sin comillas.
 
 ## Pruebas de autenticación y roles
 
@@ -46,7 +59,8 @@ explica cómo habilitar la primera cuenta administradora.
 
 Ejecutar **06 - Autenticación y roles** en este orden:
 
-1. Registrar participante y obtener su ID (`201`).
+1. Registrar participante y obtener su ID (`201`). Si la respuesta incluye
+   `requiresEmailVerification: true`, confirmá el correo antes del paso 2.
 2. Iniciar sesión como participante y guardar su token (`200`).
 3. Consultar la sesión del participante (`200`).
 4. Intentar asignar el rol de organizador con ese token (`403`).
@@ -62,6 +76,48 @@ Para probar la creación de un equipo propio, después de iniciar sesión con un
 cuenta participante ejecutá **03 - Equipos → Crear mi equipo como participante**
 mientras esa cuenta siga teniendo ese rol.
 
+### Verificar correo y recuperar contraseña
+
+En **06 - Autenticación y roles → Verificación de correo y recuperación** están
+las cuatro peticiones. Usá un correo de prueba al que tengas acceso y el ambiente
+donde está configurado Resend. Si registraste la cuenta recién, aprovechá el
+primer correo. El reenvío tiene una espera de un minuto por cuenta.
+
+Para confirmar o restablecer, copiá el valor que sigue a `#token=` en el enlace
+recibido, sin la URL completa, y guardalo en la variable del ambiente
+correspondiente. Usá `authPassword` para confirmar el registro y
+`authNewPassword` al restablecer. Después de cambiarla, usá la clave nueva en
+`authPassword` para volver a iniciar sesión.
+
+Con reCAPTCHA activo, los formularios web sirven para generar el desafío de
+registro, inicio de sesión y envío de enlaces. Si ya tenés un token válido para
+una petición de Postman, cargalo en `authRecaptchaToken` y reemplazalo en cada
+envío. Para probar estas rutas directamente con Postman sin resolver desafíos,
+usá un entorno local con ambas variables de reCAPTCHA vacías.
+
+### Solicitar el rol de organizador
+
+En **10 - Administración de usuarios y roles → Solicitudes de organizador**,
+consultá y enviá un pedido con `authParticipantToken`. Guardado el
+`organizerRequestId`, listá los pedidos pendientes y respondelo con
+`authAdminToken`. Usá una cuenta que todavía tenga el rol participante.
+
+## Probar propiedad de torneos y membresías
+
+Para **Mis torneos**, completá `authOrganizerEmail` y `authOrganizerPassword`
+y ejecutá **Iniciar sesión como organizador**. La petición usa
+`authOrganizerToken`. Las acciones de gestión vienen preparadas con
+`authAdminToken`. Para probar propiedad, usá `authOrganizerToken` al crear y
+gestionar un torneo propio. Una segunda cuenta organizadora puede consultarlo
+si está abierto o en curso.
+
+En **07 - Solicitudes e invitaciones**, usá `teamActorToken` para cambiar de
+cuenta entre cada acción. Por ejemplo, enviá un pedido como participante,
+revisá el `membershipRequestId` guardado y respondé como capitán del equipo.
+Para probar el flujo inverso, invitá como capitán y respondé como la cuenta
+invitada. En **08 - Notificaciones**, usá el token de la cuenta que recibió el
+aviso y tomá el identificador de su campo `requestId`.
+
 ## Orden recomendado para una demostración
 
 Las búsquedas de torneos vigentes y equipos se pueden ejecutar como invitado.
@@ -70,7 +126,7 @@ Las solicitudes de gestión usan `authAdminToken`. Para obtener el token, ejecut
 cuenta administradora del ambiente seleccionado.
 
 1. Comprobar la API.
-2. Crear un torneo.
+2. Crear un torneo de Liga para equipos.
 3. Consultar el torneo creado.
 4. Crear un equipo.
 5. Consultar el equipo y sus integrantes.
@@ -78,7 +134,22 @@ cuenta administradora del ambiente seleccionado.
 7. Cambiar el torneo de `draft` a `open`.
 8. Inscribir el equipo en el torneo seleccionando `captainId` y `userId` como
    integrantes del plantel.
-9. Listar los equipos inscritos.
+9. Listar los equipos inscritos y descargar el PDF.
+
+### Probar partidas y resultados
+
+1. En **02 - Torneos**, elegí un ejemplo de creación según el formato. Los
+   ejemplos de esa subcarpeta crean torneos individuales. **Crear torneo de
+   Liga** prepara un torneo por equipos.
+2. Abrí las inscripciones y completá el mínimo con equipos y planteles o con
+   cuentas participantes distintas desde **05 - Inscripciones**.
+3. Ejecutá **Iniciar y sortear** y después **09 - Partidas y resultados →
+   Ver sorteo y resultados**. Tomá de ahí los IDs y las posiciones del cruce.
+4. Usá las peticiones que correspondan al formato. Para Grupos + Playoff,
+   completá todos los grupos antes de generar la llave. En Free-for-All,
+   elegí los ejemplos del método con que se creó el torneo.
+5. Volvé a consultar el sorteo y ejecutá **Finalizar torneo** cuando estén
+   resueltas las rondas o la final correspondiente.
 
 No conviene ejecutar toda la colección como si fuera una única prueba: algunas
 operaciones son alternativas entre sí. Por ejemplo, un torneo abierto ya no se
@@ -94,6 +165,5 @@ Cuando se agregue o modifique un endpoint:
 4. actualizar `docs/api.md` si cambió el contrato público;
 5. comprobar que no se hayan exportado secretos.
 
-Para la entrega se pueden compartir esta carpeta completa o importar la
-colección en el espacio de trabajo del grupo y publicar su documentación desde
-Postman.
+Para la entrega, compartí el JSON de la colección. El ambiente local es
+opcional y sirve como plantilla para que cada persona cargue sus credenciales.

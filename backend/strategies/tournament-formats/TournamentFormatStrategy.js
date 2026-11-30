@@ -12,4 +12,10 @@ export default class TournamentFormatStrategy {
   validate() {
     throw new Error("La estrategia debe implementar validate(tournament)");
   }
+
+  initialDraw() {
+    throw new Error(
+      "La estrategia debe implementar initialDraw(tournament, teamIds)",
+    );
+  }
 }

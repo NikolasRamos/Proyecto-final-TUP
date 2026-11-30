@@ -143,10 +143,6 @@ export default function TeamsPage() {
 
   return (
     <main className="app-shell list-page">
-      <Link className="back-link" to="/">
-        ← Volver al panel
-      </Link>
-
       <header className="list-page-header">
         <div>
           <span className="eyebrow">Participantes</span>

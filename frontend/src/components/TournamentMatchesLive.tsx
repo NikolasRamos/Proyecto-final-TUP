@@ -1,0 +1,268 @@
+import { useState } from "react";
+
+import type { ScoredMatchDecision } from "../../../shared/scored-match.ts";
+import { ApiError } from "../api/client";
+import {
+  generateGroupPlayoff,
+  updateFreeForAllResult,
+  updateGroupResult,
+  updateTournamentMatchResult,
+  updateLeagueResult,
+  updateSwissTieBreak,
+} from "../api/matches.api";
+import { updateTournamentStatus } from "../api/tournaments.api";
+import { useAuthSession } from "../auth/auth-session";
+import { useTournamentDraw } from "../hooks/useTournamentDraw";
+import {
+  TOURNAMENT_MODALITY_LABELS,
+  type Tournament,
+} from "../types/tournament";
+import ScoredMatchDialog, {
+  type ScoredMatchError,
+  type ScoredMatchSelection,
+} from "./ScoredMatchDialog";
+import TournamentMatchBoard from "./TournamentMatchBoard";
+
+function InitialDrawView({
+  tournament,
+  token,
+  managerToken,
+  onTournamentUpdated,
+}: {
+  tournament: Tournament;
+  token?: string;
+  managerToken?: string;
+  onTournamentUpdated: (tournament: Tournament) => void;
+}) {
+  const { id } = tournament;
+  const scoredFormat =
+    tournament.modality === "single_elimination" ||
+    tournament.modality === "swiss" ||
+    tournament.modality === "groups_playoff" ||
+    tournament.modality === "gauntlet";
+  const { state, reload, replaceDraw } = useTournamentDraw(id, token);
+  const [selection, setSelection] = useState<ScoredMatchSelection | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [resultError, setResultError] = useState<ScoredMatchError | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function confirmResult(decision: ScoredMatchDecision) {
+    if (!selection || !managerToken || saving) return;
+    setSaving(true);
+    setResultError(null);
+    try {
+      const { data } = await updateTournamentMatchResult(
+        id,
+        decision,
+        managerToken,
+      );
+      replaceDraw(data);
+      setNotice(
+        decision.winnerId === null
+          ? "Resultado deshecho."
+          : "Ganador guardado.",
+      );
+      setSelection(null);
+    } catch (error) {
+      setResultError({
+        message:
+          error instanceof ApiError
+            ? error.message
+            : "No se pudo guardar el resultado. Volvé a intentar.",
+        refresh: error instanceof ApiError && error.status === 409,
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function finishTournament() {
+    if (!managerToken) return;
+    const { data } = await updateTournamentStatus(id, "finished", managerToken);
+    setNotice(null);
+    onTournamentUpdated(data);
+  }
+
+  if (state.status === "loading") return <p role="status">Cargando sorteo…</p>;
+  if (state.status === "error") {
+    return (
+      <>
+        <p className="feedback-message feedback-error" role="alert">
+          {state.message}
+        </p>
+        <button className="secondary-button" type="button" onClick={reload}>
+          Reintentar
+        </button>
+      </>
+    );
+  }
+
+  if (!state.draw) return <p>Este torneo no tiene un sorteo guardado.</p>;
+
+  return (
+    <>
+      {notice && (
+        <p className="feedback-message feedback-success" role="status">
+          {notice}
+        </p>
+      )}
+      <div className="match-visual">
+        <TournamentMatchBoard
+          draw={state.draw}
+          settings={tournament}
+          onDecision={
+            managerToken && scoredFormat
+              ? (choice) => {
+                  setResultError(null);
+                  setNotice(null);
+                  setSelection(choice);
+                }
+              : undefined
+          }
+          scoredFinish={
+            managerToken && scoredFormat
+              ? { onFinish: finishTournament, onRefresh: reload }
+              : undefined
+          }
+          swissTieBreakActions={
+            managerToken && tournament.modality === "swiss"
+              ? {
+                  async save(decision) {
+                    const { data } = await updateSwissTieBreak(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  refresh: reload,
+                }
+              : undefined
+          }
+          leagueActions={
+            managerToken && tournament.modality === "league"
+              ? {
+                  async saveResult(decision) {
+                    const { data } = await updateLeagueResult(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  finish: finishTournament,
+                  refresh: reload,
+                }
+              : undefined
+          }
+          groupActions={
+            managerToken && tournament.modality === "groups_playoff"
+              ? {
+                  async saveResult(decision) {
+                    const { data } = await updateGroupResult(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  async generatePlayoff(decision) {
+                    const { data } = await generateGroupPlayoff(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  refresh: reload,
+                }
+              : undefined
+          }
+          freeForAllActions={
+            managerToken && tournament.modality === "free_for_all"
+              ? {
+                  async save(decision) {
+                    const { data } = await updateFreeForAllResult(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  finish: finishTournament,
+                  refresh: reload,
+                }
+              : undefined
+          }
+        />
+      </div>
+      {selection && (
+        <ScoredMatchDialog
+          selection={selection}
+          saving={saving}
+          error={resultError}
+          onCancel={() => setSelection(null)}
+          onConfirm={(decision) => void confirmResult(decision)}
+          onRefresh={() => {
+            setSelection(null);
+            reload();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+export default function TournamentMatchesLive({
+  tournament,
+  token,
+  onTournamentUpdated,
+}: {
+  tournament: Tournament;
+  token?: string;
+  onTournamentUpdated: (tournament: Tournament) => void;
+}) {
+  const { id, modality, status } = tournament;
+  const { session } = useAuthSession();
+  const managerToken =
+    status === "in_progress" &&
+    (modality === "single_elimination" ||
+      modality === "league" ||
+      modality === "swiss" ||
+      modality === "groups_playoff" ||
+      modality === "free_for_all" ||
+      modality === "gauntlet") &&
+    session.status === "signedIn" &&
+    (session.user.role === "administrador" ||
+      (session.user.role === "organizador" &&
+        session.user.idUsuario === tournament.organizerAccountId))
+      ? session.token
+      : undefined;
+  const hasStarted = status !== "draft" && status !== "open";
+  return (
+    <section
+      className="detail-card registrations-card match-board"
+      aria-label="Partidas"
+    >
+      <div className="match-heading">
+        <div>
+          <h2>Partidas</h2>
+          <span className="match-tag match-tag-accent">
+            {TOURNAMENT_MODALITY_LABELS[modality]}
+          </span>
+        </div>
+      </div>
+      {hasStarted ? (
+        <InitialDrawView
+          key={id}
+          tournament={tournament}
+          token={token}
+          managerToken={managerToken}
+          onTournamentUpdated={onTournamentUpdated}
+        />
+      ) : (
+        <p>El sorteo se realiza al iniciar el torneo.</p>
+      )}
+    </section>
+  );
+}

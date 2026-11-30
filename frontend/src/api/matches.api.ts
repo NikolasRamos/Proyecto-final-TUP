@@ -1,0 +1,134 @@
+import type {
+  FreeForAllDecision,
+  FreeForAllResult,
+} from "../../../shared/free-for-all.ts";
+import type {
+  ScoredMatchDecision,
+  ScoredMatchResult,
+} from "../../../shared/scored-match.ts";
+import type {
+  LeagueResult,
+  LeagueResultDecision,
+  FixtureSection,
+} from "../../../shared/league-results.ts";
+import type {
+  GroupMatchDecision,
+  GroupMatchResult,
+  GroupTieBreak,
+  PlayoffDecision,
+} from "../../../shared/groups-playoff.ts";
+import type {
+  SwissTieBreak,
+  SwissTieBreakDecision,
+} from "../../../shared/swiss-standings.ts";
+import type { TournamentModality } from "../types/tournament";
+import { apiGet, apiPatch } from "./client";
+
+type DrawEntrant = { id: number; name: string };
+type DrawSlot = { kind: "match" | "bye" | "group" | "queue" };
+type DrawSection<TSlot extends DrawSlot> = { title: string; slots: TSlot[] };
+
+export type TournamentInitialDraw = {
+  format: TournamentModality;
+  createdAt: string;
+  results?: ScoredMatchResult[];
+  leagueResults?: LeagueResult[];
+  groupFixtures?: FixtureSection[][];
+  groupResults?: GroupMatchResult[];
+  groupTieBreaks?: GroupTieBreak[];
+  playoffSections?: FixtureSection[];
+  swissTieBreaks?: SwissTieBreak[];
+  freeForAllResult?: FreeForAllResult;
+} & (
+  | {
+      teams: DrawEntrant[];
+      sections: DrawSection<DrawSlot & { teamIds: number[] }>[];
+    }
+  | {
+      participants: DrawEntrant[];
+      sections: DrawSection<DrawSlot & { participantIds: number[] }>[];
+    }
+);
+
+export function getTournamentInitialDraw(
+  tournamentId: number,
+  token?: string,
+  signal?: AbortSignal,
+) {
+  return apiGet<{ data: TournamentInitialDraw | null }>(
+    `/api/tournaments/${tournamentId}/draw`,
+    { token, signal },
+  );
+}
+
+export function updateFreeForAllResult(
+  tournamentId: number,
+  decision: FreeForAllDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, FreeForAllDecision>(
+    `/api/tournaments/${tournamentId}/draw/free-for-all-result`,
+    decision,
+    token,
+  );
+}
+
+export function updateTournamentMatchResult(
+  tournamentId: number,
+  decision: ScoredMatchDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, ScoredMatchDecision>(
+    `/api/tournaments/${tournamentId}/draw/results`,
+    decision,
+    token,
+  );
+}
+
+export function updateLeagueResult(
+  tournamentId: number,
+  decision: LeagueResultDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, LeagueResultDecision>(
+    `/api/tournaments/${tournamentId}/draw/league-results`,
+    decision,
+    token,
+  );
+}
+
+export function updateSwissTieBreak(
+  tournamentId: number,
+  decision: SwissTieBreakDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, SwissTieBreakDecision>(
+    `/api/tournaments/${tournamentId}/draw/swiss-tie-breaks`,
+    decision,
+    token,
+  );
+}
+
+export function updateGroupResult(
+  tournamentId: number,
+  decision: GroupMatchDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, GroupMatchDecision>(
+    `/api/tournaments/${tournamentId}/draw/group-results`,
+    decision,
+    token,
+  );
+}
+
+export function generateGroupPlayoff(
+  tournamentId: number,
+  decision: PlayoffDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, PlayoffDecision>(
+    `/api/tournaments/${tournamentId}/draw/playoff`,
+    decision,
+    token,
+  );
+}

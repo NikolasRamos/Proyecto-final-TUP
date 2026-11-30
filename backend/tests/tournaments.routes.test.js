@@ -1,19 +1,37 @@
 import { nextTestId } from "./test-id.js";
 
 import { useAuthenticatedRequests } from "./authenticated-request.js";
+import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import app from "../app.js";
+import Role from "../models/role.js";
+import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
+import { setLeagueResult } from "../services/league-results.service.js";
+import { setSwissTieBreak } from "../services/swiss-tie-breaks.service.js";
 import {
   createTournament,
   deleteTournament,
   getTournamentById,
   listTournaments,
   updateTournament,
+  updateTournamentArchive,
   updateTournamentStatus,
 } from "../services/tournaments.service.js";
 
-const authenticatedRequest = useAuthenticatedRequests(app);
+const authenticatedRequest = useAuthenticatedRequests(app, "administrador");
+
+vi.mock("../services/tournament-match-results.service.js", () => ({
+  setTournamentMatchResult: vi.fn(),
+}));
+
+vi.mock("../services/league-results.service.js", () => ({
+  setLeagueResult: vi.fn(),
+}));
+
+vi.mock("../services/swiss-tie-breaks.service.js", () => ({
+  setSwissTieBreak: vi.fn(),
+}));
 
 vi.mock("../services/tournaments.service.js", () => ({
   createTournament: vi.fn(),
@@ -21,6 +39,7 @@ vi.mock("../services/tournaments.service.js", () => ({
   getTournamentById: vi.fn(),
   listTournaments: vi.fn(),
   updateTournament: vi.fn(),
+  updateTournamentArchive: vi.fn(),
   updateTournamentStatus: vi.fn(),
 }));
 
@@ -35,7 +54,6 @@ const validPayload = {
   registrationDeadline: "2026-11-01",
   startDate: "2026-11-05",
   endDate: "2026-12-10",
-  organizerId: nextTestId(),
 };
 
 describe("GET /api/tournaments", () => {
@@ -176,6 +194,7 @@ describe("GET /api/tournaments/:id", () => {
     expect(response.body).toEqual({ data: tournament });
     expect(getTournamentById).toHaveBeenCalledWith(tournamentId, {
       publicOnly: false,
+      includeArchived: true,
     });
   });
 
@@ -225,30 +244,42 @@ describe("POST /api/tournaments", () => {
     vi.clearAllMocks();
   });
 
-  it("crea un torneo valido", async () => {
+  it("crea un torneo con la cuenta de sesión aunque se envíen otros IDs", async () => {
     const createdTournament = {
       id: nextTestId(),
       ...validPayload,
+      organizerId: 1,
+      organizerAccountId: 1,
       status: "draft",
     };
     createTournament.mockResolvedValue(createdTournament);
 
     const response = await authenticatedRequest()
       .post("/api/tournaments")
-      .send(validPayload);
+      .send({ ...validPayload, organizerId: 90, organizerAccountId: 91 });
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
       message: "Torneo creado correctamente",
       data: createdTournament,
     });
-    expect(createTournament).toHaveBeenCalledWith(validPayload);
+    expect(createTournament).toHaveBeenCalledWith({
+      ...validPayload,
+      organizerId: 1,
+      organizerAccountId: 1,
+    });
   });
 
   it.each(["league", "single_elimination", "free_for_all", "gauntlet"])(
     "acepta el formato %s",
     async (modality) => {
-      const payload = { ...validPayload, modality };
+      const payload = {
+        ...validPayload,
+        modality,
+        ...(modality === "free_for_all"
+          ? { freeForAllWinMethod: "points" }
+          : {}),
+      };
       const createdTournament = {
         id: nextTestId(),
         ...payload,
@@ -261,7 +292,11 @@ describe("POST /api/tournaments", () => {
         .send(payload);
 
       expect(response.status).toBe(201);
-      expect(createTournament).toHaveBeenCalledWith(payload);
+      expect(createTournament).toHaveBeenCalledWith({
+        ...payload,
+        organizerId: 1,
+        organizerAccountId: 1,
+      });
     },
   );
 
@@ -285,7 +320,11 @@ describe("POST /api/tournaments", () => {
       .send(payload);
 
     expect(response.status).toBe(201);
-    expect(createTournament).toHaveBeenCalledWith(payload);
+    expect(createTournament).toHaveBeenCalledWith({
+      ...payload,
+      organizerId: 1,
+      organizerAccountId: 1,
+    });
   });
 
   it("rechaza Grupos + Playoff sin su configuracion", async () => {
@@ -344,7 +383,11 @@ describe("POST /api/tournaments", () => {
       .send(payload);
 
     expect(response.status).toBe(201);
-    expect(createTournament).toHaveBeenCalledWith(payload);
+    expect(createTournament).toHaveBeenCalledWith({
+      ...payload,
+      organizerId: 1,
+      organizerAccountId: 1,
+    });
   });
 
   it("rechaza un torneo Suizo sin cantidad de rondas", async () => {
@@ -442,6 +485,19 @@ describe("POST /api/tournaments", () => {
     expect(createTournament).not.toHaveBeenCalled();
   });
 
+  it("exige el método de victoria al crear un Free-for-All", async () => {
+    const response = await authenticatedRequest()
+      .post("/api/tournaments")
+      .send({ ...validPayload, modality: "free_for_all" });
+    expect(response.status).toBe(400);
+    expect(response.body.errors).toContainEqual(
+      expect.objectContaining({
+        field: "freeForAllWinMethod",
+      }),
+    );
+    expect(createTournament).not.toHaveBeenCalled();
+  });
+
   it("acepta el minimo definido por la estrategia de Gauntlet", async () => {
     const payload = {
       ...validPayload,
@@ -459,7 +515,11 @@ describe("POST /api/tournaments", () => {
       .send(payload);
 
     expect(response.status).toBe(201);
-    expect(createTournament).toHaveBeenCalledWith(payload);
+    expect(createTournament).toHaveBeenCalledWith({
+      ...payload,
+      organizerId: 1,
+      organizerAccountId: 1,
+    });
   });
 
   it("crea un torneo individual sin limites de equipo", async () => {
@@ -481,7 +541,11 @@ describe("POST /api/tournaments", () => {
       .send(individualPayload);
 
     expect(response.status).toBe(201);
-    expect(createTournament).toHaveBeenCalledWith(individualPayload);
+    expect(createTournament).toHaveBeenCalledWith({
+      ...individualPayload,
+      organizerId: 1,
+      organizerAccountId: 1,
+    });
   });
 
   it("rechaza un torneo individual con limites de equipo", async () => {
@@ -599,7 +663,7 @@ describe("PUT /api/tournaments/:id", () => {
     const updatedTournament = {
       id: tournamentId,
       ...updatePayload,
-      organizerId: validPayload.organizerId,
+      organizerId: 1,
       status: "draft",
     };
     updateTournament.mockResolvedValue({
@@ -675,7 +739,7 @@ describe("PUT /api/tournaments/:id", () => {
     const updatedTournament = {
       id: tournamentId,
       ...legacyPayload,
-      organizerId: validPayload.organizerId,
+      organizerId: 1,
       status: "open",
     };
     updateTournament.mockResolvedValue({
@@ -704,7 +768,7 @@ describe("PUT /api/tournaments/:id", () => {
     const updatedTournament = {
       id: tournamentId,
       ...legacyPayload,
-      organizerId: validPayload.organizerId,
+      organizerId: 1,
       status: "open",
     };
     updateTournament.mockResolvedValue({
@@ -731,7 +795,7 @@ describe("PUT /api/tournaments/:id", () => {
     const updatedTournament = {
       id: tournamentId,
       ...legacyPayload,
-      organizerId: validPayload.organizerId,
+      organizerId: 1,
       status: "open",
     };
     updateTournament.mockResolvedValue({
@@ -868,6 +932,181 @@ describe("PATCH /api/tournaments/:id/status", () => {
     expect(response.status).toBe(500);
     expect(response.body).toEqual({
       message: "No se pudo actualizar el estado del torneo",
+    });
+  });
+});
+
+describe("PATCH /api/tournaments/:id/draw/results", () => {
+  const match = {
+    roundIndex: 0,
+    matchIndex: 0,
+    entrantIds: [21, 22],
+    expectedWinnerId: null,
+    winnerId: 21,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("exige puntajes enteros no negativos al registrar un ganador nuevo", async () => {
+    for (const payload of [
+      match,
+      { ...match, score: [-1, 0] },
+      { ...match, score: [1.5, 0] },
+    ]) {
+      const response = await authenticatedRequest()
+        .patch("/api/tournaments/101/draw/results")
+        .send(payload);
+      expect(response.status).toBe(400);
+    }
+    expect(setTournamentMatchResult).not.toHaveBeenCalled();
+  });
+
+  it("normaliza el motivo de un desempate", async () => {
+    setTournamentMatchResult.mockResolvedValue({
+      outcome: "updated",
+      data: {},
+    });
+    const response = await authenticatedRequest()
+      .patch("/api/tournaments/101/draw/results")
+      .send({
+        ...match,
+        score: [0, 0],
+        tieBreakReason: "  Ganó en penales.  ",
+      });
+    expect(response.status).toBe(200);
+    expect(setTournamentMatchResult).toHaveBeenCalledWith(101, {
+      ...match,
+      score: [0, 0],
+      tieBreakReason: "Ganó en penales.",
+    });
+  });
+});
+
+describe("PATCH /api/tournaments/:id/draw/league-results", () => {
+  const decision = {
+    roundIndex: 0,
+    matchIndex: 1,
+    score: [0, 0],
+    expectedScore: null,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("requiere una sesión para cargar marcadores", async () => {
+    const response = await request(app)
+      .patch("/api/tournaments/101/draw/league-results")
+      .send(decision);
+    expect(response.status).toBe(401);
+    expect(setLeagueResult).not.toHaveBeenCalled();
+  });
+
+  it("acepta un empate sin tantos y rechaza marcadores negativos", async () => {
+    const data = { format: "league", leagueResults: [decision] };
+    setLeagueResult.mockResolvedValue({ outcome: "updated", data });
+
+    const invalid = await authenticatedRequest()
+      .patch("/api/tournaments/101/draw/league-results")
+      .send({ ...decision, score: [-1, 0] });
+    expect(invalid.status).toBe(400);
+    expect(setLeagueResult).not.toHaveBeenCalled();
+
+    const saved = await authenticatedRequest()
+      .patch("/api/tournaments/101/draw/league-results")
+      .send(decision);
+    expect(saved.status).toBe(200);
+    expect(saved.body.data).toEqual(data);
+    expect(setLeagueResult).toHaveBeenCalledWith(101, decision);
+  });
+});
+
+describe("PATCH /api/tournaments/:id/draw/swiss-tie-breaks", () => {
+  it("requiere una sesión autorizada y una justificación para cambiar el orden", async () => {
+    const path = "/api/tournaments/101/draw/swiss-tie-breaks";
+    const decision = {
+      entrantIds: [1, 3],
+      points: 1,
+      scoredPoints: 5,
+      expected: null,
+      tieBreak: { order: [3, 1], reason: " " },
+    };
+    vi.clearAllMocks();
+    expect((await request(app).patch(path).send(decision)).status).toBe(401);
+    expect(
+      (await authenticatedRequest().patch(path).send(decision)).status,
+    ).toBe(400);
+    expect(setSwissTieBreak).not.toHaveBeenCalled();
+
+    setSwissTieBreak.mockResolvedValue({ outcome: "updated", data: {} });
+    const valid = {
+      ...decision,
+      tieBreak: { order: [3, 1], reason: "Criterio del torneo." },
+    };
+    expect((await authenticatedRequest().patch(path).send(valid)).status).toBe(
+      200,
+    );
+    expect(setSwissTieBreak).toHaveBeenCalledWith(101, valid);
+  });
+});
+
+describe("retiro y restauración de torneos", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("reserva el retiro y el listado administrativo a administradores", async () => {
+    Role.findByPk.mockResolvedValue({ nombre: "organizador" });
+    const patch = await authenticatedRequest()
+      .patch("/api/tournaments/101/archive")
+      .send({ reason: "Motivo" });
+    const list = await authenticatedRequest().get("/api/tournaments/archived");
+    expect(patch.status).toBe(403);
+    expect(list.status).toBe(403);
+    expect(updateTournamentArchive).not.toHaveBeenCalled();
+    expect(listTournaments).not.toHaveBeenCalled();
+  });
+
+  it("valida el motivo y permite restaurar con un valor nulo", async () => {
+    updateTournamentArchive.mockResolvedValue({
+      outcome: "updated",
+      tournament: { id: 101 },
+    });
+    const path = "/api/tournaments/101/archive";
+    expect(
+      (await authenticatedRequest().patch(path).send({ reason: " " })).status,
+    ).toBe(400);
+    expect(updateTournamentArchive).not.toHaveBeenCalled();
+    expect(
+      (
+        await authenticatedRequest()
+          .patch(path)
+          .send({ reason: "  Duplicado  " })
+      ).status,
+    ).toBe(200);
+    expect(updateTournamentArchive).toHaveBeenLastCalledWith(
+      101,
+      "Duplicado",
+      1,
+    );
+    expect(
+      (await authenticatedRequest().patch(path).send({ reason: null })).status,
+    ).toBe(200);
+    expect(updateTournamentArchive).toHaveBeenLastCalledWith(101, null, 1);
+  });
+
+  it("lista los torneos retirados mediante la consulta administrativa", async () => {
+    listTournaments.mockResolvedValue({
+      count: 1,
+      rows: [{ id: 101, isArchived: true }],
+    });
+    const response = await authenticatedRequest().get(
+      "/api/tournaments/archived",
+    );
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([{ id: 101, isArchived: true }]);
+    expect(listTournaments).toHaveBeenCalledWith(expect.any(Object), {
+      archivedOnly: true,
     });
   });
 });

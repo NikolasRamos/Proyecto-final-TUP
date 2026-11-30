@@ -44,7 +44,7 @@ describe("API de recursos", () => {
 
     await expect(listTournaments()).resolves.toEqual(emptyPage);
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:3000/api/tournaments?page=1&limit=5",
+      "/api/tournaments?page=1&limit=5",
       expect.any(Object),
     );
     const request = fetchMock.mock.calls[0]?.[1] as RequestInit;
@@ -70,7 +70,7 @@ describe("API de recursos", () => {
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:3000/api/tournaments?page=2&limit=20&search=apertura&status=open&modality=league&sortBy=name&order=asc",
+      "/api/tournaments?page=2&limit=20&search=apertura&status=open&modality=league&sortBy=name&order=asc",
       expect.any(Object),
     );
   });
@@ -85,7 +85,7 @@ describe("API de recursos", () => {
 
     await expect(listTeams()).resolves.toEqual(emptyPage);
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:3000/api/teams?page=1&limit=5",
+      "/api/teams?page=1&limit=5",
       expect.any(Object),
     );
     const request = fetchMock.mock.calls[0]?.[1] as RequestInit;
@@ -103,7 +103,7 @@ describe("API de recursos", () => {
     await listTeams({ search: "halcones", page: 2, limit: 10 });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:3000/api/teams?page=2&limit=10&search=halcones",
+      "/api/teams?page=2&limit=10&search=halcones",
       expect.any(Object),
     );
   });
@@ -135,7 +135,7 @@ describe("API de recursos", () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      "http://localhost:3000/api/teams",
+      "/api/teams",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify(createPayload),
@@ -143,12 +143,12 @@ describe("API de recursos", () => {
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      "http://localhost:3000/api/teams/201",
+      "/api/teams/201",
       expect.any(Object),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
-      "http://localhost:3000/api/teams/201",
+      "/api/teams/201",
       expect.objectContaining({
         method: "PUT",
         body: JSON.stringify(updatePayload),
@@ -156,7 +156,7 @@ describe("API de recursos", () => {
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       4,
-      "http://localhost:3000/api/teams/201",
+      "/api/teams/201",
       expect.objectContaining({ method: "DELETE" }),
     );
   });
@@ -199,13 +199,12 @@ describe("API de recursos", () => {
       registrationDeadline: tournament.registrationDeadline,
       startDate: tournament.startDate,
       endDate: tournament.endDate,
-      organizerId: tournament.organizerId,
     };
 
     await createTournament(payload, token);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:3000/api/tournaments",
+      "/api/tournaments",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify(payload),
@@ -231,7 +230,7 @@ describe("API de recursos", () => {
     await getTournament(101);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:3000/api/tournaments/101",
+      "/api/tournaments/101",
       expect.any(Object),
     );
   });
@@ -262,7 +261,7 @@ describe("API de recursos", () => {
     await updateTournament(101, payload, token);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:3000/api/tournaments/101",
+      "/api/tournaments/101",
       expect.objectContaining({
         method: "PUT",
         body: JSON.stringify(payload),
@@ -283,7 +282,7 @@ describe("API de recursos", () => {
     await deleteTournament(101, token);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:3000/api/tournaments/101",
+      "/api/tournaments/101",
       expect.objectContaining({ method: "DELETE" }),
     );
   });
@@ -302,7 +301,7 @@ describe("API de recursos", () => {
     await updateTournamentStatus(101, "open", token);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:3000/api/tournaments/101/status",
+      "/api/tournaments/101/status",
       expect.objectContaining({
         method: "PATCH",
         body: JSON.stringify({ status: "open" }),
@@ -324,12 +323,12 @@ describe("API de recursos", () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      "http://localhost:3000/api/tournaments/101/registrations?status=registered&page=1&limit=100",
+      "/api/tournaments/101/registrations?status=registered&page=1&limit=100",
       expect.any(Object),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      "http://localhost:3000/api/tournaments/101/registrations",
+      "/api/tournaments/101/registrations",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ teamId: 201, memberIds: [1, 2] }),
@@ -337,7 +336,7 @@ describe("API de recursos", () => {
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
-      "http://localhost:3000/api/tournaments/101/registrations/201",
+      "/api/tournaments/101/registrations/201",
       expect.objectContaining({ method: "DELETE" }),
     );
   });
@@ -352,14 +351,11 @@ describe("API de recursos", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(downloadTournamentReport(101, token)).resolves.toBe(report);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:3000/api/tournaments/101/report",
-      {
-        headers: {
-          Accept: "application/pdf",
-          Authorization: "Bearer " + token,
-        },
+    expect(fetchMock).toHaveBeenCalledWith("/api/tournaments/101/report", {
+      headers: {
+        Accept: "application/pdf",
+        Authorization: "Bearer " + token,
       },
-    );
+    });
   });
 });

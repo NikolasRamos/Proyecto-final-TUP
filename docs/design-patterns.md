@@ -18,8 +18,8 @@ Facade, Observer, Strategy o Command.
 
 ### Strategy para formatos de torneo
 
-- **Interfaz común:** `TournamentFormatStrategy` define la operación
-  `validate(tournament)`.
+- **Interfaz común:** `TournamentFormatStrategy` define
+  `validate(tournament)` e `initialDraw(tournament, teamIds)`.
 - **Estrategias aplicadas:** `LeagueTournamentStrategy` exige un mínimo de tres
   participantes para Liga y `SingleEliminationTournamentStrategy` exige un
   cupo potencia de dos para construir una llave completa.
@@ -28,16 +28,31 @@ Facade, Observer, Strategy o Command.
   mínimo de cuatro participantes y una cantidad de rondas compatible con los
   rivales disponibles. `FreeForAllTournamentStrategy` exige al menos tres
   participantes para distinguirlo de un enfrentamiento uno contra uno.
-  `GauntletTournamentStrategy` exige al menos dos participantes y deja aislada
-  la extensión futura de su orden de entrada.
+  `GauntletTournamentStrategy` exige al menos dos participantes y determina
+  el duelo inicial y el orden de entrada.
 - **Selección:** `tournament-format-strategy.registry.js` obtiene la estrategia
   mediante el identificador `modality`.
-- **Cliente:** React refleja las reglas de cupo para dar retroalimentación
-  inmediata, pero el backend conserva la validación autoritativa.
-- **Extensión:** las seis modalidades poseen una estrategia concreta. Las
-  estrategias podrán ampliarse al generar partidas sin modificar las demás.
-- **Costo actual:** las reglas se reflejan también en el frontend. Si se vuelven
-  configurables, será conveniente exponer metadatos desde la API.
+- **Reglas compartidas:** las estrategias y los formularios de React reutilizan
+  [los mínimos de cupo y los cálculos de formato](../shared/tournament-format-rules.ts).
+  React da retroalimentación inmediata y el backend vuelve a validar cada petición
+  mediante la estrategia correspondiente.
+- **Sorteo inicial:** [el servicio](../backend/services/tournament-initial-draws.service.js)
+  mezcla las inscripciones activas una sola vez y delega la distribución a la
+  estrategia del formato. El registro guarda tanto los cruces como grupos,
+  pases directos y orden de entrada. Cada formato puede evolucionar por separado.
+  En un torneo individual se sortean IDs de inscripción y en un torneo por equipos
+  se sortean IDs de equipo. Ambos usan las mismas estrategias.
+  El costo es que una modalidad nueva debe definir su distribución inicial y
+  ajustar sus pruebas. La tabla de partidas anterior representa duelos de dos
+  equipos y queda disponible para el desarrollo de resultados.
+- **Alternativas consideradas:** mantener las dos implementaciones requería
+  actualizar ambas cada vez que cambiara una regla. Consultar las reglas a la
+  API en cada formulario agregaba una dependencia de red para reglas fijas.
+- **Decisión y costo:** compartir las reglas puras en TypeScript permite cambiar
+  los límites y cálculos en un solo lugar. El frontend y el backend deben incluir
+  el módulo al compilar o empaquetar. La API sigue informando todos los campos
+  inválidos y conserva la compatibilidad con torneos anteriores que tienen una
+  configuración incompleta.
 
 ## Decisiones evaluadas
 
@@ -76,6 +91,57 @@ Facade, Observer, Strategy o Command.
 - **Reconsiderar cuando:** las acciones deban procesarse en segundo plano,
   conservar una auditoría detallada o admitir reintentos y deshacer.
 
+## Strategy para completar el calendario de Liga
+
+`LeagueTournamentStrategy` genera todas las fechas con el método de rotación
+de todos contra todos. El servicio de sorteos conserva el contrato común de
+los formatos y reconstruye las ligas anteriores a partir de su primera fecha.
+Así puede reutilizarse el calendario de una liga existente para equipos o
+para inscripciones individuales. El costo es guardar un cruce por cada pareja
+de inscritos y compartir la misma numeración entre el calendario y los
+marcadores.
+
+El tablero calcula la tabla a partir de los marcadores guardados. Al corregir
+o deshacer un marcador, la tabla se vuelve a calcular sin mantener una segunda
+copia de las posiciones en la base. El servidor verifica el cierre y usa
+el bloqueo del torneo para coordinar actualizaciones concurrentes.
+
+## Reutilización del calendario y la llave en Grupos + Playoff
+
+`groups-playoff-fixtures.js` aplica la rotación de Liga a cada grupo del
+sorteo guardado. `shared/league-results.ts` calcula la tabla con los mismos
+criterios tanto para la pantalla como para la clasificación del servidor.
+Al generar la llave, `groups-playoff.service.js` guarda los cruces iniciales
+y las decisiones de desempate que afectaron el corte. El avance posterior
+usa `shared/knockout-bracket.ts` y el servicio de resultados de Eliminación
+simple. Esto mantiene las dos etapas en un mismo sorteo y evita duplicar
+reglas. Corregir un marcador de grupos invalida una llave sin resultados
+y su desempate guardado. El bloqueo del torneo coordina ambas etapas.
+
+## Emparejamientos sucesivos del Suizo
+
+`SwissTournamentStrategy` prepara la primera ronda. Después, el servicio de
+resultados calcula la siguiente cuando quedan confirmados todos los cruces.
+El emparejamiento parte de las combinaciones disponibles de todos contra
+todos y busca acercar puntajes intercambiando pares entre rondas disponibles.
+Cada cambio conserva una combinación válida para las rondas que faltan, lo
+que evita repetir rivales o dejar cruces sin posibilidad de completarse.
+El costo es que se puede enfrentar a participantes con puntos distintos
+cuando la combinación más cercana se reservó o ya se jugó.
+
+## Resolución de la partida de Free-for-All
+
+`FreeForAllTournamentStrategy` genera una partida con todos los inscritos.
+El formulario guarda el método de victoria y
+`backend/services/free-for-all-results.service.js` aplica las dos reglas.
+Puntos compara los puntajes y guarda el desempate con su motivo. Eliminación
+guarda el orden de salida y obtiene el ganador de los inscritos que quedan.
+`shared/free-for-all.ts` comparte ese cálculo con el tablero.
+
+Ambos métodos comparten una revisión de resultado y el bloqueo del torneo.
+Con dos decisiones sobre un mismo registro, el servicio reutiliza la
+transacción y rechaza cambios basados en una revisión anterior.
+
 ## Posibles usos futuros
 
 Estas posibilidades no representan patrones aplicados. Deben volver a
@@ -83,7 +149,7 @@ evaluarse cuando aparezca el problema correspondiente.
 
 | Patrón   | Posible problema futuro                                          |
 | -------- | ---------------------------------------------------------------- |
-| Strategy | Generar los enfrentamientos específicos de cada formato.         |
+| Strategy | Incorporar formatos o reglas de avance que agregue el equipo.   |
 | Factory  | Seleccionar la estrategia correspondiente al formato solicitado. |
 | Observer | Actualizar posiciones, estadísticas y notificaciones.            |
 | Facade   | Coordinar inscripciones con pagos, cupos y aprobaciones.         |

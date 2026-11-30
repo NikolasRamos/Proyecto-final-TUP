@@ -1,11 +1,17 @@
 # Despliegue y migración de Render a Vercel
 
-Para la entrega del prototipo, crear una base nueva en Neon con los datos de
-demostración del repositorio. Las instrucciones de respaldo y restauración
-quedan disponibles si en otro despliegue se necesitan conservar los datos de
-Render.
+La entrega usa el proyecto de Vercel y la base Neon existentes. Esta guía
+incluye el proceso de publicación, la preparación de una base nueva y la
+restauración de un respaldo de Render para futuras instalaciones.
 
-## Arquitectura objetivo
+## Publicación del prototipo
+
+El grupo integra el código en `dev` y promueve la entrega a `main` mediante un
+pull request. Con la integración de GitHub activa, configurá `main` como rama de
+producción en Vercel. La alternativa manual es publicar desde `main` con Vercel
+CLI. [Sitio del prototipo](https://proyecto-final-tup.vercel.app/).
+
+## Arquitectura del despliegue
 
 ```text
 Navegador
@@ -63,6 +69,7 @@ propio backend automáticamente.
    `db:seed:demo` carga torneos, equipos, integrantes, inscripciones y roles.
    El cargador general `db:seed` también crea cuentas de prueba con una
    contraseña conocida, por eso se reserva para entornos locales.
+
 3. Configurar las variables indicadas en el paso 7 y validar la publicación
    con el paso 8. Confirmar que se ven los torneos y equipos de ejemplo.
 
@@ -192,27 +199,89 @@ consulta `/api` en el mismo dominio. Tampoco son necesarios `DB_HOST`,
 `DB_PORT`, `DB_NAME`, `DB_USER` o `DB_PASSWORD` cuando existe `DATABASE_URL`.
 
 Si Vercel/Neon inyecta automáticamente varias direcciones, seleccionar para
-`DATABASE_URL` la conexión con pool. Las migraciones y restauraciones se hacen
-con la conexión directa desde una terminal controlada.
+`DATABASE_URL` la conexión con pool. Para restauraciones y migraciones desde
+una terminal autorizada se usa la conexión directa.
 
 ## 8. Desplegar y validar
 
-Después del despliegue, realizar estas comprobaciones en orden:
+### Verificación de cuenta y recuperación con Resend
 
-1. Abrir `https://PROYECTO.vercel.app/api/health`; debe responder estado `ok`.
-2. Abrir la página inicial.
-3. Recargar directamente una ruta interna, por ejemplo `/tournaments`.
-4. Listar y abrir el detalle de un torneo existente.
-5. Crear, editar y eliminar un torneo de prueba.
-6. Listar equipos, abrir un detalle y probar sus integrantes.
-7. Inscribir y retirar un equipo de un torneo.
-8. Descargar el reporte PDF.
-9. Probar inicio de sesión y operaciones protegidas si la integración de
-   autenticación está habilitada.
-10. Revisar **Logs** en Vercel y comprobar que no existan errores de conexión.
+1. Verificá en Resend un dominio que administrás. Creá una clave con permiso
+   **Sending access** para ese dominio.
+   [Dominios verificados](https://resend.com/docs/dashboard/domains/introduction)
+   · [Permisos de las claves](https://resend.com/changelog/new-api-key-permissions).
+2. En **Settings → Environment Variables** del proyecto de Vercel, cargá en
+   **Production** `RESEND_API_KEY` como secreto y `RESEND_FROM_EMAIL` con un
+   remitente del dominio verificado, por ejemplo `TorneX <cuentas@ejemplo.com>`.
+   Configurá también `APP_PUBLIC_URL` con la URL pública del frontend que abrirán
+   los enlaces. Para una prueba local, usá esos mismos nombres en el `.env` de
+   la raíz y definí `APP_PUBLIC_URL=http://localhost:5173`.
+3. Aplicá las migraciones de la base de datos antes de publicar la versión.
+   Volvé a desplegar y registrá una cuenta de prueba con un correo propio.
+   Para una primera prueba local, `onboarding@resend.dev` permite enviarte al
+   correo de tu cuenta de Resend.
+   [Remitente de prueba](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain).
 
-La colección de Postman puede duplicarse con un ambiente `Vercel` cuya
-variable `baseUrl` sea la URL del proyecto, sin barra final.
+4. Abrí el enlace del correo, confirmá la cuenta y probá iniciar sesión. Después
+   solicitá una recuperación desde **Olvidé mi contraseña** y verificá que la
+   nueva contraseña funcione y que una sesión anterior ya no sea válida.
+
+La verificación y la recuperación se habilitan al configurar las tres
+variables. Hasta entonces, las cuentas nuevas pueden entrar como antes y la
+solicitud de recuperación informa que el envío todavía está deshabilitado.
+
+### Verificar una versión antes de publicarla
+
+1. Sincronizá `main` y comprobá que el directorio de trabajo esté limpio.
+   Trabajá desde la raíz vinculada al proyecto del grupo.
+2. Prepará una compilación de producción sin asignarle el dominio público.
+
+   ```powershell
+   git switch main
+   git pull --ff-only origin main
+   git status --short
+   npx.cmd --yes vercel@latest deploy --prod --skip-domain
+   ```
+
+3. Si el commit incluye migraciones, aplicalas en Neon y verificá el estado
+   del esquema antes de probar la versión. PostgreSQL local y Neon registran
+   las migraciones por separado. [Aplicar migraciones](#5-aplicar-migraciones-pendientes).
+4. En la URL de la compilación comprobá `/api/health` y un listado que consulte
+   Neon. Si el despliegue está protegido, usá `vercel curl` con una sesión
+   autorizada. Después reemplazá `URL_DEL_DESPLIEGUE` por la URL
+   informada por Vercel y activala en el dominio público.
+
+   ```powershell
+   npx.cmd --yes vercel@latest promote URL_DEL_DESPLIEGUE
+   ```
+
+   [Despliegue con Vercel CLI](https://vercel.com/docs/cli/deploy) · [Promover una versión](https://vercel.com/docs/cli/promote).
+
+5. Confirmá que `GET /api/health` responde `200` y `status: ok`. Listá torneos y
+   equipos para verificar también la conexión con Neon.
+6. Abrí una URL interna directamente. La API de **Mis torneos** debe responder
+   `401` si se consulta sin sesión. Con una cuenta organizadora, comprobá que
+   aparezcan sus torneos y que una segunda cuenta no pueda editarlos.
+7. Probá **Mis equipos**, solicitudes, notificaciones y el tablero con cuentas
+   y torneos de demostración del ambiente que se está verificando. Revisá los
+   registros del backend en Vercel si falla una operación.
+
+Con despliegues automáticos, aplicá las migraciones compatibles en Neon antes
+de integrar el cambio en `main`. [Rama de producción en Vercel](https://vercel.com/docs/git#production-branch).
+
+### Migración cuando la conexión de producción está protegida
+
+Vercel permite que la compilación use secretos de producción. El valor queda
+oculto al ejecutar `vercel env run` desde una terminal local. En la publicación
+de Free-for-All se usó una compilación de producción sin dominio para aplicar
+y comprobar la migración `021`. Se ejecutó el comando de migración con la
+conexión del entorno, se verificó que solo estuviera pendiente el cambio
+previsto y se comprobó el listado de torneos antes de promover la versión.
+La configuración de esa compilación fue temporal.
+[Variables secretas en Vercel](https://vercel.com/changelog/environment-variables-now-use-config-and-secret-types).
+
+Para repetir las consultas en Postman, usá un ambiente `Vercel` con la URL del
+sitio como `baseUrl`. [Guía de Postman](../postman/README.md).
 
 ## 9. Comparar datos antes de retirar Render
 

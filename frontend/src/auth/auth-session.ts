@@ -9,7 +9,11 @@ export type SessionState =
 
 interface AuthSession {
   session: SessionState;
-  signIn(email: string, password: string): Promise<void>;
+  signIn(
+    email: string,
+    password: string,
+    recaptchaToken?: string,
+  ): Promise<void>;
   signOut(): void;
   retry(): void;
 }
@@ -43,4 +47,14 @@ export function useAuthSession(): AuthSession {
   const session = useContext(AuthContext);
   if (!session) throw new Error("Falta configurar el proveedor de sesión");
   return session;
+}
+
+export const rolesChangedKey = "gestion-torneos.roles-changed";
+
+export function notifyRolesChanged() {
+  try {
+    window.localStorage.setItem(rolesChangedKey, String(Date.now()));
+  } catch {
+    // La sesión puede funcionar sin almacenamiento compartido.
+  }
 }

@@ -1,6 +1,20 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
+import {
+  DEFAULT_FREE_FOR_ALL_WIN_METHOD,
+  FREE_FOR_ALL_WIN_METHOD_LABELS,
+  type FreeForAllWinMethod,
+} from "../../../shared/free-for-all.ts";
+import {
+  getGroupsPlayoffCapacity,
+  getMaxSwissRounds,
+  MIN_GROUP_COUNT,
+  MIN_KNOCKOUT_SLOTS,
+  MIN_SWISS_ROUNDS,
+  MIN_TOURNAMENT_PARTICIPANTS,
+} from "../../../shared/tournament-format-rules.ts";
+
 import { ApiError } from "../api/client";
 import {
   deleteTournament,
@@ -13,7 +27,11 @@ import {
   getCompetitionManagerToken,
   useAuthSession,
 } from "../auth/auth-session";
+import IndividualRegistrationsPanel from "../components/IndividualRegistrationsPanel";
+import FreeForAllWinMethodField from "../components/FreeForAllWinMethodField";
 import ResourceListSkeleton from "../components/ResourceListSkeleton";
+import TournamentArchiveAction from "../components/TournamentArchiveAction";
+import TournamentDetailHero from "../components/TournamentDetailHero";
 import TournamentRegistrationsPanel from "../components/TournamentRegistrationsPanel";
 import {
   getGroupsPlayoffConfigurationError,
@@ -22,11 +40,13 @@ import {
   getTournamentFormatParticipantError,
   getTournamentFormatUiRule,
 } from "../config/tournament-format-rules";
+import { useTournamentDraw } from "../hooks/useTournamentDraw";
 import {
   TOURNAMENT_MODALITIES,
   TOURNAMENT_MODALITY_LABELS,
   type Tournament,
   type TournamentModality,
+  type TournamentResponse,
   type UpdateTournamentInput,
 } from "../types/tournament";
 
@@ -47,6 +67,7 @@ interface TournamentFormData {
   groupCount: number | null;
   maxParticipantsPerGroup: number | null;
   swissRounds: number | null;
+  freeForAllWinMethod: FreeForAllWinMethod | null;
   isTeamTournament: boolean;
   minTeamMembers: number | null;
   maxTeamMembers: number | null;
@@ -115,7 +136,7 @@ function toFormData(
     isLegacyGroupsPlayoff &&
     groupCount !== null &&
     maxParticipantsPerGroup !== null
-      ? groupCount * maxParticipantsPerGroup
+      ? getGroupsPlayoffCapacity(groupCount, maxParticipantsPerGroup)
       : tournament.maxParticipants;
   const swissRounds =
     prepareLegacySwissConfiguration &&
@@ -133,6 +154,10 @@ function toFormData(
     groupCount,
     maxParticipantsPerGroup,
     swissRounds,
+    freeForAllWinMethod:
+      tournament.modality === "free_for_all"
+        ? (tournament.freeForAllWinMethod ?? DEFAULT_FREE_FOR_ALL_WIN_METHOD)
+        : null,
     isTeamTournament: tournament.isTeamTournament,
     minTeamMembers: tournament.minTeamMembers,
     maxTeamMembers: tournament.maxTeamMembers,
@@ -184,6 +209,9 @@ function validateFormat(form: TournamentFormData) {
     return participantError;
   }
 
+  if (form.modality === "free_for_all" && !form.freeForAllWinMethod) {
+    return "Elegí el método de victoria de Free-for-All.";
+  }
   if (form.modality === "swiss") {
     if (form.swissRounds === null) {
       return "Debés indicar la cantidad de rondas del torneo Suizo.";
@@ -236,7 +264,7 @@ function getQualifiersPerGroup(tournament: Tournament) {
     playoffSpots === undefined ||
     groupCount === null ||
     groupCount === undefined ||
-    groupCount < 2 ||
+    groupCount < MIN_GROUP_COUNT ||
     playoffSpots % groupCount !== 0
   ) {
     return null;
@@ -259,7 +287,9 @@ function getRequestErrorMessage(error: unknown) {
 
 export default function TournamentDetailPage() {
   const { session } = useAuthSession();
-  const token = getCompetitionManagerToken(session);
+  const isAdministrator =
+    session.status === "signedIn" && session.user.role === "administrador";
+  const viewToken = getCompetitionManagerToken(session);
   const isCheckingSession = session.status === "checking";
   const { id = "" } = useParams();
   const navigate = useNavigate();
@@ -274,7 +304,9 @@ export default function TournamentDetailPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isOpeningRegistrations, setIsOpeningRegistrations] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState<
+    "open" | "in_progress" | null
+  >(null);
   const [isExporting, setIsExporting] = useState(false);
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -284,6 +316,26 @@ export default function TournamentDetailPage() {
       ? result
       : { status: "loading", requestKey };
 
+  const token =
+    state.status === "success" &&
+    !state.tournament.isArchived &&
+    session.status === "signedIn" &&
+    (session.user.role === "administrador" ||
+      state.tournament.organizerAccountId === session.user.idUsuario)
+      ? viewToken
+      : undefined;
+
+  const hasStarted =
+    state.status === "success" &&
+    !state.tournament.isArchived &&
+    state.tournament.status !== "draft" &&
+    state.tournament.status !== "open";
+  const { state: drawState } = useTournamentDraw(
+    hasStarted ? tournamentId : undefined,
+    viewToken,
+  );
+  const draw = drawState.status === "success" ? drawState.draw : null;
+
   useEffect(() => {
     if (!hasValidId || isCheckingSession) {
       return;
@@ -291,7 +343,7 @@ export default function TournamentDetailPage() {
 
     let active = true;
 
-    void getTournament(tournamentId, token)
+    void getTournament(tournamentId, viewToken)
       .then((response) => {
         if (!active) {
           return;
@@ -319,7 +371,7 @@ export default function TournamentDetailPage() {
     return () => {
       active = false;
     };
-  }, [hasValidId, isCheckingSession, requestKey, token, tournamentId]);
+  }, [hasValidId, isCheckingSession, requestKey, viewToken, tournamentId]);
 
   function updateField<Key extends keyof TournamentFormData>(
     field: Key,
@@ -367,7 +419,7 @@ export default function TournamentDetailPage() {
         Math.max(3, Math.floor(playoffSpots / groupCount) + 1);
       const maxParticipants =
         modality === "groups_playoff"
-          ? groupCount * maxParticipantsPerGroup
+          ? getGroupsPlayoffCapacity(groupCount, maxParticipantsPerGroup)
           : Math.max(current.maxParticipants, rule.minParticipants);
 
       return {
@@ -399,7 +451,10 @@ export default function TournamentDetailPage() {
       const next = { ...current, [field]: value };
       const maxParticipants =
         next.groupCount !== null && next.maxParticipantsPerGroup !== null
-          ? next.groupCount * next.maxParticipantsPerGroup
+          ? getGroupsPlayoffCapacity(
+              next.groupCount,
+              next.maxParticipantsPerGroup,
+            )
           : next.maxParticipants;
 
       return { ...next, maxParticipants };
@@ -465,8 +520,9 @@ export default function TournamentDetailPage() {
       return;
     }
 
+    const { freeForAllWinMethod, ...commonForm } = form;
     const payload: UpdateTournamentInput = {
-      ...form,
+      ...commonForm,
       name: form.name.trim(),
       description: form.description.trim() || null,
       playoffSpots:
@@ -477,6 +533,7 @@ export default function TournamentDetailPage() {
           ? form.maxParticipantsPerGroup
           : null,
       swissRounds: form.modality === "swiss" ? form.swissRounds : null,
+      ...(form.modality === "free_for_all" ? { freeForAllWinMethod } : {}),
     };
 
     setIsSaving(true);
@@ -539,18 +596,18 @@ export default function TournamentDetailPage() {
     }
   }
 
-  async function handleOpenRegistrations() {
-    if (!token || state.status !== "success") {
+  async function handleStatusChange(nextStatus: "open" | "in_progress") {
+    if (!token || state.status !== "success" || pendingStatus) {
       return;
     }
 
-    setIsOpeningRegistrations(true);
+    setPendingStatus(nextStatus);
     setNotice(null);
 
     try {
       const response = await updateTournamentStatus(
         tournamentId,
-        "open",
+        nextStatus,
         token,
       );
       setResult({
@@ -560,18 +617,38 @@ export default function TournamentDetailPage() {
       });
       setForm(toFormData(response.data));
       setShowDeleteConfirmation(false);
-      setNotice({ type: "success", message: response.message });
+      setNotice({
+        type: "success",
+        message:
+          nextStatus === "in_progress"
+            ? "Torneo iniciado y sorteo guardado."
+            : response.message,
+      });
     } catch (error) {
       setNotice({
         type: "error",
         message:
           error instanceof ApiError
             ? error.message
-            : "No se pudieron abrir las inscripciones.",
+            : nextStatus === "open"
+              ? "No se pudieron abrir las inscripciones."
+              : "No se pudo iniciar el torneo.",
       });
     } finally {
-      setIsOpeningRegistrations(false);
+      setPendingStatus(null);
     }
+  }
+
+  function handleArchiveChange(response: TournamentResponse) {
+    const organizerName =
+      state.status === "success" ? state.tournament.organizerName : undefined;
+    setResult({
+      status: "success",
+      requestKey,
+      tournament: { ...response.data, organizerName },
+    });
+    setForm(toFormData(response.data));
+    setNotice({ type: "success", message: response.message });
   }
 
   async function handleReportDownload() {
@@ -613,11 +690,14 @@ export default function TournamentDetailPage() {
 
   const isGroupsPlayoff = form?.modality === "groups_playoff";
   const isSwiss = form?.modality === "swiss";
+  const maxSwissRounds = form
+    ? Math.max(MIN_SWISS_ROUNDS, getMaxSwissRounds(form.maxParticipants))
+    : MIN_SWISS_ROUNDS;
   const editableQualifiersPerGroup =
     isGroupsPlayoff &&
     form.playoffSpots !== null &&
     form.groupCount !== null &&
-    form.groupCount >= 2 &&
+    form.groupCount >= MIN_GROUP_COUNT &&
     form.playoffSpots % form.groupCount === 0
       ? form.playoffSpots / form.groupCount
       : null;
@@ -639,7 +719,7 @@ export default function TournamentDetailPage() {
     return (
       <main className="app-shell detail-page">
         <Link className="back-link" to="/tournaments">
-          ← Volver a torneos
+          Torneos
         </Link>
         <div className="feedback-message feedback-error" role="alert">
           El identificador del torneo no es válido.
@@ -648,10 +728,69 @@ export default function TournamentDetailPage() {
     );
   }
 
+  if (state.status === "success" && state.tournament.isArchived) {
+    const { tournament } = state;
+    const archive = tournament.archiveRecord;
+    return (
+      <main className="app-shell detail-page">
+        <Link
+          className="back-link"
+          to={isAdministrator ? "/tournaments/archived" : "/tournaments"}
+        >
+          {isAdministrator ? "Torneos retirados" : "Torneos"}
+        </Link>
+        {isAdministrator && viewToken ? (
+          <section className="detail-card">
+            <h1>{tournament.name}</h1>
+            <p>Torneo retirado</p>
+            {notice?.type === "success" && (
+              <p className="feedback-message feedback-success" role="status">
+                {notice.message}
+              </p>
+            )}
+            <dl className="detail-grid">
+              <div>
+                <dt>Estado antes del retiro</dt>
+                <dd>{statusLabels[tournament.status]}</dd>
+              </div>
+              {archive && (
+                <>
+                  <div>
+                    <dt>Fecha del retiro</dt>
+                    <dd>{formatDateTime(archive.archivedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>Motivo</dt>
+                    <dd className="archive-reason">{archive.reason}</dd>
+                  </div>
+                  <div>
+                    <dt>Retirado por</dt>
+                    <dd>Administrador #{archive.administratorId}</dd>
+                  </div>
+                </>
+              )}
+            </dl>
+            <div className="detail-actions tournament-management-actions">
+              <TournamentArchiveAction
+                tournament={tournament}
+                token={viewToken}
+                onUpdated={handleArchiveChange}
+              />
+            </div>
+          </section>
+        ) : (
+          <p className="feedback-message feedback-error" role="alert">
+            Torneo no encontrado.
+          </p>
+        )}
+      </main>
+    );
+  }
+
   return (
     <main className="app-shell detail-page">
       <Link className="back-link" to="/tournaments">
-        ← Volver a torneos
+        Torneos
       </Link>
 
       {state.status === "loading" && (
@@ -670,46 +809,89 @@ export default function TournamentDetailPage() {
 
       {state.status === "success" && form && (
         <>
-          <header className="detail-header">
-            <div>
-              <span className="eyebrow">Torneo #{state.tournament.id}</span>
-              <h1>{state.tournament.name}</h1>
-              <span
-                className={`status-badge status-${state.tournament.status}`}
-              >
-                {statusLabels[state.tournament.status]}
-              </span>
-            </div>
-
-            {token && !isEditing && (
-              <div className="detail-actions">
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => void handleReportDownload()}
-                  disabled={isExporting}
+          {isEditing ? (
+            <header className="detail-header">
+              <div>
+                <span className="eyebrow">Torneo #{state.tournament.id}</span>
+                <h1>{state.tournament.name}</h1>
+                <span
+                  className={`status-badge status-${state.tournament.status}`}
                 >
-                  {isExporting ? "Generando…" : "Exportar reporte"}
-                </button>
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => startEditing(state.tournament)}
-                >
-                  Editar torneo
-                </button>
-                {state.tournament.status === "draft" && (
-                  <button
-                    className="danger-button"
-                    type="button"
-                    onClick={() => setShowDeleteConfirmation(true)}
-                  >
-                    Eliminar torneo
-                  </button>
-                )}
+                  {statusLabels[state.tournament.status]}
+                </span>
               </div>
-            )}
-          </header>
+            </header>
+          ) : (
+            <TournamentDetailHero
+              tournament={state.tournament}
+              statusLabel={statusLabels[state.tournament.status]}
+              preview={
+                !hasStarted
+                  ? "El sorteo se realiza al iniciar el torneo."
+                  : drawState.status === "loading"
+                    ? "Cargando partidas…"
+                    : drawState.status === "error"
+                      ? "No se pudo cargar la vista previa."
+                      : (draw ?? "Este torneo no tiene un sorteo guardado.")
+              }
+            />
+          )}
+
+          {token && !isEditing && (
+            <div className="detail-actions tournament-management-actions">
+              {state.tournament.status === "open" && (
+                <button
+                  className="primary-button"
+                  type="button"
+                  onClick={() => void handleStatusChange("in_progress")}
+                  disabled={pendingStatus !== null}
+                  aria-describedby="tournament-start-note"
+                >
+                  {pendingStatus === "in_progress"
+                    ? "Sorteando…"
+                    : "Iniciar torneo y sortear"}
+                </button>
+              )}
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => void handleReportDownload()}
+                disabled={isExporting}
+              >
+                {isExporting ? "Generando…" : "Exportar reporte"}
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => startEditing(state.tournament)}
+              >
+                Editar torneo
+              </button>
+              {isAdministrator && pendingStatus === null && (
+                <TournamentArchiveAction
+                  tournament={state.tournament}
+                  token={token}
+                  onUpdated={handleArchiveChange}
+                />
+              )}
+              {!isAdministrator && state.tournament.status === "draft" && (
+                <button
+                  className="danger-button"
+                  type="button"
+                  onClick={() => setShowDeleteConfirmation(true)}
+                >
+                  Eliminar torneo
+                </button>
+              )}
+            </div>
+          )}
+
+          {token && !isEditing && state.tournament.status === "open" && (
+            <p className="detail-rule-note" id="tournament-start-note">
+              Al iniciar el torneo se cierran las inscripciones y se guarda el
+              sorteo.
+            </p>
+          )}
 
           {notice && (
             <div
@@ -729,7 +911,7 @@ export default function TournamentDetailPage() {
             </div>
           )}
 
-          {showDeleteConfirmation && (
+          {showDeleteConfirmation && !isAdministrator && (
             <section
               className="delete-confirmation"
               aria-labelledby="delete-title"
@@ -762,7 +944,7 @@ export default function TournamentDetailPage() {
             </section>
           )}
 
-          {isEditing ? (
+          {isEditing && (
             <form className="form-card detail-card" onSubmit={handleUpdate}>
               <div className="form-grid">
                 <div className="form-field field-full">
@@ -824,7 +1006,7 @@ export default function TournamentDetailPage() {
                         <input
                           id="detail-playoff-spots"
                           type="number"
-                          min={2}
+                          min={MIN_KNOCKOUT_SLOTS}
                           step={1}
                           value={form.playoffSpots ?? ""}
                           onChange={(event) =>
@@ -852,7 +1034,7 @@ export default function TournamentDetailPage() {
                         <input
                           id="detail-group-count"
                           type="number"
-                          min={2}
+                          min={MIN_GROUP_COUNT}
                           max={form.playoffSpots ?? undefined}
                           step={1}
                           value={form.groupCount ?? ""}
@@ -925,6 +1107,19 @@ export default function TournamentDetailPage() {
                   </fieldset>
                 )}
 
+                {form.modality === "free_for_all" && (
+                  <FreeForAllWinMethodField
+                    value={form.freeForAllWinMethod}
+                    onChange={(method) =>
+                      updateField("freeForAllWinMethod", method)
+                    }
+                    disabled={
+                      isSaving ||
+                      !["draft", "open"].includes(state.tournament.status)
+                    }
+                  />
+                )}
+
                 {isSwiss && (
                   <fieldset className="format-configuration field-full">
                     <legend>Configuración del sistema Suizo</legend>
@@ -936,8 +1131,8 @@ export default function TournamentDetailPage() {
                         <input
                           id="detail-swiss-rounds"
                           type="number"
-                          min={1}
-                          max={Math.max(1, form.maxParticipants - 1)}
+                          min={MIN_SWISS_ROUNDS}
+                          max={maxSwissRounds}
                           step={1}
                           value={form.swissRounds ?? ""}
                           onChange={(event) =>
@@ -987,7 +1182,7 @@ export default function TournamentDetailPage() {
                             maxParticipants: form.maxParticipants,
                             swissRounds: form.swissRounds,
                           }) ??
-                          `Máximo sin repetir rivales: ${Math.max(1, form.maxParticipants - 1)} rondas.`)}
+                          `Máximo sin repetir rivales: ${maxSwissRounds} rondas.`)}
                     </div>
                   </fieldset>
                 )}
@@ -1049,7 +1244,7 @@ export default function TournamentDetailPage() {
                   <input
                     id="detail-max-participants"
                     type="number"
-                    min={2}
+                    min={MIN_TOURNAMENT_PARTICIPANTS}
                     step={1}
                     value={form.maxParticipants}
                     onChange={(event) =>
@@ -1184,28 +1379,61 @@ export default function TournamentDetailPage() {
                 </button>
               </div>
             </form>
-          ) : (
-            <section className="detail-card" aria-label="Datos del torneo">
-              <p className="detail-description">
-                {state.tournament.description ||
-                  "Este torneo todavía no tiene una descripción."}
-              </p>
+          )}
 
+          {token && !isEditing && state.tournament.isTeamTournament && (
+            <TournamentRegistrationsPanel
+              token={token}
+              tournamentId={tournamentId}
+              tournamentStatus={state.tournament.status}
+              maxParticipants={state.tournament.maxParticipants}
+              minTeamMembers={state.tournament.minTeamMembers}
+              maxTeamMembers={state.tournament.maxTeamMembers}
+              isOpening={pendingStatus === "open"}
+              onOpenRegistrations={() => handleStatusChange("open")}
+            />
+          )}
+
+          {!token &&
+            !isEditing &&
+            state.tournament.isTeamTournament &&
+            draw &&
+            "teams" in draw && (
+              <section
+                className="detail-card tournament-participants"
+                aria-labelledby="tournament-teams-title"
+              >
+                <h2 id="tournament-teams-title">Equipos inscritos</h2>
+                <ul className="member-list tournament-participant-list">
+                  {draw.teams.map(({ id, name }) => (
+                    <li key={id}>{name}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+          {!isEditing && !state.tournament.isTeamTournament && (
+            <IndividualRegistrationsPanel
+              key={`${tournamentId}:${session.status === "signedIn" ? session.user.idUsuario : "guest"}`}
+              tournament={state.tournament}
+              token={session.status === "signedIn" ? session.token : undefined}
+              canManage={Boolean(token)}
+              canRegister={
+                session.status === "signedIn" &&
+                session.user.role === "participante"
+              }
+              drawnParticipants={
+                draw && "participants" in draw ? draw.participants : undefined
+              }
+              isOpening={pendingStatus === "open"}
+              onOpen={() => handleStatusChange("open")}
+            />
+          )}
+
+          {!isEditing && (
+            <details className="detail-card tournament-extra-details">
+              <summary>Reglas y datos del torneo</summary>
               <dl className="detail-grid">
-                <div>
-                  <dt>Modalidad</dt>
-                  <dd>
-                    {TOURNAMENT_MODALITY_LABELS[state.tournament.modality]}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Tipo de participación</dt>
-                  <dd>
-                    {state.tournament.isTeamTournament
-                      ? "Por equipos"
-                      : "Individual"}
-                  </dd>
-                </div>
                 <div>
                   <dt>
                     {state.tournament.isTeamTournament
@@ -1255,6 +1483,19 @@ export default function TournamentDetailPage() {
                     </div>
                   </>
                 )}
+                {state.tournament.modality === "free_for_all" && (
+                  <div>
+                    <dt>Método de victoria</dt>
+                    <dd>
+                      {
+                        FREE_FOR_ALL_WIN_METHOD_LABELS[
+                          state.tournament.freeForAllWinMethod ??
+                            DEFAULT_FREE_FOR_ALL_WIN_METHOD
+                        ]
+                      }
+                    </dd>
+                  </div>
+                )}
                 {state.tournament.modality === "swiss" && (
                   <div>
                     <dt>Rondas del sistema Suizo</dt>
@@ -1277,8 +1518,13 @@ export default function TournamentDetailPage() {
                   <dd>{formatDate(state.tournament.endDate)}</dd>
                 </div>
                 <div>
-                  <dt>Organizador temporal</dt>
-                  <dd>Usuario #{state.tournament.organizerId}</dd>
+                  <dt>Organizador</dt>
+                  <dd>
+                    {state.tournament.organizerName ??
+                      (state.tournament.organizerAccountId
+                        ? `Usuario #${state.tournament.organizerAccountId}`
+                        : "Sin cuenta vinculada")}
+                  </dd>
                 </div>
                 <div>
                   <dt>Creado</dt>
@@ -1290,36 +1536,15 @@ export default function TournamentDetailPage() {
                 </div>
               </dl>
 
-              {token && state.tournament.status !== "draft" && (
-                <p className="detail-rule-note">
-                  Este torneo conserva su historial y ya no puede eliminarse
-                  porque dejó de estar en borrador.
-                </p>
-              )}
-            </section>
-          )}
-
-          {token && !isEditing && state.tournament.isTeamTournament && (
-            <TournamentRegistrationsPanel
-              token={token}
-              tournamentId={tournamentId}
-              tournamentStatus={state.tournament.status}
-              maxParticipants={state.tournament.maxParticipants}
-              minTeamMembers={state.tournament.minTeamMembers}
-              maxTeamMembers={state.tournament.maxTeamMembers}
-              isOpening={isOpeningRegistrations}
-              onOpenRegistrations={handleOpenRegistrations}
-            />
-          )}
-
-          {token && !isEditing && !state.tournament.isTeamTournament && (
-            <section className="detail-card" aria-label="Inscripciones">
-              <h2>Inscripciones individuales</h2>
-              <p className="detail-rule-note">
-                La gestión de participantes individuales se incorporará en el
-                próximo bloque de inscripciones.
-              </p>
-            </section>
+              {token &&
+                !isAdministrator &&
+                state.tournament.status !== "draft" && (
+                  <p className="detail-rule-note">
+                    Este torneo conserva su historial y ya no puede eliminarse
+                    porque dejó de estar en borrador.
+                  </p>
+                )}
+            </details>
           )}
         </>
       )}

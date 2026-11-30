@@ -87,33 +87,30 @@ describe("Inicio de sesión en React", () => {
     const user = await submitLogin();
 
     expect(
-      await screen.findByRole("heading", { name: "Título X" }),
+      await screen.findByRole("heading", { name: "Más torneos" }),
     ).toBeInTheDocument();
     const accountNav = within(
-      screen.getByRole("navigation", { name: "Cuenta" }),
+      screen.getByRole("navigation", { name: "Navegación principal" }),
     );
-    expect(accountNav.getByText(account.nombre)).toBeInTheDocument();
-    expect(accountNav.getByText("organizador")).toBeInTheDocument();
+    expect(await accountNav.findByText(account.nombre)).toBeInTheDocument();
+    expect(
+      accountNav.getByRole("link", { name: "Mis torneos" }),
+    ).toHaveAttribute("href", "/my-tournaments");
     expect(window.sessionStorage.getItem(sessionKey)).toBe(token);
 
     page.unmount();
     renderRoute("/");
 
-    const reloadedNav = within(
-      screen.getByRole("navigation", { name: "Cuenta" }),
-    );
-    expect(await reloadedNav.findByText(account.nombre)).toBeInTheDocument();
+    expect(await screen.findByText(account.nombre)).toBeInTheDocument();
     expect(
       fetchMock.mock.calls.filter(([url]) =>
         String(url).endsWith("/api/auth/me"),
       ),
     ).toHaveLength(2);
 
-    await user.click(
-      reloadedNav.getByRole("button", { name: "Cerrar sesión" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Cerrar sesión" }));
     expect(
-      reloadedNav.getByRole("link", { name: "Iniciar sesión" }),
+      await screen.findByRole("link", { name: "Iniciar sesión" }),
     ).toBeInTheDocument();
     expect(window.sessionStorage.getItem(sessionKey)).toBeNull();
   });

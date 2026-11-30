@@ -1,4 +1,6 @@
 import type { EntityId } from "./id";
+import type { FreeForAllWinMethod } from "../../../shared/free-for-all.ts";
+import type { TournamentArchiveRecord } from "../../../shared/tournament-archive.ts";
 
 export const TOURNAMENT_MODALITIES = [
   "league",
@@ -33,6 +35,7 @@ export interface Tournament {
   groupCount?: number | null;
   maxParticipantsPerGroup?: number | null;
   swissRounds?: number | null;
+  freeForAllWinMethod?: FreeForAllWinMethod | null;
   isTeamTournament: boolean;
   minTeamMembers: number | null;
   maxTeamMembers: number | null;
@@ -41,6 +44,10 @@ export interface Tournament {
   endDate: string;
   status: TournamentStatus;
   organizerId: EntityId;
+  organizerAccountId?: EntityId | null;
+  organizerName?: string | null;
+  isArchived?: boolean;
+  archiveRecord?: TournamentArchiveRecord | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -54,16 +61,16 @@ export interface CreateTournamentInput {
   groupCount?: number | null;
   maxParticipantsPerGroup?: number | null;
   swissRounds?: number | null;
+  freeForAllWinMethod?: FreeForAllWinMethod | null;
   isTeamTournament: boolean;
   minTeamMembers: number | null;
   maxTeamMembers: number | null;
   registrationDeadline: string;
   startDate: string;
   endDate: string;
-  organizerId: EntityId;
 }
 
-export type UpdateTournamentInput = Omit<CreateTournamentInput, "organizerId">;
+export type UpdateTournamentInput = CreateTournamentInput;
 
 export interface TournamentResponse {
   message: string;

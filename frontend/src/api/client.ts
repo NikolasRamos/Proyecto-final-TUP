@@ -2,7 +2,7 @@ import type { ApiErrorResponse } from "../types/api";
 
 const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
 const API_BASE_URL = (
-  configuredApiUrl ?? (import.meta.env.DEV ? "http://localhost:3000" : "")
+  import.meta.env.DEV ? "" : (configuredApiUrl ?? "")
 ).replace(/\/$/, "");
 
 export class ApiError extends Error {

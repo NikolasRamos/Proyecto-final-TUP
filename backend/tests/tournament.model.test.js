@@ -1,6 +1,6 @@
 import { nextTestId } from "./test-id.js";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import Tournament, {
   TOURNAMENT_MODALITIES,
@@ -22,6 +22,24 @@ const validTournament = {
 };
 
 describe("Tournament", () => {
+  it("excluye retiros y datos de moderación de las consultas ordinarias", async () => {
+    const query = vi
+      .spyOn(Tournament.sequelize, "query")
+      .mockResolvedValue(null);
+    try {
+      await Tournament.findByPk(101);
+      const [activeSql] = query.mock.calls[0];
+      expect(activeSql).toContain('"Tournament"."is_archived" = false');
+      expect(activeSql).not.toContain('"archive_record"');
+      await Tournament.unscoped().findByPk(101);
+      const [archiveSql] = query.mock.calls[1];
+      expect(archiveSql).toContain('"archive_record"');
+      expect(archiveSql).not.toContain('"Tournament"."is_archived" = false');
+    } finally {
+      query.mockRestore();
+    }
+  });
+
   it("usa enteros autoincrementales para el torneo y el organizador", () => {
     const attributes = Tournament.getAttributes();
 

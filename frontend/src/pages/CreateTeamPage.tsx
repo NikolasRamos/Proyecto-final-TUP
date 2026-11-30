@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { ApiError } from "../api/client";
 import { createTeam } from "../api/teams.api";
@@ -30,6 +30,7 @@ const initialForm: TeamFormData = {
 };
 
 export default function CreateTeamPage() {
+  const navigate = useNavigate();
   const { session } = useAuthSession();
   const token = getTeamCreatorToken(session);
   const canChooseCaptain = Boolean(getCompetitionManagerToken(session));
@@ -75,11 +76,7 @@ export default function CreateTeamPage() {
 
     try {
       const response = await createTeam(payload, token);
-      setSubmitState({
-        status: "success",
-        message: response.message,
-        teamId: response.data.id,
-      });
+      navigate(`/teams/${response.data.id}`);
     } catch (error) {
       if (error instanceof ApiError) {
         setSubmitState({
@@ -183,14 +180,6 @@ export default function CreateTeamPage() {
                 ))}
               </ul>
             )}
-          </div>
-        )}
-
-        {submitState.status === "success" && (
-          <div className="form-feedback feedback-success" role="status">
-            <strong>{submitState.message}</strong>
-            <span>Identificador generado: {submitState.teamId}</span>
-            <Link to={`/teams/${submitState.teamId}`}>Ver equipo creado</Link>
           </div>
         )}
 

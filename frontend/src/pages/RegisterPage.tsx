@@ -1,15 +1,23 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 
 import { register } from "../api/auth.api";
 import { ApiError } from "../api/client";
 import { useAuthSession } from "../auth/auth-session";
+import { recaptchaEnabled } from "../auth/recaptcha";
+import RecaptchaField, {
+  type RecaptchaFieldHandle,
+} from "../components/RecaptchaField";
 
 export default function RegisterPage() {
   const { session } = useAuthSession();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
+  const [registration, setRegistration] = useState<Awaited<
+    ReturnType<typeof register>
+  > | null>(null);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const captchaRef = useRef<RecaptchaFieldHandle>(null);
 
   const disabled = submitting || session.status === "checking";
 
@@ -17,18 +25,27 @@ export default function RegisterPage() {
     event.preventDefault();
     if (disabled) return;
 
+    if (recaptchaEnabled && !captchaToken) {
+      setError("Completá la verificación de que no sos un robot.");
+      return;
+    }
+
     const fields = new FormData(event.currentTarget);
     setError(null);
     setSubmitting(true);
 
     try {
-      const email = await register({
-        nombre: String(fields.get("nombre") ?? "").trim(),
-        email: String(fields.get("email") ?? "").trim(),
-        password: String(fields.get("password") ?? ""),
-      });
-      setRegisteredEmail(email);
+      const result = await register(
+        {
+          nombre: String(fields.get("nombre") ?? "").trim(),
+          email: String(fields.get("email") ?? "").trim(),
+          password: String(fields.get("password") ?? ""),
+        },
+        recaptchaEnabled ? captchaToken : undefined,
+      );
+      setRegistration(result);
     } catch (failure) {
+      captchaRef.current?.reset();
       setError(
         failure instanceof ApiError
           ? failure.message
@@ -40,8 +57,17 @@ export default function RegisterPage() {
   }
 
   if (session.status === "signedIn") return <Navigate to="/" replace />;
-  if (registeredEmail) {
-    return <Navigate to="/login" replace state={{ registeredEmail }} />;
+  if (registration) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          registeredEmail: registration.email,
+          requiresEmailVerification: registration.requiresEmailVerification,
+        }}
+      />
+    );
   }
 
   return (
@@ -98,6 +124,11 @@ export default function RegisterPage() {
               Mínimo 8 caracteres.
             </small>
           </div>
+          <RecaptchaField
+            ref={captchaRef}
+            id="register-recaptcha"
+            onTokenChange={setCaptchaToken}
+          />
         </div>
 
         {error && (

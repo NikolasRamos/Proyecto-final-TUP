@@ -1,24 +1,44 @@
 import { Router } from "express";
 
+import { updateFreeForAllResultHandler } from "../controllers/free-for-all-results.controller.js";
+import { setTournamentMatchResultHandler } from "../controllers/tournament-match-results.controller.js";
+import {
+  generateGroupPlayoffHandler,
+  setGroupResultHandler,
+  setLeagueResultHandler,
+} from "../controllers/league-results.controller.js";
 import {
   createRegistrationHandler,
   listRegistrationsHandler,
   withdrawRegistrationHandler,
 } from "../controllers/registrations.controller.js";
+import { setSwissTieBreakHandler } from "../controllers/swiss-tie-breaks.controller.js";
 import { downloadTournamentReportHandler } from "../controllers/tournament-reports.controller.js";
 import {
   createTournamentHandler,
   deleteTournamentHandler,
+  getIndividualRegistrationsHandler,
   getTournamentByIdHandler,
+  getTournamentInitialDrawHandler,
+  listMyTournamentsHandler,
+  listArchivedTournamentsHandler,
   listTournamentsHandler,
+  setIndividualRegistrationHandler,
   updateTournamentHandler,
   updateTournamentStatusHandler,
+  updateTournamentArchiveHandler,
 } from "../controllers/tournaments.controller.js";
-import { allowGuest } from "../middlewares/auth.middleware.js";
+import {
+  allowGuest,
+  requireAdministrator,
+  requireSession,
+} from "../middlewares/auth.middleware.js";
 import {
   loadCompetitionRole,
   requireCompetitionManager,
+  requireTournamentParticipant,
 } from "../middlewares/competition-access.middleware.js";
+import { requireTournamentManager } from "../middlewares/tournament-access.middleware.js";
 
 const tournamentsRouter = Router();
 
@@ -29,45 +49,114 @@ tournamentsRouter.get(
   listTournamentsHandler,
 );
 tournamentsRouter.get(
+  "/mine",
+  requireCompetitionManager,
+  listMyTournamentsHandler,
+);
+tournamentsRouter.get(
+  "/archived",
+  requireSession,
+  requireAdministrator,
+  listArchivedTournamentsHandler,
+);
+tournamentsRouter.get(
   "/:id",
   allowGuest,
   loadCompetitionRole,
   getTournamentByIdHandler,
 );
 tournamentsRouter.get(
+  "/:id/draw",
+  allowGuest,
+  loadCompetitionRole,
+  getTournamentInitialDrawHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/results",
+  requireTournamentManager,
+  setTournamentMatchResultHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/league-results",
+  requireTournamentManager,
+  setLeagueResultHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/group-results",
+  requireTournamentManager,
+  setGroupResultHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/free-for-all-result",
+  requireTournamentManager,
+  updateFreeForAllResultHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/playoff",
+  requireTournamentManager,
+  generateGroupPlayoffHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/swiss-tie-breaks",
+  requireTournamentManager,
+  setSwissTieBreakHandler,
+);
+tournamentsRouter.get(
+  "/:id/individual-registrations",
+  allowGuest,
+  loadCompetitionRole,
+  getIndividualRegistrationsHandler,
+);
+tournamentsRouter.put(
+  "/:id/individual-registrations/me",
+  requireTournamentParticipant,
+  setIndividualRegistrationHandler("registered"),
+);
+tournamentsRouter.delete(
+  "/:id/individual-registrations/me",
+  requireSession,
+  setIndividualRegistrationHandler("withdrawn"),
+);
+tournamentsRouter.get(
   "/:id/report",
-  requireCompetitionManager,
+  requireTournamentManager,
   downloadTournamentReportHandler,
 );
 tournamentsRouter.post("/", requireCompetitionManager, createTournamentHandler);
 tournamentsRouter.put(
   "/:id",
-  requireCompetitionManager,
+  requireTournamentManager,
   updateTournamentHandler,
 );
 tournamentsRouter.patch(
   "/:id/status",
-  requireCompetitionManager,
+  requireTournamentManager,
   updateTournamentStatusHandler,
+);
+tournamentsRouter.patch(
+  "/:id/archive",
+  requireSession,
+  requireAdministrator,
+  updateTournamentArchiveHandler,
 );
 tournamentsRouter.delete(
   "/:id",
-  requireCompetitionManager,
+  requireTournamentManager,
   deleteTournamentHandler,
 );
 tournamentsRouter.post(
   "/:tournamentId/registrations",
-  requireCompetitionManager,
+  requireTournamentManager,
   createRegistrationHandler,
 );
 tournamentsRouter.delete(
   "/:tournamentId/registrations/:teamId",
-  requireCompetitionManager,
+  requireTournamentManager,
   withdrawRegistrationHandler,
 );
 tournamentsRouter.get(
   "/:tournamentId/registrations",
-  requireCompetitionManager,
+  requireTournamentManager,
   listRegistrationsHandler,
 );
 
