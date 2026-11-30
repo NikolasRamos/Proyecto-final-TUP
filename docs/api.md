@@ -724,6 +724,15 @@ Las rutas de usuarios y las operaciones que modifican roles requieren una
 sesión de administrador. Los tres roles base se conservan como parte de la
 configuración del sistema.
 
+### Solicitudes para ser organizador
+
+| Método y ruta | Acceso y operación |
+| --- | --- |
+| `GET /api/organizer-requests/mine` | Cuenta autenticada. Devuelve `state` con el estado de su solicitud. |
+| `POST /api/organizer-requests` | Participante. Recibe `message` de 10 a 1000 caracteres. Devuelve `201` con el pedido o `409` si ya hay uno pendiente. |
+| `GET /api/organizer-requests` | Administrador. Lista pedidos con `page`, `limit` y `status` opcional (`pending`, `accepted` o `rejected`). |
+| `PATCH /api/organizer-requests/:requestId` | Administrador. Recibe `status` con `accepted` o `rejected`. Devuelve `200` y, al aprobar, otorga el rol de organizador. |
+
 ### Consultar y administrar cuentas y roles
 
 | Método y ruta | Acceso y operación |

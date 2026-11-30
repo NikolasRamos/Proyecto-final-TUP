@@ -16,10 +16,10 @@ inscripciones desde una única plataforma. Es un proyecto académico del
 - Inscripciones individuales o por equipos, con selección de plantel y reporte PDF de inscripciones.
 - Tablero de partidas para los seis formatos, con sorteo, marcadores, avance, desempates según el formato y cierre.
 - Equipos, integrantes y gestión de capitanes.
-- Registro, inicio de sesión y permisos por rol. Las cuentas pueden usar **Mis equipos**, **Solicitudes** y **Notificaciones**. Organizadores y administradores también tienen **Mis torneos**.
+- Registro e inicio de sesión con reCAPTCHA, verificación de correo, recuperación de contraseña y permisos por rol. Las cuentas pueden usar **Mis equipos**, **Solicitudes** y **Notificaciones**. Organizadores y administradores también tienen **Mis torneos**.
 - PostgreSQL con migraciones, datos de demostración y pruebas del backend y el frontend.
 
-La rama de integración del grupo es `dev`. El sitio público se publica desde esa rama y usa PostgreSQL administrado en Neon. [Aplicación en Vercel](https://proyecto-final-tup.vercel.app/) · [Guía de despliegue](docs/deployment-vercel.md).
+El grupo integra los cambios en `dev` y publica la entrega desde `main`. El sitio público usa PostgreSQL administrado en Neon. [Aplicación en Vercel](https://proyecto-final-tup.vercel.app/) · [Guía de despliegue](docs/deployment-vercel.md).
 
 ## Tecnologías principales
 
@@ -45,7 +45,7 @@ La rama de integración del grupo es `dev`. El sitio público se publica desde e
    ```bash
    git clone https://github.com/NikolasRamos/Proyecto-final-TUP.git
    cd Proyecto-final-TUP
-   git switch dev
+   git switch main
    ```
 
 2. Instalar exactamente las dependencias del lockfile:
@@ -131,6 +131,8 @@ El backend lee las variables del archivo `.env` ubicado en la raíz:
 | `DB_SSL`, `DB_POOL_MAX`             | SSL y límite de conexiones           |
 | `JWT_SECRET`                        | Secreto para firmar y validar JWT    |
 | `RECAPTCHA_SECRET_KEY`              | Secreto de reCAPTCHA v2 en el backend |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Envío de correo desde el backend |
+| `APP_PUBLIC_URL`                    | Origen del frontend para los enlaces de cuenta |
 | `VITE_API_URL`                      | URL pública de la API para React     |
 | `VITE_RECAPTCHA_SITE_KEY`           | Site key de reCAPTCHA v2 en el front |
 
@@ -138,10 +140,10 @@ En desarrollo, Vite reenvía `/api` a Express usando `VITE_API_URL` de
 `frontend/.env` o `http://127.0.0.1:3000` por defecto. Abrí la dirección
 que muestre Vite si `5173` está ocupado.
 
-El CAPTCHA v2 de registro y login se activa al configurar `RECAPTCHA_SECRET_KEY`
-en la API y `VITE_RECAPTCHA_SITE_KEY` en el frontend. Con alguna de las dos
-ausente, el flujo sigue funcionando sin verificación (útil en local). Las claves
-se obtienen en [Google reCAPTCHA](https://www.google.com/recaptcha/admin).
+El CAPTCHA v2 de registro y login requiere `RECAPTCHA_SECRET_KEY` en la API y
+`VITE_RECAPTCHA_SITE_KEY` en el frontend. Para una prueba local sin CAPTCHA, dejá
+ambas variables vacías. Las claves se obtienen en
+[Google reCAPTCHA](https://www.google.com/recaptcha/admin).
 
 La explicación completa de los archivos de entorno, Docker y procedimientos
 habituales está en [`docs/development.md`](docs/development.md).

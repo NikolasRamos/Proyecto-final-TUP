@@ -35,6 +35,10 @@ La variable debe contener el dominio y omitir el sufijo `/api`.
 | `teamActorToken`      | Token de la cuenta que pide ingreso, invita, responde o consulta sus avisos |
 | `membershipRequestId` | ID del trámite o `requestId` del aviso que querés marcar como leído         |
 | `accountId`, `roleId` | Cuenta o rol que se quiere consultar o administrar. |
+| `authRecaptchaToken` | Token nuevo de Google para una solicitud de login, registro o envío de enlace. |
+| `authVerificationToken`, `authPasswordResetToken` | Valor `token` del enlace de cada correo recibido. |
+| `authNewPassword` | Contraseña nueva para completar la recuperación. |
+| `organizerRequestId`, `organizerRequestDecision` | Solicitud de organizador y decisión administrativa (`accepted` o `rejected`). |
 | `groupIndex`, `roundIndex`, `matchIndex` | Posiciones numeradas desde cero. Usá el sorteo para elegirlas. |
 | `entrantAId`, `entrantBId`, `entrantCId`, `winnerId` | IDs del sorteo. En torneos individuales son IDs de inscripción. |
 | `freeForAllRevision` | Revisión de Free-for-All. Se actualiza al ver el sorteo o guardar un resultado. |
@@ -55,7 +59,8 @@ explica cómo habilitar la primera cuenta administradora.
 
 Ejecutar **06 - Autenticación y roles** en este orden:
 
-1. Registrar participante y obtener su ID (`201`).
+1. Registrar participante y obtener su ID (`201`). Si la respuesta incluye
+   `requiresEmailVerification: true`, confirmá el correo antes del paso 2.
 2. Iniciar sesión como participante y guardar su token (`200`).
 3. Consultar la sesión del participante (`200`).
 4. Intentar asignar el rol de organizador con ese token (`403`).
@@ -70,6 +75,32 @@ credenciales y tokens vacíos.
 Para probar la creación de un equipo propio, después de iniciar sesión con una
 cuenta participante ejecutá **03 - Equipos → Crear mi equipo como participante**
 mientras esa cuenta siga teniendo ese rol.
+
+### Verificar correo y recuperar contraseña
+
+En **06 - Autenticación y roles → Verificación de correo y recuperación** están
+las cuatro peticiones. Usá un correo de prueba al que tengas acceso y el ambiente
+donde está configurado Resend. Si registraste la cuenta recién, aprovechá el
+primer correo. El reenvío tiene una espera de un minuto por cuenta.
+
+Para confirmar o restablecer, copiá el valor que sigue a `#token=` en el enlace
+recibido, sin la URL completa, y guardalo en la variable del ambiente
+correspondiente. Usá `authPassword` para confirmar el registro y
+`authNewPassword` al restablecer. Después de cambiarla, usá la clave nueva en
+`authPassword` para volver a iniciar sesión.
+
+Con reCAPTCHA activo, los formularios web sirven para generar el desafío de
+registro, inicio de sesión y envío de enlaces. Si ya tenés un token válido para
+una petición de Postman, cargalo en `authRecaptchaToken` y reemplazalo en cada
+envío. Para probar estas rutas directamente con Postman sin resolver desafíos,
+usá un entorno local con ambas variables de reCAPTCHA vacías.
+
+### Solicitar el rol de organizador
+
+En **10 - Administración de usuarios y roles → Solicitudes de organizador**,
+consultá y enviá un pedido con `authParticipantToken`. Guardado el
+`organizerRequestId`, listá los pedidos pendientes y respondelo con
+`authAdminToken`. Usá una cuenta que todavía tenga el rol participante.
 
 ## Probar propiedad de torneos y membresías
 

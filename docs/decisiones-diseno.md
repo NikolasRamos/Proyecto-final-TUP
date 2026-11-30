@@ -10,11 +10,11 @@ decisiones tomadas.
 La primera revisión del flujo de inscripciones se hizo el 13 de octubre
 de 2026. Esta guía toma como base `dev` después de integrar los permisos
 del organizador (`e62b639`) y las reglas compartidas (`2672f2b`).
-[Repositorio del grupo](https://github.com/NikolasRamos/Proyecto-final-TUP/tree/dev).
+[Repositorio de la entrega](https://github.com/NikolasRamos/Proyecto-final-TUP/tree/main).
 
 | Requisito                           | Evidencia                                                                                              |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Proyecto y repositorio accesibles   | Rama de integración `dev` y [prototipo en Vercel](https://proyecto-final-tup.vercel.app/).             |
+| Proyecto y repositorio accesibles   | Rama de entrega `main` y [prototipo en Vercel](https://proyecto-final-tup.vercel.app/).             |
 | Análisis de código real             | Secciones 1 a 5 de este documento, con diagnóstico, alternativas, decisiones y costos.                 |
 | Código y documentación localizables | Referencias a servicios, migraciones y pruebas. [Índice de documentación](../README.md#documentación). |
 
@@ -564,8 +564,8 @@ activa. Se acepta porque prioriza no exceder el cupo.
 ### En la computadora que se presentará
 
 ```powershell
-git switch dev
-git pull --ff-only origin dev
+git switch main
+git pull --ff-only origin main
 npm.cmd ci
 docker compose up -d postgres
 npm.cmd run db:migrate
@@ -578,7 +578,7 @@ anteriores.
 
 ### Lista de control del grupo
 
-- [ ] Confirmar que los integrantes pueden abrir `dev` y la documentación en GitHub.
+- [ ] Confirmar que los integrantes pueden abrir `main` y la documentación en GitHub.
 - [ ] Verificar la URL pública y las cuentas de prueba que usará el grupo.
 - [ ] Abrir Docker Desktop antes de iniciar la demostración.
 - [ ] Ejecutar migraciones y pruebas en la computadora de presentación.

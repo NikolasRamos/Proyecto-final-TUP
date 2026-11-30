@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6edba1ac-6fd5-4e2c-87fe-f882d42e27ee",
     "name": "Gestión de torneos - API",
-    "description": "API de TorneX, Grupo 16. Incluye autenticación, torneos, inscripciones, equipos, partidas y resultados de los seis formatos, notificaciones y administración. Importá la colección y, para solicitudes autenticadas, el ambiente adjunto. La URL por defecto apunta al entorno local. Para consultar la versión publicada configurá baseUrl con https://proyecto-final-tup.vercel.app.",
+    "description": "API de TorneX, Grupo 16. Incluye autenticación con verificación de correo y recuperación, torneos, inscripciones, equipos, partidas y resultados de los seis formatos, notificaciones y administración. Importá la colección y, para solicitudes autenticadas, el ambiente adjunto. La URL por defecto apunta al entorno local. Para consultar la versión publicada configurá baseUrl con https://proyecto-final-tup.vercel.app.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -1581,7 +1581,7 @@
     },
     {
       "name": "06 - Autenticación y roles",
-      "description": "Prueba registro, inicio de sesión y asignación de roles. Usá un ambiente con una cuenta administradora y un correo nuevo de prueba. Ejecutá las solicitudes en orden.",
+      "description": "Prueba registro, inicio de sesión y asignación de roles. Usá un ambiente con una cuenta administradora y un correo nuevo de prueba. Ejecutá las solicitudes en orden. Cuando el registro quede pendiente, confirmá el correo antes del primer login. Ejecutá la carpeta de correos por separado.",
       "item": [
         {
           "name": "Registrar participante",
@@ -1592,11 +1592,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.environment.unset(\"authUserId\");",
-                  "pm.variables.set('authRequestBody', JSON.stringify({",
+                  "const body = {",
                   "  nombre: pm.variables.get(\"authName\"),",
                   "  email: pm.variables.get(\"authEmail\"),",
                   "  password: pm.variables.get(\"authPassword\"),",
-                  "}));"
+                  "};",
+                  "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                  "if (captcha) body.recaptchaToken = captcha;",
+                  "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
                 ]
               }
             },
@@ -1638,7 +1641,7 @@
               }
             },
             "url": "{{baseUrl}}/api/auth/register",
-            "description": "Envía nombre, email y password desde authName, authEmail y authPassword. El servidor asigna el rol participante. Usá un correo nuevo para cada ejecución."
+            "description": "Envía nombre, email y password desde authName, authEmail y authPassword. El servidor asigna el rol participante. Usá un correo nuevo para cada ejecución. Si el CAPTCHA está activo, usá un token nuevo en authRecaptchaToken para esta solicitud."
           },
           "response": []
         },
@@ -1651,10 +1654,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.environment.unset(\"authParticipantToken\");",
-                  "pm.variables.set('authRequestBody', JSON.stringify({",
+                  "const body = {",
                   "  email: pm.variables.get(\"authEmail\"),",
                   "  password: pm.variables.get(\"authPassword\"),",
-                  "}));"
+                  "};",
+                  "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                  "if (captcha) body.recaptchaToken = captcha;",
+                  "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
                 ]
               }
             },
@@ -1693,7 +1699,7 @@
               }
             },
             "url": "{{baseUrl}}/api/auth/login",
-            "description": "Envía email y password desde authEmail y authPassword. Guarda el token en el ambiente activo."
+            "description": "Envía email y password desde authEmail y authPassword. Guarda el token en el ambiente activo. Si el CAPTCHA está activo, usá un token nuevo en authRecaptchaToken para esta solicitud."
           },
           "response": []
         },
@@ -1788,10 +1794,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.environment.unset(\"authAdminToken\");",
-                  "pm.variables.set('authRequestBody', JSON.stringify({",
+                  "const body = {",
                   "  email: pm.variables.get(\"authAdminEmail\"),",
                   "  password: pm.variables.get(\"authAdminPassword\"),",
-                  "}));"
+                  "};",
+                  "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                  "if (captcha) body.recaptchaToken = captcha;",
+                  "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
                 ]
               }
             },
@@ -1830,7 +1839,7 @@
               }
             },
             "url": "{{baseUrl}}/api/auth/login",
-            "description": "Envía email y password desde authAdminEmail y authAdminPassword. Guarda el token en el ambiente activo."
+            "description": "Envía email y password desde authAdminEmail y authAdminPassword. Guarda el token en el ambiente activo. Si el CAPTCHA está activo, usá un token nuevo en authRecaptchaToken para esta solicitud."
           },
           "response": []
         },
@@ -1895,10 +1904,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.environment.unset(\"authOrganizerToken\");",
-                  "pm.variables.set('authRequestBody', JSON.stringify({",
+                  "const body = {",
                   "  email: pm.variables.get(\"authOrganizerEmail\"),",
                   "  password: pm.variables.get(\"authOrganizerPassword\"),",
-                  "}));"
+                  "};",
+                  "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                  "if (captcha) body.recaptchaToken = captcha;",
+                  "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
                 ]
               }
             },
@@ -1937,9 +1949,233 @@
               }
             },
             "url": "{{baseUrl}}/api/auth/login",
-            "description": "Usa authOrganizerEmail y authOrganizerPassword del ambiente. Guarda authOrganizerToken."
+            "description": "Usa authOrganizerEmail y authOrganizerPassword del ambiente. Guarda authOrganizerToken. Si el CAPTCHA está activo, usá un token nuevo en authRecaptchaToken para esta solicitud."
           },
           "response": []
+        },
+        {
+          "name": "Verificación de correo y recuperación",
+          "description": "Pruebas manuales con Resend configurado y un buzón de prueba. Los tokens de los enlaces se cargan en el ambiente activo. La aceptación de una solicitud no confirma que el correo haya llegado.",
+          "item": [
+            {
+              "name": "Reenviar correo de verificación",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = {",
+                      "  email: pm.variables.get(\"authEmail\"),",
+                      "};",
+                      "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                      "if (captcha) body.recaptchaToken = captcha;",
+                      "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Solicitud aceptada\", () => pm.response.to.have.status(202));",
+                      "if (pm.response.code === 202) {",
+                      "  pm.test(\"Devuelve una confirmación\", () => {",
+                      "    const result = pm.response.json();",
+                      "    pm.expect(result.success).to.equal(true);",
+                      "    pm.expect(result.message).to.be.a(\"string\");",
+                      "  });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{authRequestBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/auth/resend-verification",
+                "description": "Usá authEmail para una cuenta pendiente y, si el CAPTCHA está activo, un token nuevo en authRecaptchaToken. Responde 202 con un mensaje genérico."
+              }
+            },
+            {
+              "name": "Confirmar correo electrónico",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = {",
+                      "  token: pm.variables.get(\"authVerificationToken\"),",
+                      "  password: pm.variables.get(\"authPassword\"),",
+                      "};",
+                      "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Operación completada\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  pm.test(\"Devuelve una confirmación\", () => {",
+                      "    const result = pm.response.json();",
+                      "    pm.expect(result.success).to.equal(true);",
+                      "    pm.expect(result.message).to.be.a(\"string\");",
+                      "  });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{authRequestBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/auth/verify-email",
+                "description": "Cargá authVerificationToken con el valor de token del enlace recibido y authPassword con la contraseña elegida al registrarte. El enlace vence en 24 horas y se usa una sola vez."
+              }
+            },
+            {
+              "name": "Solicitar recuperación de contraseña",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = {",
+                      "  email: pm.variables.get(\"authEmail\"),",
+                      "};",
+                      "const captcha = pm.variables.get(\"authRecaptchaToken\");",
+                      "if (captcha) body.recaptchaToken = captcha;",
+                      "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Solicitud aceptada\", () => pm.response.to.have.status(202));",
+                      "if (pm.response.code === 202) {",
+                      "  pm.test(\"Devuelve una confirmación\", () => {",
+                      "    const result = pm.response.json();",
+                      "    pm.expect(result.success).to.equal(true);",
+                      "    pm.expect(result.message).to.be.a(\"string\");",
+                      "  });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{authRequestBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/auth/forgot-password",
+                "description": "Usá authEmail y, si el CAPTCHA está activo, un token nuevo en authRecaptchaToken. Responde 202 con un mensaje genérico."
+              }
+            },
+            {
+              "name": "Restablecer contraseña",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = {",
+                      "  token: pm.variables.get(\"authPasswordResetToken\"),",
+                      "  password: pm.variables.get(\"authNewPassword\"),",
+                      "};",
+                      "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Operación completada\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  pm.test(\"Devuelve una confirmación\", () => {",
+                      "    const result = pm.response.json();",
+                      "    pm.expect(result.success).to.equal(true);",
+                      "    pm.expect(result.message).to.be.a(\"string\");",
+                      "  });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{authRequestBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/auth/reset-password",
+                "description": "Cargá authPasswordResetToken del correo y authNewPassword con la contraseña nueva. El enlace vence en 30 minutos, se usa una sola vez y el cambio invalida las sesiones anteriores."
+              }
+            }
+          ]
         }
       ]
     },
@@ -3399,6 +3635,159 @@
                 "exec": [
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
                 ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Solicitudes de organizador",
+          "description": "Usá una cuenta participante sin solicitud pendiente. El administrador puede aprobar o rechazar el pedido.",
+          "item": [
+            {
+              "name": "Consultar mi solicitud",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Consulta correcta\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) pm.expect(pm.response.json().state).to.be.oneOf(['none', 'pending', 'accepted', 'rejected']);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{authParticipantToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/organizer-requests/mine",
+                "description": "Devuelve el estado de la solicitud de la cuenta autenticada."
+              }
+            },
+            {
+              "name": "Pedir el rol de organizador",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Solicitud creada\", () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) {",
+                      "  const result = pm.response.json().data;",
+                      "  pm.expect(result.status).to.equal(\"pending\");",
+                      "  pm.expect(result.id).to.be.a(\"number\");",
+                      "  pm.environment.set(\"organizerRequestId\", result.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{authParticipantToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Quiero organizar y gestionar un torneo de demostración.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/organizer-requests",
+                "description": "Usá el token de un participante. Guarda el identificador del pedido en organizerRequestId."
+              }
+            },
+            {
+              "name": "Listar solicitudes pendientes",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Listado correcto\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) pm.expect(pm.response.json().data).to.be.an(\"array\");"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{authAdminToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/organizer-requests?status=pending&page=1&limit=10",
+                "description": "Requiere el token de un administrador. Consultá los ID devueltos si querés responder un pedido diferente."
+              }
+            },
+            {
+              "name": "Responder solicitud de organizador",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const body = {",
+                      "  status: pm.variables.get(\"organizerRequestDecision\"),",
+                      "};",
+                      "pm.variables.set(\"authRequestBody\", JSON.stringify(body));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Solicitud respondida\", () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) pm.expect(pm.response.json().data.status).to.equal(pm.variables.get(\"organizerRequestDecision\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{authAdminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{authRequestBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/api/organizer-requests/{{organizerRequestId}}",
+                "description": "Requiere el token de un administrador. Cambiá organizerRequestDecision a rejected si querés rechazarla. Aprobarla otorga el rol de organizador."
               }
             }
           ]

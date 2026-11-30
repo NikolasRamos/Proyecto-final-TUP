@@ -6,9 +6,10 @@ restauración de un respaldo de Render para futuras instalaciones.
 
 ## Publicación del prototipo
 
-El grupo integra el código en `dev`. La versión pública se publica desde un
-commit de esa rama mediante Vercel CLI. GitHub y Vercel tienen pasos de
-publicación separados. [Sitio del prototipo](https://proyecto-final-tup.vercel.app/).
+El grupo integra el código en `dev` y promueve la entrega a `main` mediante un
+pull request. Con la integración de GitHub activa, configurá `main` como rama de
+producción en Vercel. La alternativa manual es publicar desde `main` con Vercel
+CLI. [Sitio del prototipo](https://proyecto-final-tup.vercel.app/).
 
 ## Arquitectura del despliegue
 
@@ -231,13 +232,13 @@ solicitud de recuperación informa que el envío todavía está deshabilitado.
 
 ### Verificar una versión antes de publicarla
 
-1. Sincronizá `dev` y comprobá que el directorio de trabajo esté limpio.
+1. Sincronizá `main` y comprobá que el directorio de trabajo esté limpio.
    Trabajá desde la raíz vinculada al proyecto del grupo.
 2. Prepará una compilación de producción sin asignarle el dominio público.
 
    ```powershell
-   git switch dev
-   git pull --ff-only origin dev
+   git switch main
+   git pull --ff-only origin main
    git status --short
    npx.cmd --yes vercel@latest deploy --prod --skip-domain
    ```
@@ -264,6 +265,9 @@ solicitud de recuperación informa que el envío todavía está deshabilitado.
 7. Probá **Mis equipos**, solicitudes, notificaciones y el tablero con cuentas
    y torneos de demostración del ambiente que se está verificando. Revisá los
    registros del backend en Vercel si falla una operación.
+
+Con despliegues automáticos, aplicá las migraciones compatibles en Neon antes
+de integrar el cambio en `main`. [Rama de producción en Vercel](https://vercel.com/docs/git#production-branch).
 
 ### Migración cuando la conexión de producción está protegida
 
