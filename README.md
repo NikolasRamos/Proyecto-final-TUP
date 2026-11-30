@@ -16,6 +16,7 @@ inscripciones desde una única plataforma. Es un proyecto académico del
 - Inscripciones individuales o por equipos, con selección de plantel y reporte PDF de inscripciones.
 - Tablero de partidas para los seis formatos, con sorteo, marcadores, avance, desempates según el formato y cierre.
 - Equipos, integrantes y gestión de capitanes.
+- Búsqueda en servidor con espera de 300 ms y exportación de los listados de torneos y equipos en PDF y CSV.
 - Registro e inicio de sesión con reCAPTCHA, verificación de correo, recuperación de contraseña y permisos por rol. Las cuentas pueden usar **Mis equipos**, **Solicitudes** y **Notificaciones**. Organizadores y administradores también tienen **Mis torneos**.
 - PostgreSQL con migraciones, datos de demostración y pruebas del backend y el frontend.
 

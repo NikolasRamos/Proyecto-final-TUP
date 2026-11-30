@@ -155,6 +155,13 @@ No conviene ejecutar toda la colección como si fuera una única prueba: algunas
 operaciones son alternativas entre sí. Por ejemplo, un torneo abierto ya no se
 puede eliminar físicamente y un equipo con historial de inscripciones tampoco.
 
+### Exportar listados
+
+En **11 - Exportación de listados**, elegí `pdf` o `csv` en
+`listExportFormat` y agregá los filtros en **Params**. Las descargas abarcan
+todos los resultados de la consulta. Para **Mis torneos** usá el token de la
+cuenta organizadora. Para los torneos retirados usá el de administración.
+
 ## Guardar y entregar cambios
 
 Cuando se agregue o modifique un endpoint:

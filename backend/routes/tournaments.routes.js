@@ -17,6 +17,9 @@ import { downloadTournamentReportHandler } from "../controllers/tournament-repor
 import {
   createTournamentHandler,
   deleteTournamentHandler,
+  exportArchivedTournamentsHandler,
+  exportMyTournamentsHandler,
+  exportTournamentsHandler,
   getIndividualRegistrationsHandler,
   getTournamentByIdHandler,
   getTournamentInitialDrawHandler,
@@ -58,6 +61,23 @@ tournamentsRouter.get(
   requireSession,
   requireAdministrator,
   listArchivedTournamentsHandler,
+);
+tournamentsRouter.get(
+  "/export",
+  allowGuest,
+  loadCompetitionRole,
+  exportTournamentsHandler,
+);
+tournamentsRouter.get(
+  "/mine/export",
+  requireCompetitionManager,
+  exportMyTournamentsHandler,
+);
+tournamentsRouter.get(
+  "/archived/export",
+  requireSession,
+  requireAdministrator,
+  exportArchivedTournamentsHandler,
 );
 tournamentsRouter.get(
   "/:id",

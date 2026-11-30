@@ -110,6 +110,19 @@ consultar todos los torneos.
 de sesión. Admite los mismos filtros y paginación. Requiere rol de organizador
 o administrador.
 
+### Exportar listados de torneos
+
+| Ruta `GET` | Alcance |
+| --- | --- |
+| `/api/tournaments/export` | Los mismos torneos que puede consultar la cuenta o el invitado en el listado general. |
+| `/api/tournaments/mine/export` | Torneos propios de la cuenta organizadora o administradora autenticada. |
+| `/api/tournaments/archived/export` | Torneos retirados. Requiere administrador. |
+
+Enviar `format=pdf` o `format=csv`. Se aplican los mismos filtros
+`search`, `status`, `modality`, `sortBy` y `order` que en el listado. La
+descarga incluye todos los resultados, con sus fechas y cupo. La paginación
+solo se usa en pantalla. Un formato inválido devuelve `400`.
+
 ### Consultar
 
 `GET /api/tournaments/:id`
@@ -491,6 +504,17 @@ consentimiento. El borrado corresponde al capitán vinculado o a un administrado
 - `page`: entero mayor o igual a 1; predeterminado `1`.
 - `limit`: entero entre 1 y 100; predeterminado `10`.
 - Orden actual: creación descendente.
+
+### Exportar el listado de equipos
+
+`GET /api/teams/export?format=pdf&search=halcones`
+
+Disponible para cualquier visitante, igual que el listado público. Acepta
+`format=pdf` o `format=csv` y el filtro opcional `search`. Devuelve todos los
+equipos que coinciden, con descripción y capitán cuando está vinculado.
+
+Para abrir el CSV en una hoja de cálculo que usa otro separador por defecto,
+importalo como UTF-8 y seleccioná la coma como delimitador.
 
 ### Consultar
 

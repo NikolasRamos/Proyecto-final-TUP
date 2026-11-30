@@ -88,6 +88,11 @@
       "key": "freeForAllRevision",
       "value": "0",
       "type": "string"
+    },
+    {
+      "key": "listExportFormat",
+      "value": "pdf",
+      "type": "string"
     }
   ],
   "item": [
@@ -3791,6 +3796,126 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "11 - Exportación de listados",
+      "description": "Elegí pdf o csv en listExportFormat. Agregá los filtros en Params y guardá el cuerpo de la respuesta como archivo.",
+      "item": [
+        {
+          "name": "Exportar torneos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Descarga correcta\", () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const format = pm.variables.get(\"listExportFormat\");",
+                  "  const contentType = format === \"pdf\" ? \"application/pdf\" : \"text/csv\";",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(contentType);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\".\" + format);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tournaments/export?format={{listExportFormat}}",
+            "description": "Admite search, status, modality, sortBy y order. Descarga todos los resultados."
+          }
+        },
+        {
+          "name": "Exportar mis torneos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Descarga correcta\", () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const format = pm.variables.get(\"listExportFormat\");",
+                  "  const contentType = format === \"pdf\" ? \"application/pdf\" : \"text/csv\";",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(contentType);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\".\" + format);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authOrganizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tournaments/mine/export?format={{listExportFormat}}",
+            "description": "Admite search, status, modality, sortBy y order. Descarga todos los resultados."
+          }
+        },
+        {
+          "name": "Exportar torneos retirados",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Descarga correcta\", () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const format = pm.variables.get(\"listExportFormat\");",
+                  "  const contentType = format === \"pdf\" ? \"application/pdf\" : \"text/csv\";",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(contentType);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\".\" + format);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authAdminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tournaments/archived/export?format={{listExportFormat}}",
+            "description": "Admite search, status, modality, sortBy y order. Descarga todos los resultados."
+          }
+        },
+        {
+          "name": "Exportar equipos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Descarga correcta\", () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const format = pm.variables.get(\"listExportFormat\");",
+                  "  const contentType = format === \"pdf\" ? \"application/pdf\" : \"text/csv\";",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(contentType);",
+                  "  pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\".\" + format);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/teams/export?format={{listExportFormat}}",
+            "description": "Admite search. Descarga todos los equipos que coincidan."
+          }
         }
       ]
     }

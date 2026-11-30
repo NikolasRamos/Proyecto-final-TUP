@@ -15,6 +15,8 @@ import {
   apiPatch,
   apiPost,
   apiPut,
+  downloadList,
+  type ListExportFormat,
 } from "./client";
 
 export interface ListTournamentsParams {
@@ -29,25 +31,19 @@ export interface ListTournamentsParams {
   order?: "asc" | "desc";
 }
 
-export function listTournaments(
+function tournamentListUrl(
   {
-    mine = false,
-    archived = false,
+    mine,
+    archived,
     search,
     status,
     modality,
-    page = 1,
-    limit = 5,
     sortBy,
     order,
-  }: ListTournamentsParams = {},
-  token?: string,
+  }: ListTournamentsParams,
+  query: URLSearchParams,
+  suffix = "",
 ) {
-  const query = new URLSearchParams({
-    page: String(page),
-    limit: String(limit),
-  });
-
   if (search) {
     query.set("search", search);
   }
@@ -68,9 +64,34 @@ export function listTournaments(
     query.set("order", order);
   }
 
+  return `/api/tournaments${archived ? "/archived" : mine ? "/mine" : ""}${suffix}?${query}`;
+}
+
+export function listTournaments(
+  { page = 1, limit = 5, ...filters }: ListTournamentsParams = {},
+  token?: string,
+) {
+  const query = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
   return apiGet<PaginatedResponse<Tournament>>(
-    `/api/tournaments${archived ? "/archived" : mine ? "/mine" : ""}?${query.toString()}`,
-    { token },
+    tournamentListUrl(filters, query),
+    {
+      token,
+    },
+  );
+}
+
+export function exportTournaments(
+  filters: Omit<ListTournamentsParams, "page" | "limit">,
+  format: ListExportFormat,
+  token?: string,
+) {
+  return downloadList(
+    tournamentListUrl(filters, new URLSearchParams({ format }), "/export"),
+    format,
+    token,
   );
 }
 

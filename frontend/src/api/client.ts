@@ -112,9 +112,16 @@ export function apiDelete<TResponse>(
   return apiRequest<TResponse>(path, { method: "DELETE", token });
 }
 
-export async function apiDownload(path: string, token: string): Promise<Blob> {
+export async function apiDownload(
+  path: string,
+  token?: string,
+  accept = "application/pdf",
+): Promise<Blob> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { Accept: "application/pdf", Authorization: `Bearer ${token}` },
+    headers: {
+      Accept: accept,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
   });
 
   if (!response.ok) {
@@ -127,4 +134,18 @@ export async function apiDownload(path: string, token: string): Promise<Blob> {
   }
 
   return response.blob();
+}
+
+export type ListExportFormat = "pdf" | "csv";
+
+export function downloadList(
+  path: string,
+  format: ListExportFormat,
+  token?: string,
+) {
+  return apiDownload(
+    path,
+    token,
+    format === "pdf" ? "application/pdf" : "text/csv",
+  );
 }

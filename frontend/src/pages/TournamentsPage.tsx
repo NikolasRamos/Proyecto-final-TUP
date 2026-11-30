@@ -7,13 +7,15 @@ import {
   getMyOrganizerRequest,
   type OrganizerRequestState,
 } from "../api/organizer-requests.api";
-import { listTournaments } from "../api/tournaments.api";
+import { exportTournaments, listTournaments } from "../api/tournaments.api";
 import {
   getCompetitionManagerToken,
   useAuthSession,
 } from "../auth/auth-session";
+import ListExportActions from "../components/ListExportActions";
 import ResourceListSkeleton from "../components/ResourceListSkeleton";
 import TournamentCard from "../components/TournamentCard";
+import { useDebouncedListSearch } from "../hooks/useDebouncedListSearch";
 import type { Pagination } from "../types/api";
 import {
   TOURNAMENT_MODALITIES,
@@ -109,7 +111,8 @@ export default function TournamentsPage({
     session.status === "signedIn" && session.user.role === "administrador";
   const isParticipant =
     session.status === "signedIn" && session.user.role === "participante";
-  const sessionToken = session.status === "signedIn" ? session.token : undefined;
+  const sessionToken =
+    session.status === "signedIn" ? session.token : undefined;
   const token = getCompetitionManagerToken(session);
   const visibleStatuses = token ? tournamentStatuses : publicTournamentStatuses;
   const location = useLocation();
@@ -148,16 +151,14 @@ export default function TournamentsPage({
     order,
   ].join("|");
 
-  const [searchDraft, setSearchDraft] = useState({
-    source: search,
-    value: search,
-  });
+  const { searchInput, setSearchInput } = useDebouncedListSearch(
+    search,
+    setSearchParams,
+  );
   const [result, setResult] = useState<ListState>({
     status: "loading",
     requestKey,
   });
-  const searchInput =
-    searchDraft.source === search ? searchDraft.value : search;
   const state: ListState =
     result.requestKey === requestKey
       ? result
@@ -256,7 +257,7 @@ export default function TournamentsPage({
   }
 
   function clearFilters() {
-    setSearchDraft({ source: "", value: "" });
+    setSearchInput("");
     setSearchParams({});
   }
 
@@ -293,7 +294,8 @@ export default function TournamentsPage({
 
   async function submitOrganizerRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!sessionToken || submittingRequest || requestState === "pending") return;
+    if (!sessionToken || submittingRequest || requestState === "pending")
+      return;
     setSubmittingRequest(true);
     setRequestError("");
     setRequestFeedback("");
@@ -312,7 +314,9 @@ export default function TournamentsPage({
       setRequestState("pending");
       setShowOrganizerForm(false);
       setOrganizerMessage("");
-      setRequestFeedback("Solicitud enviada. Esperá la respuesta de un administrador.");
+      setRequestFeedback(
+        "Solicitud enviada. Esperá la respuesta de un administrador.",
+      );
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setRequestState("pending");
@@ -371,7 +375,10 @@ export default function TournamentsPage({
       </header>
 
       {isParticipant && !mine && !archived && (
-        <section className="form-card" aria-labelledby="organizer-request-title">
+        <section
+          className="form-card"
+          aria-labelledby="organizer-request-title"
+        >
           <h2 id="organizer-request-title">¿Querés organizar torneos?</h2>
           <p className="field-hint">
             Mandanos una solicitud contándonos por qué querés ser organizador.
@@ -449,7 +456,8 @@ export default function TournamentsPage({
                   placeholder="Contanos qué experiencia tenés y qué torneo te gustaría organizar"
                 />
                 <p className="field-hint">
-                  Escribí entre 10 y 1000 caracteres. {organizerMessage.length}/1000
+                  Escribí entre 10 y 1000 caracteres. {organizerMessage.length}
+                  /1000
                 </p>
               </div>
               {requestError && (
@@ -471,7 +479,9 @@ export default function TournamentsPage({
                 <button
                   className="primary-button"
                   type="submit"
-                  disabled={submittingRequest || organizerMessage.trim().length < 10}
+                  disabled={
+                    submittingRequest || organizerMessage.trim().length < 10
+                  }
                 >
                   Enviar solicitud
                 </button>
@@ -496,12 +506,7 @@ export default function TournamentsPage({
                 id="tournament-search"
                 type="search"
                 value={searchInput}
-                onChange={(event) =>
-                  setSearchDraft({
-                    source: search,
-                    value: event.target.value,
-                  })
-                }
+                onChange={(event) => setSearchInput(event.target.value)}
                 placeholder="Nombre o descripción"
                 maxLength={120}
               />
@@ -614,6 +619,20 @@ export default function TournamentsPage({
             </strong>
           )}
         </div>
+
+        <ListExportActions
+          download={(format) =>
+            exportTournaments(
+              { mine, archived, search, status, modality, sortBy, order },
+              format,
+              token,
+            )
+          }
+          name={
+            archived ? "torneos-retirados" : mine ? "mis-torneos" : "torneos"
+          }
+          disabled={state.status !== "success" || searchInput.trim() !== search}
+        />
 
         {state.status === "loading" && (
           <ResourceListSkeleton
