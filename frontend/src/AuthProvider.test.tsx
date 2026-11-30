@@ -22,7 +22,11 @@ const participant: SessionUser = {
   role: "participante",
 };
 
-const organizer: SessionUser = { ...participant, idRol: 2, role: "organizador" };
+const organizer: SessionUser = {
+  ...participant,
+  idRol: 2,
+  role: "organizador",
+};
 
 function SessionProbe() {
   const { session } = useAuthSession();
@@ -33,17 +37,19 @@ function SessionProbe() {
   );
 }
 
-function renderSession() {
-  return render(
-    <AuthProvider>
-      <SessionProbe />
-    </AuthProvider>,
-  );
+async function renderSession() {
+  await act(async () => {
+    render(
+      <AuthProvider>
+        <SessionProbe />
+      </AuthProvider>,
+    );
+  });
 }
 
 describe("AuthProvider", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.mocked(getCurrentSession).mockReset();
     window.sessionStorage.clear();
     window.localStorage.clear();
     window.sessionStorage.setItem("gestion-torneos.session", "token-de-prueba");
@@ -54,11 +60,8 @@ describe("AuthProvider", () => {
       .mockResolvedValueOnce(participant)
       .mockResolvedValueOnce(organizer);
 
-    renderSession();
-
-    expect(await screen.findByTestId("sesion")).toHaveTextContent(
-      "participante",
-    );
+    await renderSession();
+    expect(screen.getByTestId("sesion")).toHaveTextContent("participante");
 
     act(() => {
       window.dispatchEvent(new Event("focus"));
@@ -72,14 +75,13 @@ describe("AuthProvider", () => {
       .mockResolvedValueOnce(participant)
       .mockResolvedValueOnce(organizer);
 
-    renderSession();
-
-    expect(await screen.findByTestId("sesion")).toHaveTextContent(
-      "participante",
-    );
+    await renderSession();
+    expect(screen.getByTestId("sesion")).toHaveTextContent("participante");
 
     act(() => {
-      window.dispatchEvent(new StorageEvent("storage", { key: rolesChangedKey }));
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: rolesChangedKey }),
+      );
     });
 
     expect(await screen.findByText("organizador")).toBeInTheDocument();
