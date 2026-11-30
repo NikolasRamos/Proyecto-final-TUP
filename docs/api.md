@@ -667,12 +667,16 @@ torneo está `open`.
 
 ## Autenticación
 
-- `POST /api/auth/register` recibe `nombre`, `email` y `password`. Devuelve
-  `201` con los datos de la cuenta. El servidor asigna el rol `participante`.
-  Un correo ya registrado devuelve `409`.
-- `POST /api/auth/login` recibe `email` y `password`. Devuelve `200` con `token`
-  (JWT con vigencia de 8 horas) y `data` con la cuenta. Credenciales incorrectas
-  devuelven `401`.
+- `POST /api/auth/register` recibe `nombre`, `email`, `password` y, cuando el
+  CAPTCHA está activo, `recaptchaToken`. Devuelve `201` con los datos de la
+  cuenta. El servidor asigna el rol `participante`. Un correo ya registrado
+  devuelve `409`.
+- `POST /api/auth/login` recibe `email`, `password` y, cuando el CAPTCHA está
+  activo, `recaptchaToken`. Devuelve `200` con `token` (JWT con vigencia de 8
+  horas) y `data` con la cuenta. Credenciales incorrectas devuelven `401`.
+- Si `RECAPTCHA_SECRET_KEY` está configurada, ambos endpoints exigen un token
+  válido y responden `400` cuando falta o no supera la verificación con Google.
+  Sin esa variable la verificación queda desactivada.
 - `GET /api/auth/me` recibe `Authorization: Bearer <token>` y devuelve la cuenta
   autenticada con `idUsuario`, `nombre`, `email`, `idRol` y `role`. El nombre del
   rol se lee de la base y refleja las asignaciones posteriores al login. Si la
