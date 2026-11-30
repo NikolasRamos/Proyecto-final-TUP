@@ -10,18 +10,32 @@ interface Registration extends Credentials {
   nombre: string;
 }
 
-export async function register(details: Registration): Promise<string> {
-  const response = await apiPost<{ data: { email: string } }, Registration>(
-    "/api/auth/register",
-    details,
-  );
+type WithRecaptcha<T> = T & { recaptchaToken?: string };
+
+export async function register(
+  details: Registration,
+  recaptchaToken?: string,
+): Promise<string> {
+  const body: WithRecaptcha<Registration> = recaptchaToken
+    ? { ...details, recaptchaToken }
+    : details;
+  const response = await apiPost<
+    { data: { email: string } },
+    WithRecaptcha<Registration>
+  >("/api/auth/register", body);
   return response.data.email;
 }
 
-export async function login(credentials: Credentials): Promise<string> {
-  const response = await apiPost<{ token: string }, Credentials>(
+export async function login(
+  credentials: Credentials,
+  recaptchaToken?: string,
+): Promise<string> {
+  const body: WithRecaptcha<Credentials> = recaptchaToken
+    ? { ...credentials, recaptchaToken }
+    : credentials;
+  const response = await apiPost<{ token: string }, WithRecaptcha<Credentials>>(
     "/api/auth/login",
-    credentials,
+    body,
   );
   return response.token;
 }

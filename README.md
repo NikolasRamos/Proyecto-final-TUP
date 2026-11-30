@@ -130,11 +130,18 @@ El backend lee las variables del archivo `.env` ubicado en la raíz:
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Base de datos y credenciales locales |
 | `DB_SSL`, `DB_POOL_MAX`             | SSL y límite de conexiones           |
 | `JWT_SECRET`                        | Secreto para firmar y validar JWT    |
+| `RECAPTCHA_SECRET_KEY`              | Secreto de reCAPTCHA v2 en el backend |
 | `VITE_API_URL`                      | URL pública de la API para React     |
+| `VITE_RECAPTCHA_SITE_KEY`           | Site key de reCAPTCHA v2 en el front |
 
 En desarrollo, Vite reenvía `/api` a Express usando `VITE_API_URL` de
 `frontend/.env` o `http://127.0.0.1:3000` por defecto. Abrí la dirección
 que muestre Vite si `5173` está ocupado.
+
+El CAPTCHA v2 de registro y login se activa al configurar `RECAPTCHA_SECRET_KEY`
+en la API y `VITE_RECAPTCHA_SITE_KEY` en el frontend. Con alguna de las dos
+ausente, el flujo sigue funcionando sin verificación (útil en local). Las claves
+se obtienen en [Google reCAPTCHA](https://www.google.com/recaptcha/admin).
 
 La explicación completa de los archivos de entorno, Docker y procedimientos
 habituales está en [`docs/development.md`](docs/development.md).

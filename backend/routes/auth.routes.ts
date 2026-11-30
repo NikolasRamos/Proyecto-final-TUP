@@ -5,11 +5,12 @@ import {
   register,
 } from "../controllers/auth.controller.js";
 import { requireSession } from "../middlewares/auth.middleware.js";
+import { requireRecaptcha } from "../middlewares/recaptcha.middleware.js";
 
 const router = Router();
 
-router.post("/register", register);
-router.post("/login", login);
+router.post("/register", requireRecaptcha, register);
+router.post("/login", requireRecaptcha, login);
 router.get("/me", requireSession, getCurrentSession);
 
 export default router;

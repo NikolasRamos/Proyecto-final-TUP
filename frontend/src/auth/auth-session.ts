@@ -9,7 +9,11 @@ export type SessionState =
 
 interface AuthSession {
   session: SessionState;
-  signIn(email: string, password: string): Promise<void>;
+  signIn(
+    email: string,
+    password: string,
+    recaptchaToken?: string,
+  ): Promise<void>;
   signOut(): void;
   retry(): void;
 }

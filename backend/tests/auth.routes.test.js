@@ -19,6 +19,7 @@ describe("Registro e inicio de sesión", () => {
 
   beforeEach(() => {
     vi.stubEnv("JWT_SECRET", secret);
+    vi.stubEnv("RECAPTCHA_SECRET_KEY", "");
     vi.spyOn(User, "findOne").mockResolvedValue(null);
     vi.spyOn(User, "findAll").mockResolvedValue([]);
     vi.spyOn(Role, "findOne").mockResolvedValue(
@@ -200,5 +201,56 @@ describe("GET /api/auth/me", () => {
       .set("Authorization", `Bearer ${token}`);
 
     expect(response.status).toBe(401);
+  });
+});
+
+describe("reCAPTCHA en registro e inicio de sesión", () => {
+  let insert;
+
+  beforeEach(() => {
+    vi.stubEnv("JWT_SECRET", secret);
+    vi.stubEnv("RECAPTCHA_SECRET_KEY", "secreto-de-recaptcha");
+    vi.spyOn(User, "findOne").mockResolvedValue(null);
+    vi.spyOn(Role, "findOne").mockResolvedValue(
+      Role.build({ idRol: 12, nombre: "participante" }),
+    );
+    insert = vi.spyOn(User.queryInterface, "insert");
+    insert.mockImplementation(async (user) => {
+      user.setDataValue("idUsuario", 42);
+      return [user, 1];
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ success: true })));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("pide verificación en registro y login cuando el CAPTCHA está activo", async () => {
+    const registration = await request(app)
+      .post("/api/auth/register")
+      .send(credentials);
+    const login = await request(app).post("/api/auth/login").send({
+      email: credentials.email,
+      password: credentials.password,
+    });
+
+    expect(registration.status).toBe(400);
+    expect(registration.body.message).toMatch(/verificación/);
+    expect(login.status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("registra un usuario cuando el token es válido", async () => {
+    const response = await request(app)
+      .post("/api/auth/register")
+      .send({ ...credentials, recaptchaToken: "token-valido" });
+
+    expect(response.status).toBe(201);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(insert).toHaveBeenCalledOnce();
   });
 });
