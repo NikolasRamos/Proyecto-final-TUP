@@ -671,13 +671,14 @@ torneo está `open`.
   CAPTCHA está activo, `recaptchaToken`. Devuelve `201` con los datos de la
   cuenta. El servidor asigna el rol `participante`. Un correo ya registrado
   devuelve `409`.
-- Si Resend está configurado, el registro envía un correo de bienvenida
-  después de guardar la cuenta. Si falla el envío, la cuenta queda creada y
-  la respuesta sigue siendo `201`. La cuenta queda habilitada para iniciar
-  sesión desde el registro.
+- Cuando están configurados Resend y `APP_PUBLIC_URL`, el registro devuelve
+  `data.requiresEmailVerification: true` y envía un enlace de confirmación.
+  La cuenta queda pendiente hasta confirmar el correo. Si el envío falla,
+  el usuario puede pedir otro enlace.
 - `POST /api/auth/login` recibe `email`, `password` y, cuando el CAPTCHA está
   activo, `recaptchaToken`. Devuelve `200` con `token` (JWT con vigencia de 8
   horas) y `data` con la cuenta. Credenciales incorrectas devuelven `401`.
+  Una cuenta pendiente con credenciales correctas devuelve `403`.
 - Si `RECAPTCHA_SECRET_KEY` está configurada, ambos endpoints exigen un token
   válido y responden `400` cuando falta o no supera la verificación con Google.
   Sin esa variable la verificación queda desactivada.
@@ -689,6 +690,22 @@ torneo está `open`.
 - El registro y el inicio de sesión normalizan el correo y excluyen la
   contraseña de la respuesta.
   Para emitir tokens, el servidor necesita configurar `JWT_SECRET`.
+
+### Verificar el correo y recuperar una contraseña
+
+| Ruta `POST` | Cuerpo JSON | Resultado |
+| --- | --- | --- |
+| `/api/auth/resend-verification` | `email` y `recaptchaToken` cuando está activo | `202` con un mensaje genérico. Envía un nuevo enlace a una cuenta pendiente. |
+| `/api/auth/verify-email` | `token` y `password` del registro | `200` al confirmar la cuenta. Devuelve `400` si el enlace o la contraseña son inválidos. |
+| `/api/auth/forgot-password` | `email` y `recaptchaToken` cuando está activo | `202` con un mensaje genérico. Envía el enlace si encuentra la cuenta. |
+| `/api/auth/reset-password` | `token` y la nueva `password` | `200` al guardar la contraseña y revocar las sesiones anteriores. Devuelve `400` si el enlace es inválido. |
+
+Los enlaces son de un solo uso. El de verificación vence en 24 horas y el de
+recuperación en 30 minutos. Se admite un envío por cuenta y por tipo de enlace
+cada minuto. La API devuelve `503` al pedir un enlace si falta configurar
+el envío. La migración `users-auth-email.cjs` se ejecuta después de `user.cjs`,
+preserva el acceso de las cuentas existentes y completa las claves foráneas
+de las solicitudes de organizador en instalaciones nuevas.
 
 ### Asignar un rol a una cuenta nueva
 

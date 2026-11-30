@@ -7,6 +7,8 @@ import {
   useAuthSession,
 } from "./auth/auth-session";
 import SessionBar from "./components/SessionBar";
+import AccountEmailLinkPage from "./pages/AccountEmailLinkPage";
+import AccountEmailRequestPage from "./pages/AccountEmailRequestPage";
 import AdminPage from "./pages/AdminPage";
 import PublicHomePage from "./pages/PublicHomePage";
 import CreateTeamPage from "./pages/CreateTeamPage";
@@ -80,6 +82,22 @@ function AppRoutes() {
       <Route path="/" element={<PublicHomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/forgot-password"
+        element={<AccountEmailRequestPage key="reset" purpose="reset" />}
+      />
+      <Route
+        path="/resend-verification"
+        element={<AccountEmailRequestPage key="verify" purpose="verify" />}
+      />
+      <Route
+        path="/reset-password"
+        element={<AccountEmailLinkPage key="reset" purpose="reset" />}
+      />
+      <Route
+        path="/verify-email"
+        element={<AccountEmailLinkPage key="verify" purpose="verify" />}
+      />
       <Route path="/teams" element={<TeamsPage />} />
       <Route path="/teams/:id" element={<TeamDetailPage />} />
       <Route path="/tournaments" element={<TournamentsPage />} />

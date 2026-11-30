@@ -3,6 +3,17 @@
 module.exports = {
   async up(queryInterface, Sequelize) {
     await queryInterface.sequelize.transaction(async (transaction) => {
+      // On a fresh database, user.cjs runs after the numbered migrations.
+      // users-auth-email.cjs adds the foreign keys once usuario exists.
+      const hasUsers = await queryInterface.tableExists("usuario", {
+        transaction,
+      });
+      const userReference = hasUsers
+        ? {
+            references: { model: "usuario", key: "idUsuario" },
+            onUpdate: "CASCADE",
+          }
+        : {};
       await queryInterface.createTable(
         "organizer_requests",
         {
@@ -15,9 +26,7 @@ module.exports = {
           user_id: {
             type: Sequelize.INTEGER,
             allowNull: false,
-            references: { model: "usuario", key: "idUsuario" },
-            onUpdate: "CASCADE",
-            onDelete: "CASCADE",
+            ...(hasUsers ? { ...userReference, onDelete: "CASCADE" } : {}),
           },
           message: { type: Sequelize.TEXT, allowNull: false },
           status: {
@@ -28,9 +37,7 @@ module.exports = {
           reviewed_by: {
             type: Sequelize.INTEGER,
             allowNull: true,
-            references: { model: "usuario", key: "idUsuario" },
-            onUpdate: "CASCADE",
-            onDelete: "SET NULL",
+            ...(hasUsers ? { ...userReference, onDelete: "SET NULL" } : {}),
           },
           reviewed_at: { type: Sequelize.DATE, allowNull: true },
           created_at: { type: Sequelize.DATE, allowNull: false },

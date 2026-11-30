@@ -13,7 +13,9 @@ export default function RegisterPage() {
   const { session } = useAuthSession();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
+  const [registration, setRegistration] = useState<Awaited<
+    ReturnType<typeof register>
+  > | null>(null);
   const [captchaToken, setCaptchaToken] = useState("");
   const captchaRef = useRef<RecaptchaFieldHandle>(null);
 
@@ -33,7 +35,7 @@ export default function RegisterPage() {
     setSubmitting(true);
 
     try {
-      const email = await register(
+      const result = await register(
         {
           nombre: String(fields.get("nombre") ?? "").trim(),
           email: String(fields.get("email") ?? "").trim(),
@@ -41,7 +43,7 @@ export default function RegisterPage() {
         },
         recaptchaEnabled ? captchaToken : undefined,
       );
-      setRegisteredEmail(email);
+      setRegistration(result);
     } catch (failure) {
       captchaRef.current?.reset();
       setError(
@@ -55,8 +57,17 @@ export default function RegisterPage() {
   }
 
   if (session.status === "signedIn") return <Navigate to="/" replace />;
-  if (registeredEmail) {
-    return <Navigate to="/login" replace state={{ registeredEmail }} />;
+  if (registration) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          registeredEmail: registration.email,
+          requiresEmailVerification: registration.requiresEmailVerification,
+        }}
+      />
+    );
   }
 
   return (

@@ -11,19 +11,48 @@ interface Registration extends Credentials {
 }
 
 type WithRecaptcha<T> = T & { recaptchaToken?: string };
+type AccountEmailPurpose = "verify" | "reset";
 
-export async function register(
-  details: Registration,
-  recaptchaToken?: string,
-): Promise<string> {
+const accountEmailPaths = {
+  verify: { request: "resend-verification", complete: "verify-email" },
+  reset: { request: "forgot-password", complete: "reset-password" },
+};
+
+export async function register(details: Registration, recaptchaToken?: string) {
   const body: WithRecaptcha<Registration> = recaptchaToken
     ? { ...details, recaptchaToken }
     : details;
   const response = await apiPost<
-    { data: { email: string } },
+    { data: { email: string; requiresEmailVerification?: boolean } },
     WithRecaptcha<Registration>
   >("/api/auth/register", body);
-  return response.data.email;
+  return response.data;
+}
+
+export async function requestAccountEmail(
+  purpose: AccountEmailPurpose,
+  email: string,
+  recaptchaToken?: string,
+) {
+  const body = recaptchaToken ? { email, recaptchaToken } : { email };
+  const response = await apiPost<{ message: string }, typeof body>(
+    `/api/auth/${accountEmailPaths[purpose].request}`,
+    body,
+  );
+  return response.message;
+}
+
+export async function completeAccountEmail(
+  purpose: AccountEmailPurpose,
+  token: string,
+  password: string,
+) {
+  const body = { token, password };
+  const response = await apiPost<{ message: string }, typeof body>(
+    `/api/auth/${accountEmailPaths[purpose].complete}`,
+    body,
+  );
+  return response.message;
 }
 
 export async function login(

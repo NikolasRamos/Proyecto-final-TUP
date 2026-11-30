@@ -230,6 +230,30 @@ describe("GET /api/auth/me", () => {
     vi.unstubAllEnvs();
   });
 
+  it("rechaza un JWT previo a la recuperación de contraseña", async () => {
+    vi.stubEnv("JWT_SECRET", secret);
+    const user = User.build({
+      ...credentials,
+      idUsuario: 42,
+      idRol: 12,
+      sessionVersion: 1,
+    });
+    vi.spyOn(User, "findByPk").mockResolvedValue(user);
+    const token = jwt.sign(
+      { idUsuario: 42, idRol: 12, sessionVersion: 0 },
+      secret,
+      {
+        expiresIn: "1h",
+      },
+    );
+
+    const response = await request(app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(401);
+  });
+
   it("devuelve solo los datos de la sesión y el rol actual de la base", async () => {
     vi.stubEnv("JWT_SECRET", secret);
     const user = User.build({ ...credentials, idUsuario: 42, idRol: 12 });

@@ -19,6 +19,8 @@ export class User extends Model<
   declare email: string;
   declare password: string;
   declare idRol: number;
+  declare emailVerificationPending: CreationOptional<boolean>;
+  declare sessionVersion: CreationOptional<number>;
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
   declare readonly deletedAt: CreationOptional<Date | null>;
@@ -73,6 +75,18 @@ User.init(
       validate: {
         notNull: { msg: "El rol es obligatorio" },
       },
+    },
+    emailVerificationPending: {
+      type: DataTypes.BOOLEAN,
+      field: "email_verification_pending",
+      allowNull: false,
+      defaultValue: false,
+    },
+    sessionVersion: {
+      type: DataTypes.INTEGER,
+      field: "session_version",
+      allowNull: false,
+      defaultValue: 0,
     },
     createdAt: {
       type: DataTypes.DATE,

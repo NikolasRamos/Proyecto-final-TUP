@@ -1,15 +1,16 @@
 import type { Request, Response } from "express";
 import jwt from "jsonwebtoken";
-import { col, fn, UniqueConstraintError, where } from "sequelize";
+import { UniqueConstraintError } from "sequelize";
 
 import Role from "../models/role.js";
 import User from "../models/user.js";
 import { loginSchema, registerSchema } from "../schemas/auth.schema.js";
-import { sendWelcomeEmail } from "../services/welcome-email.service.js";
-
-function emailMatches(email: string) {
-  return where(fn("lower", col("email")), email);
-}
+import {
+  emailMatches,
+  getAccountEmailConfig,
+  sendAccountEmail,
+} from "../services/account-email.service.js";
+import { sendWelcomeEmail } from "../services/resend-email.service.js";
 
 function duplicateEmail(response: Response): Response {
   return response.status(409).json({
@@ -32,6 +33,7 @@ export async function register(
   }
 
   const { nombre, email, password } = validation.data;
+  const emailConfig = getAccountEmailConfig();
 
   try {
     const existingUser = await User.findOne({
@@ -56,14 +58,31 @@ export async function register(
       email,
       password,
       idRol: role.idRol,
+      emailVerificationPending: Boolean(emailConfig),
     });
     const { idUsuario, idRol, createdAt, updatedAt } = user;
-    await sendWelcomeEmail({ nombre, email });
+    if (emailConfig) {
+      try {
+        await sendAccountEmail(idUsuario, "verify", emailConfig);
+      } catch {
+        console.warn("No se pudo preparar el correo de verificación");
+      }
+    } else {
+      await sendWelcomeEmail({ nombre, email });
+    }
 
     return response.status(201).json({
       success: true,
       message: "Usuario registrado con éxito",
-      data: { idUsuario, nombre, email, idRol, createdAt, updatedAt },
+      data: {
+        idUsuario,
+        nombre,
+        email,
+        idRol,
+        createdAt,
+        updatedAt,
+        requiresEmailVerification: Boolean(emailConfig),
+      },
     });
   } catch (error) {
     if (error instanceof UniqueConstraintError) return duplicateEmail(response);
@@ -109,8 +128,17 @@ export async function login(
       });
     }
 
-    const { idUsuario, idRol, nombre, email: userEmail } = user;
-    const token = jwt.sign({ idUsuario, idRol }, secret, { expiresIn: "8h" });
+    if (user.emailVerificationPending) {
+      return response.status(403).json({
+        success: false,
+        message: "Confirmá tu correo electrónico antes de iniciar sesión.",
+      });
+    }
+
+    const { idUsuario, idRol, nombre, email: userEmail, sessionVersion } = user;
+    const token = jwt.sign({ idUsuario, idRol, sessionVersion }, secret, {
+      expiresIn: "8h",
+    });
 
     return response.status(200).json({
       success: true,
