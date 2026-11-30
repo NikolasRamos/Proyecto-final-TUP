@@ -6,7 +6,15 @@ import type {
   TeamResponse,
   UpdateTeamInput,
 } from "../types/team";
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "./client";
+import {
+  apiDelete,
+  apiGet,
+  apiPatch,
+  apiPost,
+  apiPut,
+  downloadList,
+  type ListExportFormat,
+} from "./client";
 
 export interface ListTeamsParams {
   search?: string;
@@ -29,6 +37,12 @@ export function listTeams({
   }
 
   return apiGet<PaginatedResponse<Team>>(`/api/teams?${query.toString()}`);
+}
+
+export function exportTeams(search: string, format: ListExportFormat) {
+  const query = new URLSearchParams({ format });
+  if (search) query.set("search", search);
+  return downloadList(`/api/teams/export?${query}`, format);
 }
 
 export function createTeam(team: CreateTeamInput, token: string) {

@@ -1,3 +1,4 @@
+import { TOURNAMENT_MODALITY_LABELS } from "../models/Tournament.js";
 import {
   createTournamentSchema,
   listTournamentsQuerySchema,
@@ -16,10 +17,38 @@ import {
   deleteTournament,
   getTournamentById,
   listTournaments,
+  listTournamentsForExport,
   updateTournament,
   updateTournamentStatus,
   updateTournamentArchive,
 } from "../services/tournaments.service.js";
+import { exportList, listExportQuery } from "./list-export.controller.js";
+
+const tournamentExportSchema = listExportQuery(listTournamentsQuerySchema);
+const tournamentExportColumns = [
+  ["ID", 40],
+  ["Torneo", 185],
+  ["Formato", 95],
+  ["Estado", 91],
+  ["Participación", 75],
+  ["Cupo", 45],
+  ["Cierre de inscripción", 88],
+  ["Inicio", 65],
+  ["Fin", 65],
+];
+const tournamentStatusLabels = {
+  draft: "Borrador",
+  open: "Inscripción abierta",
+  in_progress: "En curso",
+  finished: "Finalizado",
+  cancelled: "Cancelado",
+};
+
+function myTournamentVisibility({ authUser }) {
+  return { organizerAccountId: authUser.idUsuario };
+}
+
+const archivedTournamentVisibility = { archivedOnly: true };
 
 function getTournamentVisibility({ authRole, authUser }) {
   if (authRole === "administrador") return { publicOnly: false };
@@ -38,13 +67,68 @@ export function listTournamentsHandler(request, response) {
 }
 
 export function listMyTournamentsHandler(request, response) {
-  return sendTournamentList(request, response, {
-    organizerAccountId: response.locals.authUser.idUsuario,
-  });
+  return sendTournamentList(
+    request,
+    response,
+    myTournamentVisibility(response.locals),
+  );
 }
 
 export function listArchivedTournamentsHandler(request, response) {
-  return sendTournamentList(request, response, { archivedOnly: true });
+  return sendTournamentList(request, response, archivedTournamentVisibility);
+}
+
+function exportTournamentList(request, response, visibility, name, title) {
+  return exportList(request, response, {
+    schema: tournamentExportSchema,
+    name,
+    title,
+    columns: tournamentExportColumns,
+    async loadRows(filters) {
+      const tournaments = await listTournamentsForExport(filters, visibility);
+      return tournaments.map((tournament) => [
+        tournament.id,
+        tournament.name,
+        TOURNAMENT_MODALITY_LABELS[tournament.modality] ?? tournament.modality,
+        tournamentStatusLabels[tournament.status] ?? tournament.status,
+        tournament.isTeamTournament === false ? "Individual" : "Por equipos",
+        tournament.maxParticipants,
+        tournament.registrationDeadline,
+        tournament.startDate,
+        tournament.endDate,
+      ]);
+    },
+  });
+}
+
+export function exportTournamentsHandler(request, response) {
+  return exportTournamentList(
+    request,
+    response,
+    getTournamentVisibility(response.locals),
+    "torneos",
+    "Listado de torneos",
+  );
+}
+
+export function exportMyTournamentsHandler(request, response) {
+  return exportTournamentList(
+    request,
+    response,
+    myTournamentVisibility(response.locals),
+    "mis-torneos",
+    "Mis torneos",
+  );
+}
+
+export function exportArchivedTournamentsHandler(request, response) {
+  return exportTournamentList(
+    request,
+    response,
+    archivedTournamentVisibility,
+    "torneos-retirados",
+    "Torneos retirados",
+  );
 }
 
 async function sendTournamentList(request, response, visibility) {

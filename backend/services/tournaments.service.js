@@ -39,16 +39,8 @@ export function createTournament(tournamentData) {
   return Tournament.create(tournamentData);
 }
 
-export function listTournaments(
-  {
-    search,
-    status,
-    modality,
-    page,
-    limit,
-    sortBy = "createdAt",
-    order = "desc",
-  },
+function tournamentListQuery(
+  { search, status, modality, sortBy = "createdAt", order = "desc" },
   { publicOnly = false, organizerAccountId, archivedOnly = false } = {},
 ) {
   const where = {};
@@ -86,14 +78,40 @@ export function listTournaments(
 
   const model = archivedOnly ? Tournament.unscoped() : Tournament;
   if (archivedOnly) where.isArchived = true;
+  const ordering = [
+    [sortBy, order.toUpperCase()],
+    ["id", "ASC"],
+  ];
+  return { model, where, ordering };
+}
+
+export function listTournaments({ page, limit, ...filters }, visibility) {
+  const { model, where, ordering } = tournamentListQuery(filters, visibility);
   return model.findAndCountAll({
     where,
-    order: [
-      [sortBy, order.toUpperCase()],
-      ["id", "ASC"],
-    ],
+    order: ordering,
     limit,
     offset: (page - 1) * limit,
+  });
+}
+
+export function listTournamentsForExport(filters, visibility) {
+  const { model, where, ordering } = tournamentListQuery(filters, visibility);
+  return model.findAll({
+    where,
+    order: ordering,
+    attributes: [
+      "id",
+      "name",
+      "modality",
+      "status",
+      "isTeamTournament",
+      "maxParticipants",
+      "registrationDeadline",
+      "startDate",
+      "endDate",
+    ],
+    raw: true,
   });
 }
 

@@ -143,7 +143,7 @@ export function assignTeamCaptain(teamId, captainId) {
   });
 }
 
-export async function listTeams({ search, page, limit }) {
+function teamListQuery(search) {
   const where = {};
 
   if (search) {
@@ -153,9 +153,12 @@ export async function listTeams({ search, page, limit }) {
     ];
   }
 
+  return { where, order: [["createdAt", "DESC"]] };
+}
+
+export async function listTeams({ search, page, limit }) {
   const result = await Team.findAndCountAll({
-    where,
-    order: [["createdAt", "DESC"]],
+    ...teamListQuery(search),
     limit,
     offset: (page - 1) * limit,
   });
@@ -163,6 +166,16 @@ export async function listTeams({ search, page, limit }) {
   await attachCaptainNames(result.rows);
   await attachMemberNames(result.rows);
   return result;
+}
+
+export async function listTeamsForExport({ search }) {
+  const teams = await Team.findAll({
+    ...teamListQuery(search),
+    attributes: ["id", "name", "description", "captainAccountId"],
+    raw: true,
+  });
+  await attachCaptainNames(teams);
+  return teams;
 }
 
 export async function getTeamById(teamId) {

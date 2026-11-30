@@ -16,9 +16,38 @@ import {
   getTeamById,
   listTeamMembers,
   listTeams,
+  listTeamsForExport,
   removeTeamMember,
   updateTeam,
 } from "../services/teams.service.js";
+import { exportList, listExportQuery } from "./list-export.controller.js";
+
+const teamExportSchema = listExportQuery(listTeamsQuerySchema);
+const teamExportColumns = [
+  ["ID", 48],
+  ["Equipo", 200],
+  ["Descripción", 340],
+  ["Capitán", 155],
+];
+
+export function exportTeamsHandler(request, response) {
+  return exportList(request, response, {
+    schema: teamExportSchema,
+    name: "equipos",
+    title: "Listado de equipos",
+    columns: teamExportColumns,
+    async loadRows(filters) {
+      const teams = await listTeamsForExport(filters);
+      return teams.map((team) => [
+        team.id,
+        team.name,
+        team.description,
+        team.captainName ??
+          (team.captainAccountId ? `Usuario #${team.captainAccountId}` : ""),
+      ]);
+    },
+  });
+}
 
 export async function listTeamsHandler(request, response) {
   const validation = listTeamsQuerySchema.safeParse(request.query);

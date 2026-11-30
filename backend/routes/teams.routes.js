@@ -13,6 +13,7 @@ import {
   assignTeamCaptainHandler,
   createTeamHandler,
   deleteTeamHandler,
+  exportTeamsHandler,
   getTeamByIdHandler,
   listTeamMembersHandler,
   listTeamsHandler,
@@ -32,6 +33,7 @@ import {
 const teamsRouter = Router();
 
 teamsRouter.get("/", listTeamsHandler);
+teamsRouter.get("/export", exportTeamsHandler);
 teamsRouter.get("/mine", requireSession, listMyTeamsHandler);
 teamsRouter.get(
   "/membership-requests",

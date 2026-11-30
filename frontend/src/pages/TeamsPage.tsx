@@ -1,10 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 
-import { listTeams } from "../api/teams.api";
+import { exportTeams, listTeams } from "../api/teams.api";
 import { getTeamCreatorToken, useAuthSession } from "../auth/auth-session";
+import ListExportActions from "../components/ListExportActions";
 import ResourceListSkeleton from "../components/ResourceListSkeleton";
 import TeamCard from "../components/TeamCard";
+import { useDebouncedListSearch } from "../hooks/useDebouncedListSearch";
 import type { Pagination } from "../types/api";
 import type { Team } from "../types/team";
 
@@ -51,16 +53,14 @@ export default function TeamsPage() {
   const requestedLimit = readPositiveInteger(searchParams.get("limit"), 10);
   const limit = [5, 10, 20].includes(requestedLimit) ? requestedLimit : 10;
   const requestKey = [search, page, limit].join("|");
-  const [searchDraft, setSearchDraft] = useState({
-    source: search,
-    value: search,
-  });
+  const { searchInput, setSearchInput } = useDebouncedListSearch(
+    search,
+    setSearchParams,
+  );
   const [result, setResult] = useState<ListState>({
     status: "loading",
     requestKey,
   });
-  const searchInput =
-    searchDraft.source === search ? searchDraft.value : search;
   const state: ListState =
     result.requestKey === requestKey
       ? result
@@ -133,7 +133,7 @@ export default function TeamsPage() {
   }
 
   function clearSearch() {
-    setSearchDraft({ source: "", value: "" });
+    setSearchInput("");
     setSearchParams({});
   }
 
@@ -175,12 +175,7 @@ export default function TeamsPage() {
                 id="team-search"
                 type="search"
                 value={searchInput}
-                onChange={(event) =>
-                  setSearchDraft({
-                    source: search,
-                    value: event.target.value,
-                  })
-                }
+                onChange={(event) => setSearchInput(event.target.value)}
                 placeholder="Nombre o descripción"
                 maxLength={120}
               />
@@ -227,6 +222,12 @@ export default function TeamsPage() {
             </strong>
           )}
         </div>
+
+        <ListExportActions
+          download={(format) => exportTeams(search, format)}
+          name="equipos"
+          disabled={state.status !== "success" || searchInput.trim() !== search}
+        />
 
         {state.status === "loading" && (
           <ResourceListSkeleton

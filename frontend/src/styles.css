@@ -826,6 +826,10 @@ section[aria-labelledby="modules-title"] > h2 {
   margin-bottom: 1.25rem;
 }
 
+.list-exports {
+  margin-bottom: 1.25rem;
+}
+
 .feedback-message > p {
   margin: 0;
   color: inherit;
