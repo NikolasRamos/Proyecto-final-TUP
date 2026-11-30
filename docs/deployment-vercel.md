@@ -203,6 +203,27 @@ una terminal autorizada se usa la conexión directa.
 
 ## 8. Desplegar y validar
 
+### Correo de bienvenida con Resend
+
+1. Verificá en Resend un dominio que administrás. Creá una clave con permiso
+   **Sending access** para ese dominio.
+   [Dominios verificados](https://resend.com/docs/dashboard/domains/introduction)
+   · [Permisos de las claves](https://resend.com/changelog/new-api-key-permissions).
+2. En **Settings → Environment Variables** del proyecto de Vercel, cargá en
+   **Production** `RESEND_API_KEY` como secreto y `RESEND_FROM_EMAIL` con un
+   remitente del dominio verificado, por ejemplo `TorneX <bienvenida@ejemplo.com>`.
+   Para una prueba local, usá esos mismos nombres en el `.env` de la raíz.
+3. Volvé a desplegar y registrá una cuenta de prueba con un correo propio.
+   Para una primera prueba local, `onboarding@resend.dev` permite enviarte al
+   correo de tu cuenta de Resend.
+   [Remitente de prueba](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain).
+
+El envío se habilita cuando ambas variables están presentes. Un fallo del
+proveedor queda en los registros de la API y el usuario puede iniciar sesión
+con la cuenta que acaba de crear.
+
+### Verificar una versión antes de publicarla
+
 1. Sincronizá `dev` y comprobá que el directorio de trabajo esté limpio.
    Trabajá desde la raíz vinculada al proyecto del grupo.
 2. Prepará una compilación de producción sin asignarle el dominio público.

@@ -5,6 +5,7 @@ import { col, fn, UniqueConstraintError, where } from "sequelize";
 import Role from "../models/role.js";
 import User from "../models/user.js";
 import { loginSchema, registerSchema } from "../schemas/auth.schema.js";
+import { sendWelcomeEmail } from "../services/welcome-email.service.js";
 
 function emailMatches(email: string) {
   return where(fn("lower", col("email")), email);
@@ -57,6 +58,7 @@ export async function register(
       idRol: role.idRol,
     });
     const { idUsuario, idRol, createdAt, updatedAt } = user;
+    await sendWelcomeEmail({ nombre, email });
 
     return response.status(201).json({
       success: true,

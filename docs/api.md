@@ -671,6 +671,10 @@ torneo está `open`.
   CAPTCHA está activo, `recaptchaToken`. Devuelve `201` con los datos de la
   cuenta. El servidor asigna el rol `participante`. Un correo ya registrado
   devuelve `409`.
+- Si Resend está configurado, el registro envía un correo de bienvenida
+  después de guardar la cuenta. Si falla el envío, la cuenta queda creada y
+  la respuesta sigue siendo `201`. La cuenta queda habilitada para iniciar
+  sesión desde el registro.
 - `POST /api/auth/login` recibe `email`, `password` y, cuando el CAPTCHA está
   activo, `recaptchaToken`. Devuelve `200` con `token` (JWT con vigencia de 8
   horas) y `data` con la cuenta. Credenciales incorrectas devuelven `401`.
