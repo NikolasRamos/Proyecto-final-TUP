@@ -10,6 +10,7 @@ const emailSchema = z
   .pipe(z.email("El correo no tiene un formato válido"));
 
 const passwordSchema = z.string({ error: "La contraseña es obligatoria" });
+const recaptchaTokenSchema = z.string().trim().min(1).optional();
 
 export const registerSchema = z.strictObject({
   nombre: z
@@ -24,6 +25,7 @@ export const registerSchema = z.strictObject({
       (password) => Buffer.byteLength(password, "utf8") <= 72,
       "La contraseña debe ocupar como máximo 72 bytes",
     ),
+  recaptchaToken: recaptchaTokenSchema,
 });
 
 export const loginSchema = z.strictObject({
@@ -31,4 +33,5 @@ export const loginSchema = z.strictObject({
   password: passwordSchema
     .min(1, "La contraseña es obligatoria")
     .max(100, "La contraseña es demasiado larga"),
+  recaptchaToken: recaptchaTokenSchema,
 });
