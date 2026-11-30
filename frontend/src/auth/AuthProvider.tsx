@@ -105,8 +105,12 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [session]);
 
-  async function signIn(email: string, password: string) {
-    const token = await login({ email, password });
+  async function signIn(
+    email: string,
+    password: string,
+    recaptchaToken?: string,
+  ) {
+    const token = await login({ email, password }, recaptchaToken);
     const user = await getCurrentSession(token);
     rememberSession(token);
     setSession({ status: "signedIn", token, user });

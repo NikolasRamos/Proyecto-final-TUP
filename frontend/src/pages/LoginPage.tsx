@@ -1,8 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 
 import { ApiError } from "../api/client";
 import { useAuthSession } from "../auth/auth-session";
+import { recaptchaEnabled } from "../auth/recaptcha";
+import RecaptchaField, {
+  type RecaptchaFieldHandle,
+} from "../components/RecaptchaField";
 
 export default function LoginPage() {
   const { session, signIn } = useAuthSession();
@@ -13,17 +17,29 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const captchaRef = useRef<RecaptchaFieldHandle>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting || session.status === "checking") return;
 
+    if (recaptchaEnabled && !captchaToken) {
+      setError("Completá la verificación de que no sos un robot.");
+      return;
+    }
+
     setError(null);
     setSubmitting(true);
 
     try {
-      await signIn(email.trim(), password);
+      await signIn(
+        email.trim(),
+        password,
+        recaptchaEnabled ? captchaToken : undefined,
+      );
     } catch (failure) {
+      captchaRef.current?.reset();
       setError(
         failure instanceof ApiError
           ? failure.message
@@ -86,6 +102,11 @@ export default function LoginPage() {
               disabled={disabled}
             />
           </div>
+          <RecaptchaField
+            ref={captchaRef}
+            id="login-recaptcha"
+            onTokenChange={setCaptchaToken}
+          />
         </div>
 
         {error && (
