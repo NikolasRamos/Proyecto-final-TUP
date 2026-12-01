@@ -4,6 +4,8 @@ node_modules/
 # Compilados y reportes
 dist/
 coverage/
+playwright-report/
+test-results/
 .vercel/
 
 # Variables de entorno y secretos

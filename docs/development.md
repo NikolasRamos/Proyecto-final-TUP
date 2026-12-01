@@ -172,6 +172,28 @@ Vitest, Testing Library y Supertest cubren las verificaciones automatizadas.
 La [colección de Postman](../postman/README.md) cubre el contrato para las
 pruebas manuales de cada rol.
 
+### Pruebas de extremo a extremo
+
+Con las dependencias instaladas y Docker iniciado, instalá Chromium una vez y
+ejecutá las pruebas desde la raíz del repositorio.
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+npx playwright show-report
+```
+
+La ejecución arranca el frontend y la API reales, aplica las migraciones a un
+contenedor PostgreSQL temporal y crea las cuentas ficticias que necesita. La API
+genera los enlaces de correo y una bandeja local captura el envío que iría a
+Resend. En este entorno, reCAPTCHA queda desactivado. El servidor usa el puerto
+local 4175 y el contenedor de pruebas se retira al terminar.
+
+Los [tres recorridos](../e2e/account.spec.js) cubren el registro con confirmación
+de correo, la recuperación con invalidación de la clave, sesión y enlace
+anteriores, y el ascenso de participante a organizador desde el panel de
+administración seguido de la creación de un torneo.
+
 ## Pruebas manuales del prototipo
 
 Prepará la base local con `npm run db:migrate` y `npm run db:seed`. Las cuentas

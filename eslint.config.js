@@ -6,12 +6,18 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["dist", "coverage", "node_modules"],
+    ignores: [
+      "dist",
+      "coverage",
+      "node_modules",
+      "playwright-report",
+      "test-results",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ["backend/**/*.js", "eslint.config.js"],
+    files: ["backend/**/*.js", "e2e/**/*.js", "eslint.config.js"],
     languageOptions: {
       globals: globals.node,
     },
