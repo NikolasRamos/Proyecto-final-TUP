@@ -486,6 +486,28 @@ torneo y la fecha de generación.
 - `404`: torneo inexistente.
 - `500`: no se pudo reunir la información o generar el documento.
 
+## Ranking
+
+`GET /api/ranking` devuelve una tabla pública basada en resultados de torneos
+finalizados y no retirados. Cada campeonato válido suma un título. En Liga, los
+equipos o jugadores empatados en todos los criterios de la tabla comparten el
+primer puesto. En Suizo, se respeta el desempate guardado o el primer puesto
+compartido.
+
+| Parámetro | Uso |
+| --- | --- |
+| `category` | `players` para títulos individuales (por defecto), `team-players` para jugadores de planteles campeones o `teams` para títulos de equipos. |
+| `search` | Búsqueda por nombre. Conserva el puesto de la tabla completa. |
+| `page` | Página, desde 1. Por defecto 1. |
+| `limit` | Resultados por página, de 1 a 100. Por defecto 10. |
+
+Cada fila contiene `id`, `name`, `rank` y `titles`. Las filas con igual
+cantidad de títulos comparten puesto. En `team-players`, el dato corresponde
+al plantel inscrito en el torneo campeón y se suma una vez por jugador y torneo.
+Cuando una inscripción antigua carece de plantel, el título del equipo sigue
+contando y no se atribuye a sus integrantes. La respuesta incluye `pagination`
+y puede devolver una lista vacía.
+
 ## Equipos
 
 ### Permisos de equipos

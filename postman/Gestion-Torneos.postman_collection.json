@@ -3918,6 +3918,36 @@
           }
         }
       ]
+    },
+    {
+      "name": "12 - Ranking",
+      "description": "Consultas públicas de títulos. Admite search, page y limit.",
+      "item": [
+        {
+          "name": "Ranking de jugadores individuales",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ranking?category=players"
+          }
+        },
+        {
+          "name": "Ranking de jugadores con títulos de equipo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ranking?category=team-players"
+          }
+        },
+        {
+          "name": "Ranking de equipos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ranking?category=teams"
+          }
+        }
+      ]
     }
   ]
 }

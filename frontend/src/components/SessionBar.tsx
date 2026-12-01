@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useMatch } from "react-router";
+import { Link, NavLink, useMatch } from "react-router";
 
 import {
   listNotifications,
@@ -152,6 +152,9 @@ function SessionNavigation() {
         </Link>
 
         <div className="session-controls">
+          <NavLink className="header-nav-link" to="/ranking">
+            Ranking
+          </NavLink>
           {session.status === "signedOut" &&
             !onLoginPage &&
             !onRegisterPage && (
