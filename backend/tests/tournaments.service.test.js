@@ -22,7 +22,11 @@ import {
 } from "../services/groups-playoff.service.js";
 import { setSwissTieBreak } from "../services/swiss-tie-breaks.service.js";
 import { getTournamentInitialDraw } from "../services/tournament-initial-draws.service.js";
-import { swapKnockoutSeeds } from "../services/knockout-seeds.service.js";
+import {
+  swapKnockoutSeeds,
+  swapSwissOpening,
+} from "../services/knockout-seeds.service.js";
+import { scheduleSwissMatch } from "../services/swiss-schedule.service.js";
 import {
   createTournament,
   deleteTournament,
@@ -996,6 +1000,56 @@ describe("tournaments service", () => {
     expect(saved.draw.results).toEqual([]);
   });
 
+  it("intercambia equipos en el sorteo Suizo y confirma la revisión actual", async () => {
+    const tournament = {
+      modality: "swiss",
+      status: "preparing",
+      update: vi.fn(async (changes) => Object.assign(tournament, changes)),
+    };
+    const saved = {
+      draw: {
+        format: "swiss",
+        teams: [],
+        sections: [
+          {
+            title: "Ronda 1",
+            slots: [
+              { kind: "match", teamIds: [11, 12] },
+              { kind: "match", teamIds: [13, 14] },
+              { kind: "bye", teamIds: [15] },
+            ],
+          },
+        ],
+      },
+      update: vi.fn(async (changes) => Object.assign(saved, changes)),
+    };
+    Tournament.findByPk.mockResolvedValue(tournament);
+    TournamentInitialDraw.findByPk.mockResolvedValue(saved);
+    await expect(
+      swapSwissOpening(101, { entrantIds: [12, 15], expectedRevision: 0 }, 4),
+    ).resolves.toMatchObject({
+      outcome: "updated",
+      data: { swissAdjustment: { revision: 1, updatedBy: 4 } },
+    });
+    expect(saved.draw.sections[0].slots.map(({ teamIds }) => teamIds)).toEqual([
+      [11, 15],
+      [13, 14],
+      [12],
+    ]);
+    await expect(
+      updateTournamentStatus(101, "in_progress", 0),
+    ).resolves.toMatchObject({ outcome: "draw_unavailable" });
+    await expect(
+      updateTournamentStatus(101, "in_progress", 1),
+    ).resolves.toMatchObject({
+      outcome: "updated",
+      tournament: { status: "in_progress" },
+    });
+    await expect(
+      swapSwissOpening(101, { entrantIds: [11, 13], expectedRevision: 1 }, 4),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+  });
+
   it("avanza el Suizo al completar cada ronda y permite corregirla antes de jugar la siguiente", async () => {
     const saved = {
       createdAt: new Date(),
@@ -1048,6 +1102,33 @@ describe("tournaments service", () => {
       winnerId: null,
       score: undefined,
     };
+    const schedule = {
+      roundIndex: 0,
+      matchIndex: 1,
+      entrantIds: second.entrantIds,
+      expectedRevision: 0,
+      scheduledAt: "2099-01-02T17:00:00-03:00",
+      reason: "Cambio de horario",
+    };
+    await expect(
+      scheduleSwissMatch(101, { ...schedule, entrantIds: [11, 14] }, 4),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+    await expect(scheduleSwissMatch(101, schedule, 4)).resolves.toMatchObject({
+      outcome: "updated",
+      data: {
+        swissSchedule: [
+          {
+            roundIndex: 0,
+            matchIndex: 1,
+            scheduledAt: "2099-01-02T20:00:00.000Z",
+            revision: 1,
+          },
+        ],
+      },
+    });
+    await expect(scheduleSwissMatch(101, schedule, 4)).resolves.toMatchObject({
+      outcome: "conflict",
+    });
     await expect(setTournamentMatchResult(101, first)).resolves.toMatchObject({
       outcome: "updated",
     });
@@ -1060,10 +1141,28 @@ describe("tournaments service", () => {
     });
     const nextRound = saved.draw.sections[1];
     expect(nextRound.title).toBe("Ronda 2");
+    await expect(
+      scheduleSwissMatch(101, { ...schedule, expectedRevision: 1 }, 4),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+    await expect(
+      scheduleSwissMatch(
+        101,
+        {
+          ...schedule,
+          roundIndex: 1,
+          matchIndex: 0,
+          entrantIds: nextRound.slots[0].participantIds,
+        },
+        4,
+      ),
+    ).resolves.toMatchObject({ outcome: "updated" });
     await expect(setTournamentMatchResult(101, undo)).resolves.toMatchObject({
       outcome: "updated",
     });
     expect(saved.draw.sections).toHaveLength(1);
+    expect(saved.draw.swissSchedule).toEqual([
+      expect.objectContaining({ roundIndex: 0, matchIndex: 1 }),
+    ]);
     await expect(setTournamentMatchResult(101, second)).resolves.toMatchObject({
       outcome: "updated",
     });

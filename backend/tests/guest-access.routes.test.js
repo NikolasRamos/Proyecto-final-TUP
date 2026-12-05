@@ -16,6 +16,8 @@ const managementRoutes = [
   ["patch", "/api/tournaments/1/status"],
   ["patch", "/api/tournaments/1/draw/league-schedule"],
   ["patch", "/api/tournaments/1/draw/gauntlet-order"],
+  ["patch", "/api/tournaments/1/draw/swiss-opening"],
+  ["patch", "/api/tournaments/1/draw/swiss-schedule"],
   ["delete", "/api/tournaments/1"],
   ["get", "/api/tournaments/1/report"],
   ["get", "/api/tournaments/1/registrations"],

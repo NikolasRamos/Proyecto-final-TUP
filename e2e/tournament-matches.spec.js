@@ -42,13 +42,14 @@ async function registerPlayer(request, tournament, index) {
 async function openTournament(
   request,
   headers,
-  { name, modality, isTeamTournament = false },
+  { name, modality, isTeamTournament = false, swissRounds },
 ) {
   const created = await request.post("/api/tournaments", {
     headers,
     data: {
       name,
       modality,
+      swissRounds,
       isTeamTournament,
       maxParticipants: 4,
       minTeamMembers: isTeamTournament ? 2 : null,
@@ -211,6 +212,101 @@ test("Ajusta una llave real antes de iniciar y conserva la nueva posición del p
     data: { entrantIds: [byeId, matchId], expectedRevision: 1 },
   });
   expect(lateSwap.status()).toBe(409);
+});
+
+test("Ajusta el sorteo Suizo y reprograma un cruce sin adelantar la próxima ronda", async ({
+  page,
+  request,
+}) => {
+  const headers = await login(request, admin);
+  const { id, tournament } = await openTournament(request, headers, {
+    name: "Suizo con agenda E2E",
+    modality: "swiss",
+    swissRounds: 2,
+  });
+  for (const index of [1, 2, 3, 4])
+    await registerPlayer(request, tournament, index);
+
+  await signInAsAdmin(page);
+  await page.goto(`/tournaments/${id}`);
+  await page
+    .getByRole("button", { name: "Cerrar inscripciones y sortear" })
+    .click();
+  await expect(page).toHaveURL(`/tournaments/${id}/matches`);
+  const initialResponse = await request.get(`${tournament}/draw`);
+  await expect(initialResponse).toBeOK();
+  const { data: initial } = await initialResponse.json();
+  const [first, second] = initial.sections[0].slots.map(
+    (slot) => slot.participantIds,
+  );
+  await page.getByLabel("Primera posición").selectOption(String(first[0]));
+  await page.getByLabel("Segunda posición").selectOption(String(second[0]));
+  await page.getByRole("button", { name: "Intercambiar posiciones" }).click();
+  await expect(page.getByText("Sorteo ajustado manualmente")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Confirmar primera ronda e iniciar" })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Iniciar torneo" })
+    .click();
+
+  const round = page.getByRole("list", { name: "Cruces de Ronda 1" });
+  const firstMatch = round.getByRole("listitem").nth(0);
+  const secondMatch = round.getByRole("listitem").nth(1);
+  const dialog = page.getByRole("dialog");
+  await secondMatch.getByRole("button", { name: /^Programar partida/ }).click();
+  await dialog.getByLabel("Fecha y hora local").fill("2099-01-02T15:00");
+  await dialog
+    .getByLabel("Motivo")
+    .fill("Coordinar el horario con los jugadores");
+  await dialog.getByRole("button", { name: "Guardar fecha" }).click();
+  await secondMatch
+    .getByRole("button", { name: /^Reprogramar partida/ })
+    .click();
+  await expect(dialog.getByLabel("Fecha y hora local")).toHaveValue(
+    "2099-01-02T15:00",
+  );
+  await dialog.getByLabel("Fecha y hora local").fill("2099-01-02T17:00");
+  await dialog.getByLabel("Motivo").fill("Cambio solicitado por un jugador");
+  await dialog.getByRole("button", { name: "Guardar fecha" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(secondMatch.locator("time")).toBeVisible();
+
+  const publicResponse = await request.get(`${tournament}/draw`);
+  await expect(publicResponse).toBeOK();
+  const { data: publicDraw } = await publicResponse.json();
+  expect(
+    publicDraw.sections[0].slots.map((slot) => slot.participantIds),
+  ).toEqual([
+    [second[0], first[1]],
+    [first[0], second[1]],
+  ]);
+  expect(publicDraw.swissSchedule).toEqual([
+    {
+      roundIndex: 0,
+      matchIndex: 1,
+      revision: 2,
+      scheduledAt: await page.evaluate(() =>
+        new Date("2099-01-02T17:00").toISOString(),
+      ),
+    },
+  ]);
+
+  for (const match of [firstMatch, secondMatch]) {
+    await match.getByRole("button", { name: /^Cargar marcador/ }).click();
+    const scores = dialog.getByRole("spinbutton");
+    await scores.nth(0).fill("2");
+    await scores.nth(1).fill("1");
+    await dialog.getByRole("button", { name: "Confirmar resultado" }).click();
+    await expect(dialog).toBeHidden();
+    if (match === firstMatch) {
+      await expect(page.getByText("Cruces por definir")).toBeVisible();
+    }
+  }
+  await expect(
+    page.getByRole("list", { name: "Cruces de Ronda 2" }),
+  ).toBeVisible();
 });
 
 test("Reprograma una partida de Liga y carga su marcador desde la fecha de recuperación", async ({

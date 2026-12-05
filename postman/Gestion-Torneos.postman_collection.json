@@ -100,6 +100,16 @@
       "type": "string"
     },
     {
+      "key": "swissOpeningRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "swissScheduleRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
       "key": "leagueDateIndex",
       "value": "3",
       "type": "string"
@@ -493,6 +503,53 @@
                 "body": { "mode": "raw", "raw": "{\n  \"kind\": \"challenger\",\n  \"roundIndex\": {{roundIndex}},\n  \"entrantId\": {{entrantBId}},\n  \"expectedIncumbentId\": {{entrantAId}},\n  \"expectedRevision\": {{gauntletRevision}}\n}" },
                 "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/gauntlet-order",
                 "description": "Usá el índice del duelo pendiente, entrantAId para el ganador del duelo anterior y entrantBId para un participante que todavía espere su turno."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suizo - preparar y programar",
+          "auth": {
+            "type": "bearer",
+            "bearer": [{ "key": "token", "value": "{{authAdminToken}}", "type": "string" }]
+          },
+          "item": [
+            {
+              "name": "Cerrar inscripciones y sortear la primera ronda",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"preparing\"\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Intercambiar dos posiciones iniciales",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"entrantIds\": [{{entrantAId}}, {{entrantBId}}],\n  \"expectedRevision\": {{swissOpeningRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/swiss-opening",
+                "description": "Usá dos posiciones de la primera ronda. Copiá swissAdjustment.revision para confirmar el sorteo."
+              }
+            },
+            {
+              "name": "Confirmar la primera ronda e iniciar",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"in_progress\",\n  \"expectedDrawRevision\": {{swissOpeningRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Programar o reprogramar un cruce pendiente",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"entrantIds\": [{{entrantAId}}, {{entrantBId}}],\n  \"scheduledAt\": \"2099-01-02T17:00:00-03:00\",\n  \"expectedRevision\": {{swissScheduleRevision}},\n  \"reason\": \"Cambio de horario acordado con ambos participantes\"\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/swiss-schedule",
+                "description": "Usá los índices y el orden de los participantes del cruce pendiente. La revisión de la fecha figura en swissSchedule y vale 0 al programarla por primera vez."
               }
             }
           ]

@@ -29,6 +29,7 @@ vi.mock("../services/tournament-match-results.service.js", () => ({
 
 vi.mock("../services/knockout-seeds.service.js", () => ({
   swapKnockoutSeeds: vi.fn(),
+  swapSwissOpening: vi.fn(),
 }));
 
 vi.mock("../services/league-results.service.js", () => ({

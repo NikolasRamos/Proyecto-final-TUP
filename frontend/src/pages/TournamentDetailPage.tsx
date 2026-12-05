@@ -333,7 +333,9 @@ export default function TournamentDetailPage() {
     state.tournament.status !== "open";
   const preparesDraw =
     state.status === "success" &&
-    ["single_elimination", "gauntlet"].includes(state.tournament.modality);
+    ["single_elimination", "gauntlet", "swiss"].includes(
+      state.tournament.modality,
+    );
   const { state: drawState } = useTournamentDraw(
     hasDraw ? tournamentId : undefined,
     viewToken,
@@ -879,7 +881,9 @@ export default function TournamentDetailPage() {
                 >
                   {state.tournament.modality === "gauntlet"
                     ? "Preparar duelo inicial"
-                    : "Preparar llave"}
+                    : state.tournament.modality === "swiss"
+                      ? "Preparar primera ronda"
+                      : "Preparar llave"}
                 </Link>
               )}
               <button

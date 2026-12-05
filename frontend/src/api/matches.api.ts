@@ -27,6 +27,10 @@ import type {
   SwissTieBreakDecision,
 } from "../../../shared/swiss-standings.ts";
 import type { TournamentModality } from "../types/tournament";
+import type {
+  SwissScheduleDecision,
+  SwissScheduleEntry,
+} from "../../../shared/swiss-schedule.ts";
 import { apiGet, apiPatch } from "./client";
 
 type DrawEntrant = { id: number; name: string };
@@ -46,6 +50,11 @@ export type TournamentInitialDraw = {
     updatedBy: number;
     updatedAt: string;
   };
+  swissAdjustment?: {
+    revision: number;
+    updatedBy: number;
+    updatedAt: string;
+  };
   results?: ScoredMatchResult[];
   leagueResults?: LeagueResult[];
   leagueSchedule?: LeagueScheduleEntry[];
@@ -54,6 +63,7 @@ export type TournamentInitialDraw = {
   groupTieBreaks?: GroupTieBreak[];
   playoffSections?: FixtureSection[];
   swissTieBreaks?: SwissTieBreak[];
+  swissSchedule?: SwissScheduleEntry[];
   freeForAllResult?: FreeForAllResult;
 } & (
   | {
@@ -107,12 +117,55 @@ export function swapKnockoutSeeds(
   expectedRevision: number,
   token: string,
 ) {
+  return swapOpeningPositions(
+    tournamentId,
+    "knockout-seeds",
+    entrantIds,
+    expectedRevision,
+    token,
+  );
+}
+
+export function swapSwissOpening(
+  tournamentId: number,
+  entrantIds: [number, number],
+  expectedRevision: number,
+  token: string,
+) {
+  return swapOpeningPositions(
+    tournamentId,
+    "swiss-opening",
+    entrantIds,
+    expectedRevision,
+    token,
+  );
+}
+
+function swapOpeningPositions(
+  tournamentId: number,
+  endpoint: "knockout-seeds" | "swiss-opening",
+  entrantIds: [number, number],
+  expectedRevision: number,
+  token: string,
+) {
   return apiPatch<
     { data: TournamentInitialDraw },
     { entrantIds: [number, number]; expectedRevision: number }
   >(
-    `/api/tournaments/${tournamentId}/draw/knockout-seeds`,
+    `/api/tournaments/${tournamentId}/draw/${endpoint}`,
     { entrantIds, expectedRevision },
+    token,
+  );
+}
+
+export function scheduleSwissMatch(
+  tournamentId: number,
+  decision: SwissScheduleDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, SwissScheduleDecision>(
+    `/api/tournaments/${tournamentId}/draw/swiss-schedule`,
+    decision,
     token,
   );
 }

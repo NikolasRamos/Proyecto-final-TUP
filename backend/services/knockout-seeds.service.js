@@ -6,30 +6,47 @@ export function swapKnockoutSeeds(
   { entrantIds, expectedRevision },
   userId,
 ) {
+  return swapOpeningPositions(
+    id,
+    { entrantIds, expectedRevision },
+    userId,
+    "single_elimination",
+  );
+}
+
+export function swapSwissOpening(id, decision, userId) {
+  return swapOpeningPositions(id, decision, userId, "swiss");
+}
+
+function swapOpeningPositions(
+  id,
+  { entrantIds, expectedRevision },
+  userId,
+  format,
+) {
+  const swiss = format === "swiss";
+  const adjustmentKey = swiss ? "swissAdjustment" : "knockoutAdjustment";
+  const opening = swiss ? "la primera ronda del Suizo" : "la llave";
   return withLockedTournament(id, async (tournament, transaction) => {
-    if (
-      tournament.modality !== "single_elimination" ||
-      tournament.status !== "preparing"
-    ) {
+    if (tournament.modality !== format || tournament.status !== "preparing") {
       return {
         outcome: "conflict",
-        message:
-          "Solo podés ajustar la llave de Eliminación simple mientras está en preparación",
+        message: `Solo podés ajustar ${opening} mientras el torneo está en preparación`,
       };
     }
     const saved = await TournamentInitialDraw.findByPk(id, { transaction });
     const draw = saved?.draw;
-    if (draw?.format !== "single_elimination" || !draw.sections[0]) {
+    if (draw?.format !== format || !draw.sections[0]) {
       return {
         outcome: "conflict",
-        message: "El torneo todavía no tiene una llave guardada",
+        message: "El torneo todavía no tiene un sorteo guardado",
       };
     }
-    const revision = draw.knockoutAdjustment?.revision ?? 0;
+    const revision = draw[adjustmentKey]?.revision ?? 0;
     if (revision !== expectedRevision) {
       return {
         outcome: "conflict",
-        message: "La llave cambió. Recargala antes de guardar",
+        message: "El sorteo cambió. Recargá el tablero antes de guardar",
       };
     }
 
@@ -39,7 +56,7 @@ export function swapKnockoutSeeds(
     if (!entrantIds.every((entrantId) => placedIds.has(entrantId))) {
       return {
         outcome: "invalid_entrants",
-        message: "Elegí dos participantes de esta llave",
+        message: `Elegí dos participantes de ${opening}`,
       };
     }
     const [firstId, secondId] = entrantIds;
@@ -56,7 +73,7 @@ export function swapKnockoutSeeds(
     const updatedDraw = {
       ...draw,
       sections: [{ ...firstRound, slots }, ...remaining],
-      knockoutAdjustment: {
+      [adjustmentKey]: {
         revision: revision + 1,
         updatedBy: userId,
         updatedAt: new Date().toISOString(),

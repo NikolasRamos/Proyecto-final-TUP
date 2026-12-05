@@ -20,6 +20,7 @@ import LeagueMatchBoard, { type LeagueBoardActions } from "./LeagueMatchBoard";
 import type { ScoredMatchSelection } from "./ScoredMatchDialog";
 import SwissBoard from "./SwissBoard";
 import type { SwissTieBreakActions } from "./SwissTieBreaksPanel";
+import type { SwissScheduleActions } from "./SwissScheduleDialog";
 import TournamentFinishAction from "./TournamentFinishAction";
 import "./TournamentMatchBoard.css";
 
@@ -354,6 +355,7 @@ export default function TournamentMatchBoard({
   groupActions,
   freeForAllActions,
   swissTieBreakActions,
+  swissScheduleActions,
 }: {
   draw: TournamentInitialDraw;
   settings: BoardSettings & Partial<Pick<Tournament, "status">>;
@@ -363,6 +365,7 @@ export default function TournamentMatchBoard({
   groupActions?: GroupStageActions;
   freeForAllActions?: FreeForAllActions;
   swissTieBreakActions?: SwissTieBreakActions;
+  swissScheduleActions?: SwissScheduleActions;
 }) {
   if (draw.format === "league") {
     return (
@@ -473,6 +476,7 @@ export default function TournamentMatchBoard({
           onDecision={onDecision}
           finish={scoredFinish}
           tieBreakActions={swissTieBreakActions}
+          scheduleActions={swissScheduleActions}
           roundLimit={Math.max(
             1,
             Math.min(settings.swissRounds ?? 1, entrants.length - 1),

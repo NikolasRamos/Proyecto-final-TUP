@@ -197,6 +197,9 @@ Las [pruebas de partidas](../e2e/tournament-matches.spec.js) cubren el cierre de
 inscripciones y el ajuste de la llave de Eliminación simple, y la reprogramación
 de una partida de Liga antes de cargar su marcador. En Gauntlet prueban elegir
 el duelo inicial y cambiar el próximo desafiante después de confirmar un ganador.
+En Suizo prueban ajustar la primera ronda y reprogramar un cruce por pantalla,
+verificar la fecha pública y comprobar que la ronda siguiente espere todos
+los resultados.
 También comprueban que el
 gráfico del inicio refleje inscripciones individuales y retiros de equipos.
 

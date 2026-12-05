@@ -221,18 +221,30 @@ export async function getTournamentInitialDrawHandler(request, response) {
       authRole === "administrador" ||
       (authRole === "organizador" &&
         tournament.organizerAccountId === authUser?.idUsuario);
-    if (!data?.leagueSchedule || canManage)
-      return response.status(200).json({ data });
+    if (!data || canManage) return response.status(200).json({ data });
 
-    const leagueSchedule = data.leagueSchedule.map(
-      ({ roundIndex, matchIndex, dateIndex, revision }) => ({
-        roundIndex,
-        matchIndex,
-        dateIndex,
-        revision,
-      }),
-    );
-    return response.status(200).json({ data: { ...data, leagueSchedule } });
+    const publicDraw = { ...data };
+    if (data.leagueSchedule) {
+      publicDraw.leagueSchedule = data.leagueSchedule.map(
+        ({ roundIndex, matchIndex, dateIndex, revision }) => ({
+          roundIndex,
+          matchIndex,
+          dateIndex,
+          revision,
+        }),
+      );
+    }
+    if (data.swissSchedule) {
+      publicDraw.swissSchedule = data.swissSchedule.map(
+        ({ roundIndex, matchIndex, scheduledAt, revision }) => ({
+          roundIndex,
+          matchIndex,
+          scheduledAt,
+          revision,
+        }),
+      );
+    }
+    return response.status(200).json({ data: publicDraw });
   } catch {
     return response
       .status(500)

@@ -5,6 +5,7 @@ import { ApiError } from "../api/client";
 import {
   generateGroupPlayoff,
   rescheduleLeagueMatch,
+  scheduleSwissMatch,
   updateFreeForAllResult,
   updateGroupResult,
   updateTournamentMatchResult,
@@ -22,7 +23,7 @@ import ScoredMatchDialog, {
   type ScoredMatchError,
   type ScoredMatchSelection,
 } from "./ScoredMatchDialog";
-import KnockoutSetup from "./KnockoutSetup";
+import OpeningDrawSetup from "./OpeningDrawSetup";
 import GauntletOrderControls from "./GauntletOrderControls";
 import TournamentMatchBoard from "./TournamentMatchBoard";
 
@@ -117,16 +118,21 @@ function InitialDrawView({
         <p className="detail-rule-note">
           {tournament.modality === "gauntlet"
             ? "Gauntlet en preparación. El duelo inicial se confirma al iniciar."
-            : "Llave en preparación. Los cruces se confirman al iniciar el torneo."}
+            : tournament.modality === "swiss"
+              ? "Primera ronda en preparación. Los cruces se confirman al iniciar."
+              : "Llave en preparación. Los cruces se confirman al iniciar el torneo."}
         </p>
       )}
-      {(state.draw.knockoutAdjustment || state.draw.gauntletAdjustment) && (
+      {(state.draw.knockoutAdjustment ||
+        state.draw.gauntletAdjustment ||
+        state.draw.swissAdjustment) && (
         <p className="detail-rule-note">Sorteo ajustado manualmente</p>
       )}
       {tournament.status === "preparing" &&
-        state.draw.format === "single_elimination" &&
+        (state.draw.format === "single_elimination" ||
+          state.draw.format === "swiss") &&
         tournamentManagerToken && (
-          <KnockoutSetup
+          <OpeningDrawSetup
             tournamentId={id}
             token={tournamentManagerToken}
             draw={state.draw}
@@ -178,6 +184,21 @@ function InitialDrawView({
               ? {
                   async save(decision) {
                     const { data } = await updateSwissTieBreak(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  refresh: reload,
+                }
+              : undefined
+          }
+          swissScheduleActions={
+            managerToken && tournament.modality === "swiss"
+              ? {
+                  async save(decision) {
+                    const { data } = await scheduleSwissMatch(
                       id,
                       decision,
                       managerToken,
@@ -322,7 +343,9 @@ export default function TournamentMatchesLive({
         />
       ) : (
         <p>
-          {modality === "single_elimination" || modality === "gauntlet"
+          {modality === "single_elimination" ||
+          modality === "gauntlet" ||
+          modality === "swiss"
             ? "El sorteo se realiza al cerrar las inscripciones."
             : "El sorteo se realiza al iniciar el torneo."}
         </p>

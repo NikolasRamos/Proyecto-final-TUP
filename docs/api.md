@@ -391,6 +391,48 @@ conservar su desafiante o seleccionar a alguien de la fila de espera.
 consulta en `gauntletAdjustment.revision` después de un ajuste. Si cambió el ganador,
 la revisión o el duelo pendiente, la API rechaza la operación con `409`.
 
+### Preparar y programar partidas del Suizo
+
+El organizador a cargo o un administrador puede enviar `{ "status": "preparing" }`
+a `PATCH /api/tournaments/:id/status` para cerrar inscripciones y generar
+el sorteo. Durante esa etapa, `PATCH /api/tournaments/:id/draw/swiss-opening`
+intercambia dos posiciones de la primera ronda, incluido un pase libre.
+
+```json
+{ "entrantIds": [21, 22], "expectedRevision": 0 }
+```
+
+Usá IDs de equipos o de inscripciones individuales según el sorteo. La revisión
+se consulta en `swissAdjustment.revision` y vale `0` con el sorteo original.
+Para iniciar, enviá `{ "status": "in_progress", "expectedDrawRevision": 0 }`
+a la ruta de estado con la revisión vigente. El inicio directo desde `open`
+sigue disponible para los clientes que usan el sorteo automático.
+
+En curso, `PATCH /api/tournaments/:id/draw/swiss-schedule` permite asignar fecha
+y hora a un cruce pendiente ya generado.
+
+```json
+{
+  "roundIndex": 0,
+  "matchIndex": 1,
+  "entrantIds": [21, 22],
+  "scheduledAt": "2099-01-02T17:00:00-03:00",
+  "expectedRevision": 0,
+  "reason": "Cambio de horario acordado con ambos participantes"
+}
+```
+
+Los índices empiezan en cero. Enviá los IDs en el orden del cruce. La hora se
+guarda en UTC y la revisión de cada partida figura en `swissSchedule` a partir
+del primer cambio. Un cruce completado, un cambio de rivales o una revisión
+desactualizada devuelven `409`. La fecha es visible al consultar el tablero.
+El motivo y los datos de edición son visibles para el organizador a cargo y
+los administradores.
+
+Reprogramar conserva los rivales y la ronda original. La ronda siguiente se
+genera al completar todos los cruces de la actual. Si al deshacer un resultado
+se retiran rondas posteriores, también se retiran las fechas de esos cruces.
+
 ### Desempatar posiciones finales del Suizo
 
 `PATCH /api/tournaments/:id/draw/swiss-tie-breaks`

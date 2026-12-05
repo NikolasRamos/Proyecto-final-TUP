@@ -4,13 +4,14 @@ import { fixtureSlotIds } from "../../../shared/league-results.ts";
 import { ApiError } from "../api/client";
 import {
   swapKnockoutSeeds,
+  swapSwissOpening,
   type TournamentInitialDraw,
 } from "../api/matches.api";
 import { updateTournamentStatus } from "../api/tournaments.api";
 import type { Tournament } from "../types/tournament";
 import MatchActionDialog from "./MatchActionDialog";
 
-export default function KnockoutSetup({
+export default function OpeningDrawSetup({
   tournamentId,
   token,
   draw,
@@ -44,7 +45,9 @@ export default function KnockoutSetup({
         label: `${names.get(id) ?? `Inscripción #${id}`} · Cruce ${index + 1} · ${slot.kind === "bye" ? "Pase libre" : `Posición ${side + 1}`}`,
       })),
     ) ?? [];
-  const revision = draw.knockoutAdjustment?.revision ?? 0;
+  const swiss = draw.format === "swiss";
+  const revision =
+    (swiss ? draw.swissAdjustment : draw.knockoutAdjustment)?.revision ?? 0;
 
   async function save(operation: () => Promise<void>) {
     if (saving) return;
@@ -58,7 +61,7 @@ export default function KnockoutSetup({
         message:
           cause instanceof ApiError
             ? cause.message
-            : "No se pudo guardar la llave. Volvé a intentar.",
+            : "No se pudo guardar el sorteo. Volvé a intentar.",
         conflict: cause instanceof ApiError && cause.status === 409,
       });
     } finally {
@@ -70,7 +73,8 @@ export default function KnockoutSetup({
     event.preventDefault();
     if (!first || !second || first === second || error?.conflict) return;
     void save(async () => {
-      const { data } = await swapKnockoutSeeds(
+      const swap = swiss ? swapSwissOpening : swapKnockoutSeeds;
+      const { data } = await swap(
         tournamentId,
         [Number(first), Number(second)],
         revision,
@@ -100,7 +104,7 @@ export default function KnockoutSetup({
       <p>{error.message}</p>
       {error.conflict && (
         <button type="button" className="secondary-button" onClick={onRefresh}>
-          Recargar llave
+          {swiss ? "Recargar primera ronda" : "Recargar llave"}
         </button>
       )}
     </div>
@@ -108,7 +112,9 @@ export default function KnockoutSetup({
 
   return (
     <section className="knockout-setup" aria-labelledby="knockout-setup-title">
-      <h3 id="knockout-setup-title">Preparar llave</h3>
+      <h3 id="knockout-setup-title">
+        {swiss ? "Preparar primera ronda" : "Preparar llave"}
+      </h3>
       <p>
         Intercambiá dos posiciones de la primera ronda. Si una tiene pase libre,
         el pase lo recibe quien ocupe esa posición.
@@ -168,7 +174,9 @@ export default function KnockoutSetup({
               setConfirming(true);
             }}
           >
-            Confirmar llave e iniciar
+            {swiss
+              ? "Confirmar primera ronda e iniciar"
+              : "Confirmar llave e iniciar"}
           </button>
         </div>
       </form>
@@ -180,8 +188,16 @@ export default function KnockoutSetup({
       {!confirming && feedback}
       {confirming && (
         <MatchActionDialog
-          title="¿Confirmar la llave e iniciar el torneo?"
-          description="Se habilitará la carga de resultados y las posiciones de la llave quedarán confirmadas."
+          title={
+            swiss
+              ? "¿Confirmar la primera ronda e iniciar el torneo?"
+              : "¿Confirmar la llave e iniciar el torneo?"
+          }
+          description={
+            swiss
+              ? "Se confirmarán los cruces iniciales. Las rondas siguientes se generarán según los resultados."
+              : "Se habilitará la carga de resultados y las posiciones de la llave quedarán confirmadas."
+          }
           onCancel={() => {
             if (!saving) setConfirming(false);
           }}

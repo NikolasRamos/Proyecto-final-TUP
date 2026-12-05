@@ -2,7 +2,11 @@ import { Router } from "express";
 
 import { updateFreeForAllResultHandler } from "../controllers/free-for-all-results.controller.js";
 import { changeGauntletOrderHandler } from "../controllers/gauntlet-order.controller.js";
-import { swapKnockoutSeedsHandler } from "../controllers/knockout-seeds.controller.js";
+import {
+  swapKnockoutSeedsHandler,
+  swapSwissOpeningHandler,
+} from "../controllers/knockout-seeds.controller.js";
+import { scheduleSwissMatchHandler } from "../controllers/swiss-schedule.controller.js";
 import { setTournamentMatchResultHandler } from "../controllers/tournament-match-results.controller.js";
 import {
   generateGroupPlayoffHandler,
@@ -135,6 +139,16 @@ tournamentsRouter.patch(
   "/:id/draw/playoff",
   requireTournamentManager,
   generateGroupPlayoffHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/swiss-opening",
+  requireTournamentManager,
+  swapSwissOpeningHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/swiss-schedule",
+  requireTournamentManager,
+  scheduleSwissMatchHandler,
 );
 tournamentsRouter.patch(
   "/:id/draw/swiss-tie-breaks",

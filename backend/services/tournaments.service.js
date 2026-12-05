@@ -228,10 +228,12 @@ export function updateTournamentStatus(
     }
 
     const knockout = tournament.modality === "single_elimination";
+    const swiss = tournament.modality === "swiss";
     const preparing = tournament.status === "preparing";
     if (
       nextStatus === "preparing" &&
       !knockout &&
+      !swiss &&
       tournament.modality !== "gauntlet"
     ) {
       return { outcome: "invalid_transition" };
@@ -247,7 +249,9 @@ export function updateTournamentStatus(
       const draw = await getTournamentInitialDraw(tournamentId, transaction);
       const revision = knockout
         ? draw?.knockoutAdjustment?.revision
-        : draw?.gauntletAdjustment?.revision;
+        : swiss
+          ? draw?.swissAdjustment?.revision
+          : draw?.gauntletAdjustment?.revision;
       if (
         draw?.format !== tournament.modality ||
         expectedDrawRevision !== (revision ?? 0)
@@ -256,7 +260,9 @@ export function updateTournamentStatus(
           outcome: "draw_unavailable",
           message: knockout
             ? "Revisá la versión actual de la llave antes de iniciar el torneo"
-            : "Revisá el orden actual de Gauntlet antes de iniciar el torneo",
+            : swiss
+              ? "Revisá la primera ronda del Suizo antes de iniciar el torneo"
+              : "Revisá el orden actual de Gauntlet antes de iniciar el torneo",
         };
       }
     }
