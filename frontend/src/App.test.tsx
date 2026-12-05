@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 import { getTeam, listTeams } from "./api/teams.api";
+import { getTournamentOccupancy } from "./api/tournament-occupancy.api";
 import { getTournament, listTournaments } from "./api/tournaments.api";
 
 vi.mock("./api/tournaments.api", () => ({
@@ -26,6 +27,10 @@ vi.mock("./api/teams.api", () => ({
   listTeamMembers: vi.fn(),
   listTeams: vi.fn(),
   updateTeam: vi.fn(),
+}));
+
+vi.mock("./api/tournament-occupancy.api", () => ({
+  getTournamentOccupancy: vi.fn(),
 }));
 
 const tournament = {
@@ -58,6 +63,10 @@ const team = {
 describe("App", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getTournamentOccupancy).mockResolvedValue({
+      data: [],
+      hasMore: false,
+    });
     vi.mocked(listTournaments).mockResolvedValue({
       data: [],
       pagination: { page: 1, limit: 5, total: 0, totalPages: 0 },
@@ -148,8 +157,70 @@ describe("App", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("status")).toHaveTextContent("Cargando torneos…");
+    expect(
+      within(
+        screen.getByRole("region", { name: "Torneos en curso" }),
+      ).getByRole("status"),
+    ).toHaveTextContent("Cargando torneos…");
     expect(screen.getByLabelText("Cargando torneos")).toBeInTheDocument();
+  });
+
+  it("muestra la ocupación de equipos y jugadores y permite consultar más torneos", async () => {
+    vi.mocked(getTournamentOccupancy)
+      .mockResolvedValueOnce({
+        data: [
+          {
+            id: 31,
+            name: "Copa de equipos",
+            isTeamTournament: true,
+            maxParticipants: 8,
+            registrationCount: 6,
+          },
+          {
+            id: 32,
+            name: "Copa individual",
+            isTeamTournament: false,
+            maxParticipants: 4,
+            registrationCount: 4,
+          },
+        ],
+        hasMore: true,
+      })
+      .mockResolvedValueOnce({
+        data: [
+          {
+            id: 33,
+            name: "Torneo de mañana",
+            isTeamTournament: false,
+            maxParticipants: 4,
+            registrationCount: 0,
+          },
+        ],
+        hasMore: false,
+      });
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    );
+    const chart = within(
+      screen.getByRole("region", { name: "Ocupación de inscripciones" }),
+    );
+    expect(
+      await chart.findByRole("meter", { name: "Copa de equipos" }),
+    ).toHaveAttribute("aria-valuetext", "75 %, 6 de 8 equipos");
+    expect(
+      chart.getByRole("meter", { name: "Copa individual" }),
+    ).toHaveAttribute("aria-valuetext", "100 %, 4 de 4 jugadores");
+    expect(
+      chart.getByRole("link", { name: "Copa individual" }),
+    ).toHaveAttribute("href", "/tournaments/32");
+
+    await userEvent.click(chart.getByRole("button", { name: "Siguiente" }));
+    expect(
+      await chart.findByRole("meter", { name: "Torneo de mañana" }),
+    ).toHaveAttribute("aria-valuetext", "0 %, 0 de 4 jugadores");
+    expect(chart.getByRole("button", { name: "Siguiente" })).toBeDisabled();
   });
 
   it("destaca el torneo en curso y muestra los torneos reales sin repetir tarjetas en el listado", async () => {

@@ -29,6 +29,7 @@ Cualquier cuenta con sesión puede usar **Mis equipos**, **Solicitudes** y **Not
 | Partidas           | Sorteo, tablero, resultados, avance y cierre para los seis formatos. |
 | Reportes           | PDF con datos del torneo, ocupación e inscripciones activas, individuales o por equipos. |
 | Ranking            | Tablas públicas por títulos de jugadores y equipos, con buscador y filtro para jugadores de planteles campeones. |
+| Ocupación          | Gráfico en el inicio con inscripciones activas y cupos de torneos abiertos. Cada barra lleva al detalle del torneo. |
 | Usuarios           | Registro, inicio y cierre de sesión, consulta de la cuenta y asignación de roles desde Postman.                                           |
 | Entorno de entrega | Aplicación pública en [Vercel](https://proyecto-final-tup.vercel.app/) con PostgreSQL administrado en Neon.                               |
 

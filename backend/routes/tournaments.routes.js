@@ -16,6 +16,7 @@ import {
 } from "../controllers/registrations.controller.js";
 import { setSwissTieBreakHandler } from "../controllers/swiss-tie-breaks.controller.js";
 import { downloadTournamentReportHandler } from "../controllers/tournament-reports.controller.js";
+import { getTournamentOccupancyHandler } from "../controllers/tournament-occupancy.controller.js";
 import {
   createTournamentHandler,
   deleteTournamentHandler,
@@ -81,6 +82,7 @@ tournamentsRouter.get(
   requireAdministrator,
   exportArchivedTournamentsHandler,
 );
+tournamentsRouter.get("/occupancy", getTournamentOccupancyHandler);
 tournamentsRouter.get(
   "/:id",
   allowGuest,

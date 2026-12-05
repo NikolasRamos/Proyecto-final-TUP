@@ -48,6 +48,15 @@ Comprueba que Express responde.
 
 ## Torneos
 
+### Ocupación de inscripciones
+
+`GET /api/tournaments/occupancy?page=1` es público y devuelve hasta seis torneos
+con estado `open` que no estén retirados, ordenados por el cierre de inscripción.
+Cada fila incluye `id`, `name`, `isTeamTournament`, `maxParticipants` y
+`registrationCount`. Se cuentan equipos inscritos en torneos por equipos y
+cuentas con inscripción activa en torneos individuales. `hasMore` indica si
+hay otra página. El inicio calcula el porcentaje de ocupación con estos datos.
+
 ### Acceso por rol
 
 Invitados y participantes pueden consultar torneos abiertos (`open`) o en curso

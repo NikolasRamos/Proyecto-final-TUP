@@ -159,6 +159,17 @@
       },
       "item": [
         {
+          "name": "Ocupación de inscripciones",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tournaments/occupancy?page=1",
+            "description": "Resume cupos e inscripciones activas de torneos abiertos. Usá hasMore para avanzar a la siguiente página."
+          },
+          "response": []
+        },
+        {
           "name": "Listar torneos",
           "request": {
             "method": "GET",

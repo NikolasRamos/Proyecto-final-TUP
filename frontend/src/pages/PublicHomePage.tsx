@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { listTournaments } from "../api/tournaments.api";
+import TournamentOccupancyChart from "../components/TournamentOccupancyChart";
 import type { Tournament } from "../types/tournament";
 
 const demoTournaments: Tournament[] = [
@@ -375,6 +376,8 @@ export default function PublicHomePage() {
           )
         )}
       </section>
+
+      <TournamentOccupancyChart />
 
       <section className="platform-features" aria-labelledby="features-title">
         <div className="features-intro">

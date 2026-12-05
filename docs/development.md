@@ -195,7 +195,8 @@ anteriores, y el ascenso de participante a organizador desde el panel de
 administración seguido de la creación de un torneo.
 Las [pruebas de partidas](../e2e/tournament-matches.spec.js) cubren el cierre de
 inscripciones y el ajuste de la llave de Eliminación simple, y la reprogramación
-de una partida de Liga antes de cargar su marcador.
+de una partida de Liga antes de cargar su marcador. También comprueban que el
+gráfico del inicio refleje inscripciones individuales y retiros de equipos.
 
 ## Pruebas manuales del prototipo
 

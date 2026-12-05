@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { admin } from "./settings.js";
+import { admin, participant } from "./settings.js";
 
 async function login(request, { email, password }) {
   const response = await request.post("/api/auth/login", {
@@ -39,16 +39,20 @@ async function registerPlayer(request, tournament, index) {
   return headers;
 }
 
-async function openTournament(request, headers, { name, modality }) {
+async function openTournament(
+  request,
+  headers,
+  { name, modality, isTeamTournament = false },
+) {
   const created = await request.post("/api/tournaments", {
     headers,
     data: {
       name,
       modality,
-      isTeamTournament: false,
+      isTeamTournament,
       maxParticipants: 4,
-      minTeamMembers: null,
-      maxTeamMembers: null,
+      minTeamMembers: isTeamTournament ? 2 : null,
+      maxTeamMembers: isTeamTournament ? 2 : null,
       registrationDeadline: "2099-01-01",
       startDate: "2099-01-02",
       endDate: "2099-01-03",
@@ -145,13 +149,33 @@ test("Reprograma una partida de Liga y carga su marcador desde la fecha de recup
     name: "Liga de reprogramación E2E",
     modality: "league",
   });
+  await page.goto("/");
+  const occupancy = page.getByRole("region", {
+    name: "Ocupación de inscripciones",
+  });
+  const meter = occupancy.getByRole("meter", {
+    name: "Liga de reprogramación E2E",
+  });
+  await expect(meter).toHaveAttribute(
+    "aria-valuetext",
+    "0 %, 0 de 4 jugadores",
+  );
   for (const index of [1, 2, 3])
     await registerPlayer(request, tournament, index);
+  await page.reload();
+  await expect(meter).toHaveAttribute(
+    "aria-valuetext",
+    "75 %, 3 de 4 jugadores",
+  );
   const started = await request.patch(`${tournament}/status`, {
     headers,
     data: { status: "in_progress" },
   });
   await expect(started).toBeOK();
+  await page.reload();
+  await expect(
+    occupancy.getByText("Por ahora no hay torneos con inscripción abierta."),
+  ).toBeVisible();
 
   const drawUrl = `${tournament}/draw`;
   const initialResponse = await request.get(drawUrl);
@@ -227,4 +251,54 @@ test("Reprograma una partida de Liga y carga su marcador desde la fecha de recup
     matchIndex,
     score: [2, 1],
   });
+});
+
+test("Cuenta cada equipo como un cupo y refleja el retiro en el gráfico público", async ({
+  page,
+  request,
+}) => {
+  const headers = await login(request, admin);
+  const memberHeaders = await login(request, participant);
+  const [captainSession, memberSession] = await Promise.all([
+    request.get("/api/auth/me", { headers }),
+    request.get("/api/auth/me", { headers: memberHeaders }),
+  ]);
+  await expect(captainSession).toBeOK();
+  await expect(memberSession).toBeOK();
+  const captainId = (await captainSession.json()).data.idUsuario;
+  const memberId = (await memberSession.json()).data.idUsuario;
+
+  const created = await request.post("/api/teams", {
+    headers,
+    data: { name: "Equipo para ocupación E2E", captainId },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const teamId = (await created.json()).data.id;
+  await expect(
+    await request.post(`/api/teams/${teamId}/members`, {
+      headers,
+      data: { userId: memberId },
+    }),
+  ).toBeOK();
+
+  const name = "Copa por equipos E2E";
+  const { tournament } = await openTournament(request, headers, {
+    name,
+    modality: "single_elimination",
+    isTeamTournament: true,
+  });
+  const enrolled = await request.post(`${tournament}/registrations`, {
+    headers,
+    data: { teamId, memberIds: [captainId, memberId] },
+  });
+  expect(enrolled.status(), await enrolled.text()).toBe(201);
+
+  await page.goto("/");
+  const meter = page.getByRole("meter", { name });
+  await expect(meter).toHaveAttribute("aria-valuetext", "25 %, 1 de 4 equipos");
+  await expect(
+    await request.delete(`${tournament}/registrations/${teamId}`, { headers }),
+  ).toBeOK();
+  await page.reload();
+  await expect(meter).toHaveAttribute("aria-valuetext", "0 %, 0 de 4 equipos");
 });
