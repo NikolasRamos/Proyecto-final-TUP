@@ -4,6 +4,7 @@ import { Op } from "sequelize";
 import { gauntletStepsFromDraw } from "../../shared/gauntlet-ladder.js";
 import Tournament from "../models/Tournament.js";
 import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
+import TournamentIndividualRegistration from "../models/TournamentIndividualRegistration.js";
 import User from "../models/user.js";
 import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
 import { setLeagueResult } from "../services/league-results.service.js";
@@ -14,6 +15,7 @@ import {
 } from "../services/groups-playoff.service.js";
 import { setSwissTieBreak } from "../services/swiss-tie-breaks.service.js";
 import { getTournamentInitialDraw } from "../services/tournament-initial-draws.service.js";
+import { swapKnockoutSeeds } from "../services/knockout-seeds.service.js";
 import {
   createTournament,
   deleteTournament,
@@ -38,7 +40,7 @@ vi.mock("../models/user.js", () => ({
 }));
 
 vi.mock("../models/TournamentInitialDraw.js", () => ({
-  default: { findByPk: vi.fn() },
+  default: { findByPk: vi.fn(), create: vi.fn() },
 }));
 
 const { transaction, lock } = vi.hoisted(() => {
@@ -58,6 +60,93 @@ describe("tournaments service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     User.findAll.mockResolvedValue([]);
+  });
+
+  it("prepara una llave de participantes, permite intercambiar un pase libre y confirma la revisión vigente", async () => {
+    const tournament = {
+      id: 101,
+      modality: "single_elimination",
+      status: "open",
+      isTeamTournament: false,
+      maxParticipants: 4,
+      update: vi.fn(async (changes) => Object.assign(tournament, changes)),
+    };
+    Tournament.findByPk.mockResolvedValue(tournament);
+    const findRegistrations = vi
+      .spyOn(TournamentIndividualRegistration, "findAll")
+      .mockResolvedValue([
+        { id: 21, userId: 1 },
+        { id: 22, userId: 2 },
+        { id: 23, userId: 3 },
+      ]);
+    User.findAll.mockResolvedValue(
+      [1, 2, 3].map((idUsuario) => ({
+        idUsuario,
+        nombre: `Jugador ${idUsuario}`,
+      })),
+    );
+    try {
+      await expect(
+        updateTournamentStatus(101, "in_progress"),
+      ).resolves.toMatchObject({ outcome: "draw_unavailable" });
+      await expect(
+        updateTournamentStatus(101, "preparing"),
+      ).resolves.toMatchObject({
+        outcome: "updated",
+        tournament: { status: "preparing" },
+      });
+      const draw = TournamentInitialDraw.create.mock.calls[0][0].draw;
+      const saved = {
+        draw,
+        update: vi.fn(async (changes) => Object.assign(saved, changes)),
+      };
+      TournamentInitialDraw.findByPk.mockResolvedValue(saved);
+      const bye = draw.sections[0].slots.find(({ kind }) => kind === "bye");
+      const duel = draw.sections[0].slots.find(({ kind }) => kind === "match");
+      const ids = [bye.participantIds[0], duel.participantIds[0]];
+      await expect(
+        swapKnockoutSeeds(
+          101,
+          { entrantIds: [ids[0], 999], expectedRevision: 0 },
+          4,
+        ),
+      ).resolves.toMatchObject({ outcome: "invalid_entrants" });
+      await expect(
+        swapKnockoutSeeds(101, { entrantIds: ids, expectedRevision: 0 }, 4),
+      ).resolves.toMatchObject({
+        outcome: "updated",
+        data: {
+          knockoutAdjustment: { revision: 1, updatedBy: 4 },
+        },
+      });
+      expect(
+        saved.draw.sections[0].slots.find(({ kind }) => kind === "bye")
+          .participantIds,
+      ).toEqual([ids[1]]);
+      expect(
+        saved.draw.sections[0].slots
+          .flatMap((slot) => slot.participantIds)
+          .sort(),
+      ).toEqual([21, 22, 23]);
+      await expect(
+        swapKnockoutSeeds(101, { entrantIds: ids, expectedRevision: 0 }, 4),
+      ).resolves.toMatchObject({ outcome: "conflict" });
+      await expect(
+        updateTournamentStatus(101, "in_progress", 0),
+      ).resolves.toMatchObject({ outcome: "draw_unavailable" });
+      await expect(
+        updateTournamentStatus(101, "in_progress", 1),
+      ).resolves.toMatchObject({
+        outcome: "updated",
+        tournament: { status: "in_progress" },
+      });
+      expect(TournamentInitialDraw.create).toHaveBeenCalledOnce();
+      await expect(
+        swapKnockoutSeeds(101, { entrantIds: ids, expectedRevision: 1 }, 4),
+      ).resolves.toMatchObject({ outcome: "conflict" });
+    } finally {
+      findRegistrations.mockRestore();
+    }
   });
 
   it("retira y restaura un torneo finalizado sin alterar su estado ni perder el motivo", async () => {

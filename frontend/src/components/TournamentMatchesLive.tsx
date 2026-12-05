@@ -21,20 +21,25 @@ import ScoredMatchDialog, {
   type ScoredMatchError,
   type ScoredMatchSelection,
 } from "./ScoredMatchDialog";
+import KnockoutSetup from "./KnockoutSetup";
 import TournamentMatchBoard from "./TournamentMatchBoard";
 
 function InitialDrawView({
   tournament,
   token,
-  managerToken,
+  managerToken: tournamentManagerToken,
   onTournamentUpdated,
+  onTournamentReload,
 }: {
   tournament: Tournament;
   token?: string;
   managerToken?: string;
   onTournamentUpdated: (tournament: Tournament) => void;
+  onTournamentReload: () => void;
 }) {
   const { id } = tournament;
+  const managerToken =
+    tournament.status === "in_progress" ? tournamentManagerToken : undefined;
   const scoredFormat =
     tournament.modality === "single_elimination" ||
     tournament.modality === "swiss" ||
@@ -105,6 +110,24 @@ function InitialDrawView({
         <p className="feedback-message feedback-success" role="status">
           {notice}
         </p>
+      )}
+      {tournament.status === "preparing" && (
+        <p className="detail-rule-note">
+          Llave en preparación. Los cruces se confirman al iniciar el torneo.
+        </p>
+      )}
+      {state.draw.knockoutAdjustment && (
+        <p className="detail-rule-note">Sorteo ajustado manualmente</p>
+      )}
+      {tournament.status === "preparing" && tournamentManagerToken && (
+        <KnockoutSetup
+          tournamentId={id}
+          token={tournamentManagerToken}
+          draw={state.draw}
+          onSaved={replaceDraw}
+          onStart={onTournamentUpdated}
+          onRefresh={onTournamentReload}
+        />
       )}
       <div className="match-visual">
         <TournamentMatchBoard
@@ -217,15 +240,17 @@ export default function TournamentMatchesLive({
   tournament,
   token,
   onTournamentUpdated,
+  onTournamentReload,
 }: {
   tournament: Tournament;
   token?: string;
   onTournamentUpdated: (tournament: Tournament) => void;
+  onTournamentReload: () => void;
 }) {
   const { id, modality, status } = tournament;
   const { session } = useAuthSession();
   const managerToken =
-    status === "in_progress" &&
+    (status === "in_progress" || status === "preparing") &&
     (modality === "single_elimination" ||
       modality === "league" ||
       modality === "swiss" ||
@@ -238,7 +263,7 @@ export default function TournamentMatchesLive({
         session.user.idUsuario === tournament.organizerAccountId))
       ? session.token
       : undefined;
-  const hasStarted = status !== "draft" && status !== "open";
+  const hasDraw = status !== "draft" && status !== "open";
   return (
     <section
       className="detail-card registrations-card match-board"
@@ -252,16 +277,21 @@ export default function TournamentMatchesLive({
           </span>
         </div>
       </div>
-      {hasStarted ? (
+      {hasDraw ? (
         <InitialDrawView
           key={id}
           tournament={tournament}
           token={token}
           managerToken={managerToken}
           onTournamentUpdated={onTournamentUpdated}
+          onTournamentReload={onTournamentReload}
         />
       ) : (
-        <p>El sorteo se realiza al iniciar el torneo.</p>
+        <p>
+          {modality === "single_elimination"
+            ? "La llave se genera al cerrar las inscripciones."
+            : "El sorteo se realiza al iniciar el torneo."}
+        </p>
       )}
     </section>
   );

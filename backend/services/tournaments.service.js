@@ -16,7 +16,11 @@ import {
 import { withLockedTournament } from "./tournament-transaction.js";
 import { getUserNamesByIds } from "./user-names.service.js";
 
-export const publicTournamentStatuses = Object.freeze(["open", "in_progress"]);
+export const publicTournamentStatuses = Object.freeze([
+  "open",
+  "preparing",
+  "in_progress",
+]);
 
 function tournamentVisibility(organizerAccountId, statuses) {
   const publicTournaments = { status: { [Op.in]: statuses } };
@@ -29,7 +33,8 @@ function tournamentVisibility(organizerAccountId, statuses) {
 
 const allowedStatusTransitions = Object.freeze({
   draft: ["open", "cancelled"],
-  open: ["in_progress", "cancelled"],
+  open: ["preparing", "in_progress", "cancelled"],
+  preparing: ["in_progress", "cancelled"],
   in_progress: ["finished", "cancelled"],
   finished: [],
   cancelled: [],
@@ -208,7 +213,11 @@ export function updateTournament(tournamentId, tournamentData) {
   });
 }
 
-export function updateTournamentStatus(tournamentId, nextStatus) {
+export function updateTournamentStatus(
+  tournamentId,
+  nextStatus,
+  expectedDrawRevision,
+) {
   return withLockedTournament(tournamentId, async (tournament, transaction) => {
     if (tournament.status === nextStatus) {
       return { outcome: "updated", tournament };
@@ -218,7 +227,35 @@ export function updateTournamentStatus(tournamentId, nextStatus) {
       return { outcome: "invalid_transition" };
     }
 
-    if (nextStatus === "in_progress") {
+    const knockout = tournament.modality === "single_elimination";
+    if (nextStatus === "preparing" && !knockout) {
+      return { outcome: "invalid_transition" };
+    }
+    if (nextStatus === "in_progress" && knockout) {
+      if (tournament.status !== "preparing") {
+        return {
+          outcome: "draw_unavailable",
+          message:
+            "Cerrá las inscripciones y confirmá la llave antes de iniciar el torneo",
+        };
+      }
+      const draw = await getTournamentInitialDraw(tournamentId, transaction);
+      if (
+        draw?.format !== "single_elimination" ||
+        expectedDrawRevision !== (draw.knockoutAdjustment?.revision ?? 0)
+      ) {
+        return {
+          outcome: "draw_unavailable",
+          message:
+            "Revisá la versión actual de la llave antes de iniciar el torneo",
+        };
+      }
+    }
+
+    if (
+      nextStatus === "preparing" ||
+      (nextStatus === "in_progress" && !knockout)
+    ) {
       const { error } = await saveTournamentInitialDraw(
         tournament,
         transaction,

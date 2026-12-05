@@ -46,7 +46,8 @@ describe("Acceso público a torneos y equipos", () => {
   });
 
   it.each([
-    ["", ["open", "in_progress"]],
+    ["", ["open", "preparing", "in_progress"]],
+    ["&status=preparing", ["preparing"]],
     ["&status=in_progress", ["in_progress"]],
     ["&status=draft", []],
   ])(
@@ -82,7 +83,10 @@ describe("Acceso público a torneos y equipos", () => {
 
     await request(app).get("/api/tournaments/1").expect(404);
     expect(find).toHaveBeenCalledWith({
-      where: { id: 1, status: { [Op.in]: ["open", "in_progress"] } },
+      where: {
+        id: 1,
+        status: { [Op.in]: ["open", "preparing", "in_progress"] },
+      },
     });
   });
 });
@@ -108,7 +112,7 @@ describe("Acceso del organizador a torneos", () => {
           [Op.and]: [
             {
               [Op.or]: [
-                { status: { [Op.in]: ["open", "in_progress"] } },
+                { status: { [Op.in]: ["open", "preparing", "in_progress"] } },
                 { organizerAccountId: 1 },
               ],
             },
@@ -206,7 +210,10 @@ describe("Acceso de participantes", () => {
       }),
     );
     expect(detail).toHaveBeenCalledWith({
-      where: { id: 1, status: { [Op.in]: ["open", "in_progress"] } },
+      where: {
+        id: 1,
+        status: { [Op.in]: ["open", "preparing", "in_progress"] },
+      },
     });
   });
 

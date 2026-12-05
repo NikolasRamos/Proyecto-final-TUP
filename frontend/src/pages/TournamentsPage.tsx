@@ -28,15 +28,21 @@ import {
 const tournamentStatuses: TournamentStatus[] = [
   "draft",
   "open",
+  "preparing",
   "in_progress",
   "finished",
   "cancelled",
 ];
-const publicTournamentStatuses: TournamentStatus[] = ["open", "in_progress"];
+const publicTournamentStatuses: TournamentStatus[] = [
+  "open",
+  "preparing",
+  "in_progress",
+];
 
 const statusLabels: Record<TournamentStatus, string> = {
   draft: "Borrador",
   open: "Inscripción abierta",
+  preparing: "En preparación",
   in_progress: "En curso",
   finished: "Finalizado",
   cancelled: "Cancelado",

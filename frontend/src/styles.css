@@ -276,6 +276,11 @@ p {
   color: #46556e;
 }
 
+.status-preparing {
+  background: #fff0d5;
+  color: #784807;
+}
+
 .status-cancelled {
   background: #fee9e7;
   color: #9e3029;

@@ -90,6 +90,11 @@
       "type": "string"
     },
     {
+      "key": "knockoutRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
       "key": "listExportFormat",
       "value": "pdf",
       "type": "string"
@@ -366,6 +371,64 @@
           "response": []
         },
         {
+          "name": "Preparar llave de Eliminación simple",
+          "description": "Cerrá las inscripciones, consultá el sorteo y elegí dos IDs de participantes de la primera ronda si querés intercambiarlos. Podés confirmar la llave directamente si el sorteo está bien.",
+          "item": [
+            {
+              "name": "Cerrar inscripciones y sortear llave",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"preparing\"\n}"
+                },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Intercambiar posiciones de la primera ronda",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"entrantIds\": [{{entrantAId}}, {{entrantBId}}],\n  \"expectedRevision\": {{knockoutRevision}}\n}"
+                },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/knockout-seeds"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('knockoutRevision', pm.response.json().data.knockoutAdjustment.revision);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Confirmar llave e iniciar torneo",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"in_progress\",\n  \"expectedDrawRevision\": {{knockoutRevision}}\n}"
+                },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            }
+          ]
+        },
+        {
           "name": "Iniciar y sortear",
           "request": {
             "auth": {
@@ -406,7 +469,7 @@
                 "status"
               ]
             },
-            "description": "Cierra las inscripciones y guarda el sorteo. Requiere un torneo abierto con suficientes inscripciones activas."
+            "description": "Cierra las inscripciones y guarda el sorteo de Liga, Grupos + Playoff, Suizo, Gauntlet o Free-for-All. Para Eliminación simple usá Preparar llave de Eliminación simple."
           },
           "response": [],
           "event": [
@@ -2406,7 +2469,7 @@
                 "draw"
               ]
             },
-            "description": "Devuelve el sorteo y los resultados visibles. Si el torneo aún no tiene sorteo, data es null. Para Free-for-All sincroniza freeForAllRevision."
+            "description": "Devuelve el sorteo y los resultados visibles. Si el torneo aún no tiene sorteo, data es null. Sincroniza la revisión de Free-for-All o de la llave de Eliminación simple."
           },
           "response": [],
           "event": [
@@ -2422,6 +2485,9 @@
                   "  const value = response.data?.format === 'free_for_all' ? (response.data.freeForAllResult?.revision ?? 0) : undefined;",
                   "  if (Number.isInteger(value) && value >= 0) {",
                   "    pm.collectionVariables.set('freeForAllRevision', String(value));",
+                  "  }",
+                  "  if (response.data?.format === 'single_elimination') {",
+                  "    pm.collectionVariables.set('knockoutRevision', String(response.data.knockoutAdjustment?.revision ?? 0));",
                   "  }",
                   "}"
                 ]

@@ -174,9 +174,10 @@ export default function IndividualRegistrationsPanel({
         ) : (
           <p>Todavía no hay participantes inscritos.</p>
         ))}
-      {status === "in_progress" && summary?.isRegistered && (
-        <p>Estás inscrito. Podés ver el sorteo en el tablero.</p>
-      )}
+      {(status === "preparing" || status === "in_progress") &&
+        summary?.isRegistered && (
+          <p>Estás inscrito. Podés ver el sorteo en el tablero.</p>
+        )}
     </section>
   );
 }

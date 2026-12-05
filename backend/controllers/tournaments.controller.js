@@ -39,6 +39,7 @@ const tournamentExportColumns = [
 const tournamentStatusLabels = {
   draft: "Borrador",
   open: "Inscripción abierta",
+  preparing: "En preparación",
   in_progress: "En curso",
   finished: "Finalizado",
   cancelled: "Cancelado",
@@ -418,6 +419,7 @@ export async function updateTournamentStatusHandler(request, response) {
     const result = await updateTournamentStatus(
       idValidation.data,
       dataValidation.data.status,
+      dataValidation.data.expectedDrawRevision,
     );
 
     if (result.outcome === "not_found") {

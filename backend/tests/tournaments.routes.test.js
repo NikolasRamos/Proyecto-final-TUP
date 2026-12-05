@@ -5,7 +5,9 @@ import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import app from "../app.js";
+import Tournament from "../models/Tournament.js";
 import Role from "../models/role.js";
+import { swapKnockoutSeeds } from "../services/knockout-seeds.service.js";
 import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
 import { setLeagueResult } from "../services/league-results.service.js";
 import { setSwissTieBreak } from "../services/swiss-tie-breaks.service.js";
@@ -25,6 +27,10 @@ vi.mock("../services/tournament-match-results.service.js", () => ({
   setTournamentMatchResult: vi.fn(),
 }));
 
+vi.mock("../services/knockout-seeds.service.js", () => ({
+  swapKnockoutSeeds: vi.fn(),
+}));
+
 vi.mock("../services/league-results.service.js", () => ({
   setLeagueResult: vi.fn(),
 }));
@@ -34,6 +40,7 @@ vi.mock("../services/swiss-tie-breaks.service.js", () => ({
 }));
 
 vi.mock("../services/tournaments.service.js", () => ({
+  publicTournamentStatuses: ["open", "preparing", "in_progress"],
   createTournament: vi.fn(),
   deleteTournament: vi.fn(),
   getTournamentById: vi.fn(),
@@ -868,6 +875,7 @@ describe("PATCH /api/tournaments/:id/status", () => {
     expect(updateTournamentStatus).toHaveBeenCalledWith(
       tournamentId,
       "cancelled",
+      undefined,
     );
   });
 
@@ -933,6 +941,54 @@ describe("PATCH /api/tournaments/:id/status", () => {
     expect(response.body).toEqual({
       message: "No se pudo actualizar el estado del torneo",
     });
+  });
+});
+
+describe("PATCH /api/tournaments/:id/draw/knockout-seeds", () => {
+  const url = "/api/tournaments/101/draw/knockout-seeds";
+  const decision = { entrantIds: [21, 22], expectedRevision: 0 };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    swapKnockoutSeeds.mockResolvedValue({
+      outcome: "updated",
+      data: { format: "single_elimination" },
+    });
+  });
+
+  it("permite ajustar a un administrador y atribuye el cambio a su cuenta", async () => {
+    expect(
+      (await authenticatedRequest().patch(url).send(decision)).status,
+    ).toBe(200);
+    expect(swapKnockoutSeeds).toHaveBeenCalledWith(101, decision, 1);
+  });
+
+  it("permite ajustar al organizador propietario y restringe a otros organizadores", async () => {
+    Role.findByPk.mockResolvedValue({ nombre: "organizador" });
+    const find = vi.spyOn(Tournament, "findByPk").mockResolvedValue({
+      organizerAccountId: 10,
+      status: "preparing",
+    });
+    expect(
+      (await authenticatedRequest().patch(url).send(decision)).status,
+    ).toBe(403);
+    expect(swapKnockoutSeeds).not.toHaveBeenCalled();
+    find.mockResolvedValue({ organizerAccountId: 1, status: "preparing" });
+    expect(
+      (await authenticatedRequest().patch(url).send(decision)).status,
+    ).toBe(200);
+  });
+
+  it("rechaza solicitudes de invitados y posiciones duplicadas", async () => {
+    expect((await request(app).patch(url).send(decision)).status).toBe(401);
+    expect(
+      (
+        await authenticatedRequest()
+          .patch(url)
+          .send({ ...decision, entrantIds: [21, 21] })
+      ).status,
+    ).toBe(400);
+    expect(swapKnockoutSeeds).not.toHaveBeenCalled();
   });
 });
 

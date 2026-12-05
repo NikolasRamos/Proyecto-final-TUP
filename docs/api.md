@@ -238,7 +238,8 @@ Free-for-All existente, omitir `freeForAllWinMethod` conserva su método.
 | Estado actual | Siguientes estados         |
 | ------------- | -------------------------- |
 | `draft`       | `open`, `cancelled`        |
-| `open`        | `in_progress`, `cancelled` |
+| `open`        | `preparing` en Eliminación simple, `in_progress` en los demás formatos, o `cancelled` |
+| `preparing`   | `in_progress`, `cancelled` |
 | `in_progress` | `finished`, `cancelled`    |
 | `finished`    | Ninguno                    |
 | `cancelled`   | Ninguno                    |
@@ -246,7 +247,7 @@ Free-for-All existente, omitir `freeForAllWinMethod` conserva su método.
 Enviar el mismo estado es válido y no reescribe el registro. Una transición no
 permitida responde `409 Conflict`.
 
-Para iniciar un torneo, el organizador a cargo o un administrador
+Para iniciar un torneo de los demás formatos, el organizador a cargo o un administrador
 envía `{ "status": "in_progress" }`. La API usa las inscripciones activas,
 sortea el inicio según el formato y guarda el resultado junto con el cambio de
 estado. Desde ese momento se cierran las inscripciones. Si la configuración o
@@ -255,6 +256,25 @@ torneo se mantiene abierto. Repetir la solicitud conserva el sorteo guardado.
 Para finalizar se exige completar el calendario o las rondas en Liga y Suizo,
 o confirmar el ganador en Eliminación simple, Grupos + Playoff, Gauntlet y
 Free-for-All.
+
+### Preparar la llave de Eliminación simple
+
+1. El organizador a cargo o un administrador envía `{ "status": "preparing" }`.
+   La API cierra las inscripciones y guarda el sorteo aleatorio en la misma
+   transacción. El torneo queda abierto a consultas y los cruces aparecen como
+   provisionales. Si el sorteo no es posible, conserva el estado `open`.
+2. En `PATCH /api/tournaments/:id/draw/knockout-seeds`, se pueden intercambiar dos
+   lugares de la primera ronda con `{ "entrantIds": [21, 22], "expectedRevision": 0 }`.
+   Usá IDs de equipos o de inscripciones individuales según el sorteo. Si uno
+   ocupa un pase libre, quien queda en ese lugar recibe el pase.
+3. Para confirmar la llave e iniciar, enviá
+   `{ "status": "in_progress", "expectedDrawRevision": 1 }` a la ruta de estado.
+   Usá la revisión mostrada por el sorteo, que es `0` si no hubo intercambios.
+   A partir del inicio se habilitan los marcadores y se bloquean los intercambios.
+
+Cada intercambio devuelve el sorteo actualizado. `knockoutAdjustment` registra
+`revision`, `updatedBy` y `updatedAt` del último ajuste manual. Una edición o
+confirmación con una revisión anterior devuelve `409`. Consultá la llave de nuevo.
 
 ### Consultar el sorteo inicial
 

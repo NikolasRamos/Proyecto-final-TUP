@@ -16,6 +16,7 @@ import {
 import IndividualRegistrationsPanel from "./components/IndividualRegistrationsPanel";
 import {
   getTournamentInitialDraw,
+  swapKnockoutSeeds,
   type TournamentInitialDraw,
   updateTournamentMatchResult,
   updateLeagueResult,
@@ -54,6 +55,7 @@ vi.mock("./auth/AuthProvider", async () => {
 
 vi.mock("./api/matches.api", () => ({
   getTournamentInitialDraw: vi.fn(),
+  swapKnockoutSeeds: vi.fn(),
   updateTournamentMatchResult: vi.fn(),
   updateLeagueResult: vi.fn(),
   updateSwissTieBreak: vi.fn(),
@@ -119,6 +121,130 @@ const swissTournament = {
   maxParticipants: 16,
   swissRounds: 5,
 };
+
+it("cierra inscripciones, ajusta la llave y habilita marcadores al confirmarla", async () => {
+  const open = {
+    ...tournament,
+    modality: "single_elimination",
+    status: "open",
+  } as const;
+  const preparing = { ...open, status: "preparing" } as const;
+  const draw: TournamentInitialDraw = {
+    format: "single_elimination",
+    createdAt: tournament.createdAt,
+    teams: [
+      { id: 21, name: "Equipo A" },
+      { id: 22, name: "Equipo B" },
+      { id: 23, name: "Equipo C" },
+    ],
+    sections: [
+      {
+        title: "Primera ronda",
+        slots: [
+          { kind: "match", teamIds: [21, 22] },
+          { kind: "bye", teamIds: [23] },
+        ],
+      },
+    ],
+  };
+  vi.mocked(getTournament)
+    .mockResolvedValueOnce({ data: open })
+    .mockResolvedValue({ data: preparing });
+  vi.mocked(getTournamentInitialDraw).mockResolvedValue({ data: draw });
+  vi.mocked(listTournamentRegistrations).mockResolvedValue({
+    data: [],
+    pagination: { page: 1, limit: 10, total: 0, totalPages: 0 },
+  });
+  vi.mocked(updateTournamentStatus).mockImplementation(async (_id, status) => ({
+    message: "Estado actualizado",
+    data: { ...open, status },
+  }));
+  vi.mocked(swapKnockoutSeeds).mockResolvedValue({
+    data: {
+      ...draw,
+      sections: [
+        {
+          title: "Primera ronda",
+          slots: [
+            { kind: "match", teamIds: [23, 22] },
+            { kind: "bye", teamIds: [21] },
+          ],
+        },
+      ],
+      knockoutAdjustment: {
+        revision: 1,
+        updatedBy: 1,
+        updatedAt: tournament.createdAt,
+      },
+    },
+  });
+  const user = userEvent.setup();
+  const prototype = HTMLDialogElement.prototype;
+  Object.defineProperties(prototype, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    },
+  });
+  const view = renderPage();
+  try {
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Cerrar inscripciones y sortear",
+      }),
+    );
+    expect(updateTournamentStatus).toHaveBeenCalledWith(
+      101,
+      "preparing",
+      testToken,
+    );
+    await user.selectOptions(
+      await screen.findByLabelText("Primera posición"),
+      "21",
+    );
+    await user.selectOptions(screen.getByLabelText("Segunda posición"), "23");
+    expect(
+      screen.queryByRole("button", { name: /^Cargar marcador/ }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Intercambiar posiciones" }),
+    );
+    expect(
+      await screen.findByText("Sorteo ajustado manualmente"),
+    ).toBeVisible();
+    expect(swapKnockoutSeeds).toHaveBeenCalledWith(101, [21, 23], 0, testToken);
+    await user.click(
+      screen.getByRole("button", { name: "Confirmar llave e iniciar" }),
+    );
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Iniciar torneo",
+      }),
+    );
+    expect(updateTournamentStatus).toHaveBeenLastCalledWith(
+      101,
+      "in_progress",
+      testToken,
+      1,
+    );
+    expect(
+      await screen.findByRole("button", { name: /^Cargar marcador/ }),
+    ).toBeVisible();
+  } finally {
+    view.unmount();
+    Reflect.deleteProperty(prototype, "showModal");
+    Reflect.deleteProperty(prototype, "close");
+    vi.mocked(updateTournamentStatus).mockReset();
+  }
+});
 
 function renderPage(path = "/tournaments/101") {
   return render(

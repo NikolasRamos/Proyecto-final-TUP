@@ -17,6 +17,7 @@ type TournamentState =
 
 function MatchesScreen({ id, token }: { id: number; token?: string }) {
   const [state, setState] = useState<TournamentState>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -37,7 +38,7 @@ function MatchesScreen({ id, token }: { id: number; token?: string }) {
     return () => {
       active = false;
     };
-  }, [id, token]);
+  }, [id, token, attempt]);
 
   return (
     <>
@@ -66,6 +67,10 @@ function MatchesScreen({ id, token }: { id: number; token?: string }) {
               onTournamentUpdated={(tournament) =>
                 setState({ status: "success", tournament })
               }
+              onTournamentReload={() => {
+                setState({ status: "loading" });
+                setAttempt((current) => current + 1);
+              }}
             />
           )}
         </>

@@ -16,6 +16,7 @@ const COLORS = {
 const statusLabels = {
   draft: "Borrador",
   open: "Inscripcion abierta",
+  preparing: "En preparacion",
   in_progress: "En curso",
   finished: "Finalizado",
   cancelled: "Cancelado",

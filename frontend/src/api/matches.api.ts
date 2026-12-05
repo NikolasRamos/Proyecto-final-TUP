@@ -31,6 +31,11 @@ type DrawSection<TSlot extends DrawSlot> = { title: string; slots: TSlot[] };
 export type TournamentInitialDraw = {
   format: TournamentModality;
   createdAt: string;
+  knockoutAdjustment?: {
+    revision: number;
+    updatedBy: number;
+    updatedAt: string;
+  };
   results?: ScoredMatchResult[];
   leagueResults?: LeagueResult[];
   groupFixtures?: FixtureSection[][];
@@ -81,6 +86,22 @@ export function updateTournamentMatchResult(
   return apiPatch<{ data: TournamentInitialDraw }, ScoredMatchDecision>(
     `/api/tournaments/${tournamentId}/draw/results`,
     decision,
+    token,
+  );
+}
+
+export function swapKnockoutSeeds(
+  tournamentId: number,
+  entrantIds: [number, number],
+  expectedRevision: number,
+  token: string,
+) {
+  return apiPatch<
+    { data: TournamentInitialDraw },
+    { entrantIds: [number, number]; expectedRevision: number }
+  >(
+    `/api/tournaments/${tournamentId}/draw/knockout-seeds`,
+    { entrantIds, expectedRevision },
     token,
   );
 }

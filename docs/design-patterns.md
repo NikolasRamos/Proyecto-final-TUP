@@ -42,6 +42,11 @@ Facade, Observer, Strategy o Command.
   pases directos y orden de entrada. Cada formato puede evolucionar por separado.
   En un torneo individual se sortean IDs de inscripción y en un torneo por equipos
   se sortean IDs de equipo. Ambos usan las mismas estrategias.
+  En Eliminación simple, la estrategia genera la llave al cerrar las
+  inscripciones. El [ajuste manual](../backend/services/knockout-seeds.service.js)
+  intercambia dos posiciones de la llave ya guardada. La confirmación comprueba
+  la revisión para evitar que se inicie con un cambio que el organizador
+  todavía no revisó.
   El costo es que una modalidad nueva debe definir su distribución inicial y
   ajustar sus pruebas. La tabla de partidas anterior representa duelos de dos
   equipos y queda disponible para el desarrollo de resultados.

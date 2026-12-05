@@ -53,6 +53,7 @@ import {
 const statusLabels: Record<Tournament["status"], string> = {
   draft: "Borrador",
   open: "Inscripción abierta",
+  preparing: "En preparación",
   in_progress: "En curso",
   finished: "Finalizado",
   cancelled: "Cancelado",
@@ -305,7 +306,7 @@ export default function TournamentDetailPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<
-    "open" | "in_progress" | null
+    "open" | "preparing" | "in_progress" | null
   >(null);
   const [isExporting, setIsExporting] = useState(false);
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
@@ -325,13 +326,13 @@ export default function TournamentDetailPage() {
       ? viewToken
       : undefined;
 
-  const hasStarted =
+  const hasDraw =
     state.status === "success" &&
     !state.tournament.isArchived &&
     state.tournament.status !== "draft" &&
     state.tournament.status !== "open";
   const { state: drawState } = useTournamentDraw(
-    hasStarted ? tournamentId : undefined,
+    hasDraw ? tournamentId : undefined,
     viewToken,
   );
   const draw = drawState.status === "success" ? drawState.draw : null;
@@ -596,7 +597,9 @@ export default function TournamentDetailPage() {
     }
   }
 
-  async function handleStatusChange(nextStatus: "open" | "in_progress") {
+  async function handleStatusChange(
+    nextStatus: "open" | "preparing" | "in_progress",
+  ) {
     if (!token || state.status !== "success" || pendingStatus) {
       return;
     }
@@ -610,6 +613,10 @@ export default function TournamentDetailPage() {
         nextStatus,
         token,
       );
+      if (nextStatus === "preparing") {
+        navigate(`/tournaments/${tournamentId}/matches`);
+        return;
+      }
       setResult({
         status: "success",
         requestKey,
@@ -632,7 +639,9 @@ export default function TournamentDetailPage() {
             ? error.message
             : nextStatus === "open"
               ? "No se pudieron abrir las inscripciones."
-              : "No se pudo iniciar el torneo.",
+              : nextStatus === "preparing"
+                ? "No se pudo preparar la llave."
+                : "No se pudo iniciar el torneo.",
       });
     } finally {
       setPendingStatus(null);
@@ -826,8 +835,10 @@ export default function TournamentDetailPage() {
               tournament={state.tournament}
               statusLabel={statusLabels[state.tournament.status]}
               preview={
-                !hasStarted
-                  ? "El sorteo se realiza al iniciar el torneo."
+                !hasDraw
+                  ? state.tournament.modality === "single_elimination"
+                    ? "La llave se genera al cerrar las inscripciones."
+                    : "El sorteo se realiza al iniciar el torneo."
                   : drawState.status === "loading"
                     ? "Cargando partidas…"
                     : drawState.status === "error"
@@ -843,14 +854,30 @@ export default function TournamentDetailPage() {
                 <button
                   className="primary-button"
                   type="button"
-                  onClick={() => void handleStatusChange("in_progress")}
+                  onClick={() =>
+                    void handleStatusChange(
+                      state.tournament.modality === "single_elimination"
+                        ? "preparing"
+                        : "in_progress",
+                    )
+                  }
                   disabled={pendingStatus !== null}
                   aria-describedby="tournament-start-note"
                 >
-                  {pendingStatus === "in_progress"
+                  {pendingStatus
                     ? "Sorteando…"
-                    : "Iniciar torneo y sortear"}
+                    : state.tournament.modality === "single_elimination"
+                      ? "Cerrar inscripciones y sortear"
+                      : "Iniciar torneo y sortear"}
                 </button>
+              )}
+              {state.tournament.status === "preparing" && (
+                <Link
+                  className="primary-link"
+                  to={`/tournaments/${tournamentId}/matches`}
+                >
+                  Preparar llave
+                </Link>
               )}
               <button
                 className="secondary-button"
@@ -888,8 +915,9 @@ export default function TournamentDetailPage() {
 
           {token && !isEditing && state.tournament.status === "open" && (
             <p className="detail-rule-note" id="tournament-start-note">
-              Al iniciar el torneo se cierran las inscripciones y se guarda el
-              sorteo.
+              {state.tournament.modality === "single_elimination"
+                ? "Al cerrar las inscripciones se sortea la llave. Podés ajustar los cruces antes de iniciar."
+                : "Al iniciar el torneo se cierran las inscripciones y se guarda el sorteo."}
             </p>
           )}
 

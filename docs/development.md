@@ -189,10 +189,12 @@ genera los enlaces de correo y una bandeja local captura el envío que iría a
 Resend. En este entorno, reCAPTCHA queda desactivado. El servidor usa el puerto
 local 4175 y el contenedor de pruebas se retira al terminar.
 
-Los [tres recorridos](../e2e/account.spec.js) cubren el registro con confirmación
+Los [recorridos de cuentas](../e2e/account.spec.js) cubren el registro con confirmación
 de correo, la recuperación con invalidación de la clave, sesión y enlace
 anteriores, y el ascenso de participante a organizador desde el panel de
 administración seguido de la creación de un torneo.
+La [prueba de Eliminación simple](../e2e/knockout.spec.js) cierra las
+inscripciones, reasigna un pase libre y confirma la llave antes de habilitar marcadores.
 
 ## Pruebas manuales del prototipo
 
@@ -204,7 +206,7 @@ distintas.
 
 | Prueba                                                                       | Resultado esperado                                                                                                                                                       |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Entrar como invitado y abrir los catálogos                                   | Puede consultar equipos y torneos abiertos o en curso. La web ofrece registro e inicio de sesión.                                                                        |
+| Entrar como invitado y abrir los catálogos                                   | Puede consultar equipos y torneos abiertos, en preparación o en curso. La web ofrece registro e inicio de sesión. |
 | Registrar una cuenta nueva y consultar la sesión                             | Aparece el rol participante. Una cuenta administradora puede asignarle el rol organizador mediante Postman.                                                              |
 | Crear un equipo como participante                                            | La cuenta se vincula como capitana y el equipo aparece en **Mis equipos**.                                                                                               |
 | Pedir ingreso desde otra cuenta y luego aceptar como capitán                 | El capitán ve un aviso. Tras aceptar, la otra cuenta ve el equipo en **Mis equipos** y el aviso de respuesta. Marcá el aviso como leído y verificá que cambie su estado. |
