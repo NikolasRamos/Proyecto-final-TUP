@@ -228,11 +228,16 @@ export function updateTournamentStatus(
     }
 
     const knockout = tournament.modality === "single_elimination";
-    if (nextStatus === "preparing" && !knockout) {
+    const preparing = tournament.status === "preparing";
+    if (
+      nextStatus === "preparing" &&
+      !knockout &&
+      tournament.modality !== "gauntlet"
+    ) {
       return { outcome: "invalid_transition" };
     }
-    if (nextStatus === "in_progress" && knockout) {
-      if (tournament.status !== "preparing") {
+    if (nextStatus === "in_progress" && (knockout || preparing)) {
+      if (!preparing) {
         return {
           outcome: "draw_unavailable",
           message:
@@ -240,21 +245,25 @@ export function updateTournamentStatus(
         };
       }
       const draw = await getTournamentInitialDraw(tournamentId, transaction);
+      const revision = knockout
+        ? draw?.knockoutAdjustment?.revision
+        : draw?.gauntletAdjustment?.revision;
       if (
-        draw?.format !== "single_elimination" ||
-        expectedDrawRevision !== (draw.knockoutAdjustment?.revision ?? 0)
+        draw?.format !== tournament.modality ||
+        expectedDrawRevision !== (revision ?? 0)
       ) {
         return {
           outcome: "draw_unavailable",
-          message:
-            "Revisá la versión actual de la llave antes de iniciar el torneo",
+          message: knockout
+            ? "Revisá la versión actual de la llave antes de iniciar el torneo"
+            : "Revisá el orden actual de Gauntlet antes de iniciar el torneo",
         };
       }
     }
 
     if (
       nextStatus === "preparing" ||
-      (nextStatus === "in_progress" && !knockout)
+      (nextStatus === "in_progress" && !preparing)
     ) {
       const { error } = await saveTournamentInitialDraw(
         tournament,

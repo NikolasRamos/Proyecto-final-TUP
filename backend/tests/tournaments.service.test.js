@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Op } from "sequelize";
 
-import { gauntletStepsFromDraw } from "../../shared/gauntlet-ladder.js";
+import {
+  gauntletSeedOrder,
+  gauntletStepsFromDraw,
+} from "../../shared/gauntlet-ladder.js";
 import Tournament from "../models/Tournament.js";
 import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import TournamentIndividualRegistration from "../models/TournamentIndividualRegistration.js";
 import User from "../models/user.js";
 import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
+import { changeGauntletOrder } from "../services/gauntlet-order.service.js";
 import {
   rescheduleLeagueMatch,
   setLeagueResult,
@@ -1191,6 +1195,84 @@ describe("tournaments service", () => {
       }),
     ).resolves.toMatchObject({ outcome: "updated" });
     expect(saved.draw.swissTieBreaks).toBeUndefined();
+  });
+
+  it("elige la apertura y el próximo desafiante sin modificar los duelos jugados", async () => {
+    const tournament = {
+      modality: "gauntlet",
+      status: "preparing",
+      update: vi.fn(async (changes) => Object.assign(tournament, changes)),
+    };
+    const saved = {
+      draw: {
+        format: "gauntlet",
+        teams: [],
+        sections: [
+          {
+            title: "Primer duelo",
+            slots: [
+              { kind: "match", teamIds: [11, 12] },
+              { kind: "queue", teamIds: [13, 14, 15] },
+            ],
+          },
+        ],
+      },
+      update: vi.fn(async (changes) => Object.assign(saved, changes)),
+    };
+    Tournament.findByPk.mockResolvedValue(tournament);
+    TournamentInitialDraw.findByPk.mockResolvedValue(saved);
+
+    const opening = {
+      kind: "opening",
+      entrantIds: [14, 11],
+      expectedRevision: 0,
+    };
+    await expect(changeGauntletOrder(101, opening, 2)).resolves.toMatchObject({
+      outcome: "updated",
+      data: { gauntletAdjustment: { revision: 1, updatedBy: 2 } },
+    });
+    expect(gauntletSeedOrder(saved.draw)).toEqual([14, 11, 12, 13, 15]);
+    await expect(
+      updateTournamentStatus(101, "in_progress", 0),
+    ).resolves.toMatchObject({ outcome: "draw_unavailable" });
+    await expect(
+      updateTournamentStatus(101, "in_progress", 1),
+    ).resolves.toMatchObject({ outcome: "updated" });
+    expect(TournamentInitialDraw.create).not.toHaveBeenCalled();
+
+    await expect(
+      setTournamentMatchResult(101, {
+        roundIndex: 0,
+        matchIndex: 0,
+        entrantIds: [14, 11],
+        winnerId: 14,
+        expectedWinnerId: null,
+        score: [2, 0],
+      }),
+    ).resolves.toMatchObject({ outcome: "updated" });
+    const openingResults = saved.draw.results;
+    const challenger = {
+      kind: "challenger",
+      roundIndex: 1,
+      entrantId: 15,
+      expectedIncumbentId: 14,
+      expectedRevision: 1,
+    };
+    await expect(
+      changeGauntletOrder(101, { ...challenger, entrantId: 11 }, 2),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+    await expect(
+      changeGauntletOrder(101, { ...challenger, expectedIncumbentId: 11 }, 2),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+    await expect(
+      changeGauntletOrder(101, challenger, 2),
+    ).resolves.toMatchObject({ outcome: "updated" });
+    expect(gauntletSeedOrder(saved.draw)).toEqual([14, 11, 15, 12, 13]);
+    expect(gauntletStepsFromDraw(saved.draw)[1].entrants).toEqual([14, 15]);
+    expect(saved.draw.results).toEqual(openingResults);
+    await expect(
+      changeGauntletOrder(101, challenger, 2),
+    ).resolves.toMatchObject({ outcome: "conflict" });
   });
 
   it("reutiliza el sorteo guardado de Gauntlet y valida el avance y el cierre", async () => {

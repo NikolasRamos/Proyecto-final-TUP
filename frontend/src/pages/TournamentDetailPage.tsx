@@ -331,6 +331,9 @@ export default function TournamentDetailPage() {
     !state.tournament.isArchived &&
     state.tournament.status !== "draft" &&
     state.tournament.status !== "open";
+  const preparesDraw =
+    state.status === "success" &&
+    ["single_elimination", "gauntlet"].includes(state.tournament.modality);
   const { state: drawState } = useTournamentDraw(
     hasDraw ? tournamentId : undefined,
     viewToken,
@@ -836,8 +839,8 @@ export default function TournamentDetailPage() {
               statusLabel={statusLabels[state.tournament.status]}
               preview={
                 !hasDraw
-                  ? state.tournament.modality === "single_elimination"
-                    ? "La llave se genera al cerrar las inscripciones."
+                  ? preparesDraw
+                    ? "El sorteo se realiza al cerrar las inscripciones."
                     : "El sorteo se realiza al iniciar el torneo."
                   : drawState.status === "loading"
                     ? "Cargando partidas…"
@@ -856,9 +859,7 @@ export default function TournamentDetailPage() {
                   type="button"
                   onClick={() =>
                     void handleStatusChange(
-                      state.tournament.modality === "single_elimination"
-                        ? "preparing"
-                        : "in_progress",
+                      preparesDraw ? "preparing" : "in_progress",
                     )
                   }
                   disabled={pendingStatus !== null}
@@ -866,7 +867,7 @@ export default function TournamentDetailPage() {
                 >
                   {pendingStatus
                     ? "Sorteando…"
-                    : state.tournament.modality === "single_elimination"
+                    : preparesDraw
                       ? "Cerrar inscripciones y sortear"
                       : "Iniciar torneo y sortear"}
                 </button>
@@ -876,7 +877,9 @@ export default function TournamentDetailPage() {
                   className="primary-link"
                   to={`/tournaments/${tournamentId}/matches`}
                 >
-                  Preparar llave
+                  {state.tournament.modality === "gauntlet"
+                    ? "Preparar duelo inicial"
+                    : "Preparar llave"}
                 </Link>
               )}
               <button
@@ -915,8 +918,8 @@ export default function TournamentDetailPage() {
 
           {token && !isEditing && state.tournament.status === "open" && (
             <p className="detail-rule-note" id="tournament-start-note">
-              {state.tournament.modality === "single_elimination"
-                ? "Al cerrar las inscripciones se sortea la llave. Podés ajustar los cruces antes de iniciar."
+              {preparesDraw
+                ? "Al cerrar las inscripciones se guarda el sorteo. Podés ajustar el inicio antes de jugar."
                 : "Al iniciar el torneo se cierran las inscripciones y se guarda el sorteo."}
             </p>
           )}

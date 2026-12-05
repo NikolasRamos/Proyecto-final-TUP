@@ -2,6 +2,7 @@ import type {
   FreeForAllDecision,
   FreeForAllResult,
 } from "../../../shared/free-for-all.ts";
+import type { GauntletOrderDecision } from "../../../shared/gauntlet-ladder.ts";
 import type {
   ScoredMatchDecision,
   ScoredMatchResult,
@@ -36,6 +37,11 @@ export type TournamentInitialDraw = {
   format: TournamentModality;
   createdAt: string;
   knockoutAdjustment?: {
+    revision: number;
+    updatedBy: number;
+    updatedAt: string;
+  };
+  gauntletAdjustment?: {
     revision: number;
     updatedBy: number;
     updatedAt: string;
@@ -107,6 +113,18 @@ export function swapKnockoutSeeds(
   >(
     `/api/tournaments/${tournamentId}/draw/knockout-seeds`,
     { entrantIds, expectedRevision },
+    token,
+  );
+}
+
+export function changeGauntletOrder(
+  tournamentId: number,
+  decision: GauntletOrderDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, GauntletOrderDecision>(
+    `/api/tournaments/${tournamentId}/draw/gauntlet-order`,
+    decision,
     token,
   );
 }

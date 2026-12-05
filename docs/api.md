@@ -247,7 +247,7 @@ Free-for-All existente, omitir `freeForAllWinMethod` conserva su método.
 | Estado actual | Siguientes estados         |
 | ------------- | -------------------------- |
 | `draft`       | `open`, `cancelled`        |
-| `open`        | `preparing` en Eliminación simple, `in_progress` en los demás formatos, o `cancelled` |
+| `open`        | `preparing` en Eliminación simple y Gauntlet, `in_progress` en los formatos con inicio directo, o `cancelled` |
 | `preparing`   | `in_progress`, `cancelled` |
 | `in_progress` | `finished`, `cancelled`    |
 | `finished`    | Ninguno                    |
@@ -256,7 +256,7 @@ Free-for-All existente, omitir `freeForAllWinMethod` conserva su método.
 Enviar el mismo estado es válido y no reescribe el registro. Una transición no
 permitida responde `409 Conflict`.
 
-Para iniciar un torneo de los demás formatos, el organizador a cargo o un administrador
+Para iniciar un torneo con sorteo directo, incluido Gauntlet, el organizador a cargo o un administrador
 envía `{ "status": "in_progress" }`. La API usa las inscripciones activas,
 sortea el inicio según el formato y guarda el resultado junto con el cambio de
 estado. Desde ese momento se cierran las inscripciones. Si la configuración o
@@ -352,7 +352,8 @@ queda en modo de lectura.
 
 En Gauntlet, `roundIndex` es el número del duelo desde cero y
 `matchIndex` es siempre `0`. El ganador confirmado ocupa el primer lugar
-del siguiente duelo frente al próximo desafiante del sorteo. Cuando ambos
+del siguiente duelo frente al próximo desafiante, que puede conservarse del sorteo
+o elegirse de la fila de espera. Cuando ambos
 puntajes coinciden, se elige ganador con una justificación. Para corregir un
 duelo que ya habilitó otro con resultado, primero hay que deshacer el
 resultado del duelo siguiente. El ganador del último duelo gana el torneo.
@@ -366,6 +367,29 @@ repetidos. Un empate requiere elegir ganador y explicar el motivo. Se puede
 deshacer un resultado anterior mientras las rondas posteriores carezcan de
 resultados. Al deshacer, el servidor retira los cruces pendientes para
 volver a calcularlos. El cierre requiere completar las rondas configuradas.
+
+### Seleccionar duelos de Gauntlet
+
+`PATCH /api/tournaments/:id/draw/gauntlet-order` requiere el rol administrador
+o ser el organizador a cargo. Para preparar el inicio, el cambio de estado a
+`preparing` cierra las inscripciones y genera un sorteo aleatorio.
+
+En preparación se puede conservar el duelo sorteado o cambiar los participantes
+del inicio con `{ "kind": "opening", "entrantIds": [21, 24], "expectedRevision": 0 }`.
+Los demás inscritos conservan su orden relativo. Para iniciar desde preparación,
+enviá `{ "status": "in_progress", "expectedDrawRevision": 1 }` a la ruta de estado
+con la revisión vigente.
+
+Con el torneo en curso y un ganador confirmado, la siguiente partida puede
+conservar su desafiante o seleccionar a alguien de la fila de espera.
+
+```json
+{ "kind": "challenger", "roundIndex": 1, "entrantId": 23, "expectedIncumbentId": 21, "expectedRevision": 1 }
+```
+
+`roundIndex` identifica el próximo duelo. La revisión empieza en `0` y se
+consulta en `gauntletAdjustment.revision` después de un ajuste. Si cambió el ganador,
+la revisión o el duelo pendiente, la API rechaza la operación con `409`.
 
 ### Desempatar posiciones finales del Suizo
 

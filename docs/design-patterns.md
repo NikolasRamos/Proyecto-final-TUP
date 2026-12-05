@@ -47,6 +47,10 @@ Facade, Observer, Strategy o Command.
   intercambia dos posiciones de la llave ya guardada. La confirmación comprueba
   la revisión para evitar que se inicie con un cambio que el organizador
   todavía no revisó.
+  En Gauntlet se conserva el sorteo inicial de la estrategia como opción por
+  defecto. El [ajuste de desafiantes](../backend/services/gauntlet-order.service.js)
+  actualiza el orden pendiente dentro de la transacción del torneo. Así el
+  cálculo compartido de los duelos conserva los resultados ya registrados.
   El costo es que una modalidad nueva debe definir su distribución inicial y
   ajustar sus pruebas. La tabla de partidas anterior representa duelos de dos
   equipos y queda disponible para el desarrollo de resultados.

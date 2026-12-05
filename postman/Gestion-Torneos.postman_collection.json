@@ -95,6 +95,11 @@
       "type": "string"
     },
     {
+      "key": "gauntletRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
       "key": "leagueDateIndex",
       "value": "3",
       "type": "string"
@@ -445,6 +450,49 @@
                   "raw": "{\n  \"status\": \"in_progress\",\n  \"expectedDrawRevision\": {{knockoutRevision}}\n}"
                 },
                 "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Elegir duelos de Gauntlet",
+          "description": "El sorteo queda como opción por defecto. Consultá la revisión en Ver sorteo y resultados antes de editar o confirmar.",
+          "item": [
+            {
+              "name": "Preparar Gauntlet",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"preparing\"\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Elegir el duelo inicial",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"kind\": \"opening\",\n  \"entrantIds\": [{{entrantAId}}, {{entrantBId}}],\n  \"expectedRevision\": {{gauntletRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/gauntlet-order"
+              }
+            },
+            {
+              "name": "Confirmar el duelo inicial e iniciar",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"in_progress\",\n  \"expectedDrawRevision\": {{gauntletRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Elegir el próximo desafiante",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"kind\": \"challenger\",\n  \"roundIndex\": {{roundIndex}},\n  \"entrantId\": {{entrantBId}},\n  \"expectedIncumbentId\": {{entrantAId}},\n  \"expectedRevision\": {{gauntletRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/gauntlet-order",
+                "description": "Usá el índice del duelo pendiente, entrantAId para el ganador del duelo anterior y entrantBId para un participante que todavía espere su turno."
               }
             }
           ]
@@ -2509,6 +2557,9 @@
                   "  }",
                   "  if (response.data?.format === 'single_elimination') {",
                   "    pm.collectionVariables.set('knockoutRevision', String(response.data.knockoutAdjustment?.revision ?? 0));",
+                  "  }",
+                  "  if (response.data?.format === 'gauntlet') {",
+                  "    pm.collectionVariables.set('gauntletRevision', String(response.data.gauntletAdjustment?.revision ?? 0));",
                   "  }",
                   "}"
                 ]

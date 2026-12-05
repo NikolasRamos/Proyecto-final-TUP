@@ -195,7 +195,9 @@ anteriores, y el ascenso de participante a organizador desde el panel de
 administración seguido de la creación de un torneo.
 Las [pruebas de partidas](../e2e/tournament-matches.spec.js) cubren el cierre de
 inscripciones y el ajuste de la llave de Eliminación simple, y la reprogramación
-de una partida de Liga antes de cargar su marcador. También comprueban que el
+de una partida de Liga antes de cargar su marcador. En Gauntlet prueban elegir
+el duelo inicial y cambiar el próximo desafiante después de confirmar un ganador.
+También comprueban que el
 gráfico del inicio refleje inscripciones individuales y retiros de equipos.
 
 ## Pruebas manuales del prototipo

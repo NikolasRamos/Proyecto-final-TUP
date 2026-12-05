@@ -23,6 +23,7 @@ import ScoredMatchDialog, {
   type ScoredMatchSelection,
 } from "./ScoredMatchDialog";
 import KnockoutSetup from "./KnockoutSetup";
+import GauntletOrderControls from "./GauntletOrderControls";
 import TournamentMatchBoard from "./TournamentMatchBoard";
 
 function InitialDrawView({
@@ -114,19 +115,43 @@ function InitialDrawView({
       )}
       {tournament.status === "preparing" && (
         <p className="detail-rule-note">
-          Llave en preparación. Los cruces se confirman al iniciar el torneo.
+          {tournament.modality === "gauntlet"
+            ? "Gauntlet en preparación. El duelo inicial se confirma al iniciar."
+            : "Llave en preparación. Los cruces se confirman al iniciar el torneo."}
         </p>
       )}
-      {state.draw.knockoutAdjustment && (
+      {(state.draw.knockoutAdjustment || state.draw.gauntletAdjustment) && (
         <p className="detail-rule-note">Sorteo ajustado manualmente</p>
       )}
-      {tournament.status === "preparing" && tournamentManagerToken && (
-        <KnockoutSetup
-          tournamentId={id}
-          token={tournamentManagerToken}
+      {tournament.status === "preparing" &&
+        state.draw.format === "single_elimination" &&
+        tournamentManagerToken && (
+          <KnockoutSetup
+            tournamentId={id}
+            token={tournamentManagerToken}
+            draw={state.draw}
+            onSaved={replaceDraw}
+            onStart={onTournamentUpdated}
+            onRefresh={onTournamentReload}
+          />
+        )}
+      {tournamentManagerToken && state.draw.format === "gauntlet" && (
+        <GauntletOrderControls
+          tournament={tournament}
           draw={state.draw}
-          onSaved={replaceDraw}
-          onStart={onTournamentUpdated}
+          token={tournamentManagerToken}
+          onSaved={(updated) => {
+            replaceDraw(updated);
+            setNotice(
+              tournament.status === "preparing"
+                ? "Duelo inicial guardado."
+                : "Próximo desafiante guardado.",
+            );
+          }}
+          onStart={(updated) => {
+            setNotice(null);
+            onTournamentUpdated(updated);
+          }}
           onRefresh={onTournamentReload}
         />
       )}
@@ -297,8 +322,8 @@ export default function TournamentMatchesLive({
         />
       ) : (
         <p>
-          {modality === "single_elimination"
-            ? "La llave se genera al cerrar las inscripciones."
+          {modality === "single_elimination" || modality === "gauntlet"
+            ? "El sorteo se realiza al cerrar las inscripciones."
             : "El sorteo se realiza al iniciar el torneo."}
         </p>
       )}

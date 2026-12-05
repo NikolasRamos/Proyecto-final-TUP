@@ -81,6 +81,79 @@ async function signInAsAdmin(page) {
   ).toBeVisible();
 }
 
+test("Elige el duelo inicial de Gauntlet y cambia el desafiante tras confirmar al ganador", async ({
+  page,
+  request,
+}) => {
+  const headers = await login(request, admin);
+  const { id, tournament } = await openTournament(request, headers, {
+    name: "Gauntlet con elección E2E",
+    modality: "gauntlet",
+  });
+  for (const index of [1, 2, 3, 4])
+    await registerPlayer(request, tournament, index);
+
+  await signInAsAdmin(page);
+  await page.goto(`/tournaments/${id}`);
+  await page
+    .getByRole("button", { name: "Cerrar inscripciones y sortear" })
+    .click();
+  await expect(page).toHaveURL(`/tournaments/${id}/matches`);
+  const firstSelect = page.getByLabel("Primer participante");
+  await expect(firstSelect).toBeVisible();
+
+  const drawUrl = `${tournament}/draw`;
+  const response = await request.get(drawUrl);
+  await expect(response).toBeOK();
+  const { data: draw } = await response.json();
+  const [opponent, currentChallenger, waiting, openingWinner] =
+    draw.sections[0].slots.flatMap((slot) => slot.participantIds);
+  const getName = (id) => draw.participants.find((item) => item.id === id).name;
+
+  await firstSelect.selectOption(String(openingWinner));
+  await page.getByLabel("Segundo participante").selectOption(String(opponent));
+  await page.getByRole("button", { name: "Guardar duelo inicial" }).click();
+  await expect(page.getByText("Duelo inicial guardado.")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar duelo e iniciar" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Iniciar torneo" })
+    .click();
+
+  await page
+    .getByRole("button", { name: "Cargar marcador de Duelo inicial" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(`Puntos de ${getName(openingWinner)}`).fill("2");
+  await dialog.getByLabel(`Puntos de ${getName(opponent)}`).fill("1");
+  await dialog.getByRole("button", { name: "Confirmar resultado" }).click();
+
+  const challenger = page.getByRole("combobox", {
+    name: "Desafiante",
+    exact: true,
+  });
+  await expect(challenger).toHaveValue(String(currentChallenger));
+  await expect(
+    challenger.getByRole("option", { name: getName(opponent) }),
+  ).toHaveCount(0);
+  await challenger.selectOption(String(waiting));
+  await page.getByRole("button", { name: "Guardar desafiante" }).click();
+  await expect(page.getByText("Próximo desafiante guardado.")).toBeVisible();
+
+  await page.reload();
+  await expect(challenger).toHaveValue(String(waiting));
+  const updatedResponse = await request.get(drawUrl);
+  await expect(updatedResponse).toBeOK();
+  const { data: updated } = await updatedResponse.json();
+  expect(updated.sections[0].slots.map((slot) => slot.participantIds)).toEqual([
+    [openingWinner, opponent],
+    [waiting, currentChallenger],
+  ]);
+  expect(updated.results).toEqual([
+    { roundIndex: 0, matchIndex: 0, winnerId: openingWinner, score: [2, 1] },
+  ]);
+});
+
 test("Ajusta una llave real antes de iniciar y conserva la nueva posición del pase libre", async ({
   page,
   request,

@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import { updateFreeForAllResultHandler } from "../controllers/free-for-all-results.controller.js";
+import { changeGauntletOrderHandler } from "../controllers/gauntlet-order.controller.js";
 import { swapKnockoutSeedsHandler } from "../controllers/knockout-seeds.controller.js";
 import { setTournamentMatchResultHandler } from "../controllers/tournament-match-results.controller.js";
 import {
@@ -94,6 +95,11 @@ tournamentsRouter.get(
   allowGuest,
   loadCompetitionRole,
   getTournamentInitialDrawHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/gauntlet-order",
+  requireTournamentManager,
+  changeGauntletOrderHandler,
 );
 tournamentsRouter.patch(
   "/:id/draw/knockout-seeds",
