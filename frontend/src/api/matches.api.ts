@@ -12,6 +12,10 @@ import type {
   FixtureSection,
 } from "../../../shared/league-results.ts";
 import type {
+  LeagueScheduleEntry,
+  LeagueRescheduleDecision,
+} from "../../../shared/league-schedule.ts";
+import type {
   GroupMatchDecision,
   GroupMatchResult,
   GroupTieBreak,
@@ -38,6 +42,7 @@ export type TournamentInitialDraw = {
   };
   results?: ScoredMatchResult[];
   leagueResults?: LeagueResult[];
+  leagueSchedule?: LeagueScheduleEntry[];
   groupFixtures?: FixtureSection[][];
   groupResults?: GroupMatchResult[];
   groupTieBreaks?: GroupTieBreak[];
@@ -113,6 +118,18 @@ export function updateLeagueResult(
 ) {
   return apiPatch<{ data: TournamentInitialDraw }, LeagueResultDecision>(
     `/api/tournaments/${tournamentId}/draw/league-results`,
+    decision,
+    token,
+  );
+}
+
+export function rescheduleLeagueMatch(
+  tournamentId: number,
+  decision: LeagueRescheduleDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, LeagueRescheduleDecision>(
+    `/api/tournaments/${tournamentId}/draw/league-schedule`,
     decision,
     token,
   );

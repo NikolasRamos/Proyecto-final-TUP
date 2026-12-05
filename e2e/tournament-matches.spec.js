@@ -11,10 +11,10 @@ async function login(request, { email, password }) {
 }
 
 async function registerPlayer(request, tournament, index) {
-  const email = `llave-${index}@tornex.test`;
+  const email = `partidas-${tournament.split("/").at(-1)}-${index}@tornex.test`;
   const password = "ClaveLlaveE2E123";
   const registration = await request.post("/api/auth/register", {
-    data: { nombre: `Jugador de llave ${index}`, email, password },
+    data: { nombre: `Jugador de prueba ${index}`, email, password },
   });
   expect(registration.status()).toBe(201);
 
@@ -39,16 +39,12 @@ async function registerPlayer(request, tournament, index) {
   return headers;
 }
 
-test("Ajusta una llave real antes de iniciar y conserva la nueva posición del pase libre", async ({
-  page,
-  request,
-}) => {
-  const headers = await login(request, admin);
+async function openTournament(request, headers, { name, modality }) {
   const created = await request.post("/api/tournaments", {
     headers,
     data: {
-      name: "Eliminación simple E2E",
-      modality: "single_elimination",
+      name,
+      modality,
       isTeamTournament: false,
       maxParticipants: 4,
       minTeamMembers: null,
@@ -68,9 +64,10 @@ test("Ajusta una llave real antes de iniciar y conserva la nueva posición del p
     data: { status: "open" },
   });
   await expect(opened).toBeOK();
-  for (const index of [1, 2]) await registerPlayer(request, tournament, index);
-  const thirdPlayer = await registerPlayer(request, tournament, 3);
+  return { id, tournament };
+}
 
+async function signInAsAdmin(page) {
   await page.goto("/login");
   await page.getByLabel("Correo electrónico").fill(admin.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(admin.password);
@@ -78,6 +75,21 @@ test("Ajusta una llave real antes de iniciar y conserva la nueva posición del p
   await expect(
     page.getByRole("button", { name: "Cerrar sesión" }),
   ).toBeVisible();
+}
+
+test("Ajusta una llave real antes de iniciar y conserva la nueva posición del pase libre", async ({
+  page,
+  request,
+}) => {
+  const headers = await login(request, admin);
+  const { id, tournament } = await openTournament(request, headers, {
+    name: "Eliminación simple E2E",
+    modality: "single_elimination",
+  });
+  for (const index of [1, 2]) await registerPlayer(request, tournament, index);
+  const thirdPlayer = await registerPlayer(request, tournament, 3);
+
+  await signInAsAdmin(page);
   await page.goto(`/tournaments/${id}`);
   await page
     .getByRole("button", { name: "Cerrar inscripciones y sortear" })
@@ -122,4 +134,97 @@ test("Ajusta una llave real antes de iniciar y conserva la nueva posición del p
     data: { entrantIds: [byeId, matchId], expectedRevision: 1 },
   });
   expect(lateSwap.status()).toBe(409);
+});
+
+test("Reprograma una partida de Liga y carga su marcador desde la fecha de recuperación", async ({
+  page,
+  request,
+}) => {
+  const headers = await login(request, admin);
+  const { id, tournament } = await openTournament(request, headers, {
+    name: "Liga de reprogramación E2E",
+    modality: "league",
+  });
+  for (const index of [1, 2, 3])
+    await registerPlayer(request, tournament, index);
+  const started = await request.patch(`${tournament}/status`, {
+    headers,
+    data: { status: "in_progress" },
+  });
+  await expect(started).toBeOK();
+
+  const drawUrl = `${tournament}/draw`;
+  const initialResponse = await request.get(drawUrl);
+  await expect(initialResponse).toBeOK();
+  const { data: initial } = await initialResponse.json();
+  const matchIndex = initial.sections[0].slots.findIndex(
+    (slot) => slot.kind === "match",
+  );
+  const [left, right] = initial.sections[0].slots[
+    matchIndex
+  ].participantIds.map(
+    (id) =>
+      initial.participants.find((participant) => participant.id === id).name,
+  );
+  const reason = "El participante pidió reprogramar el cruce.";
+  const recovery = "Fecha de recuperación";
+
+  await signInAsAdmin(page);
+  await page.goto(`/tournaments/${id}/matches`);
+  await page
+    .getByRole("button", { name: `Reprogramar ${left} contra ${right}` })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nueva fecha").selectOption({ label: recovery });
+  await dialog.getByLabel("Motivo del cambio").fill(reason);
+  await dialog
+    .getByRole("button", { name: "Confirmar cambio de fecha" })
+    .click();
+  await expect(page.getByRole("heading", { name: recovery })).toBeVisible();
+  await expect(page.getByText(/Reprogramada desde Fecha 1/)).toContainText(
+    reason,
+  );
+
+  const publicDraw = await request.get(drawUrl);
+  await expect(publicDraw).toBeOK();
+  const { data: publiclyVisible } = await publicDraw.json();
+  expect(publiclyVisible.sections).toEqual(initial.sections);
+  expect(publiclyVisible.leagueSchedule).toEqual([
+    {
+      roundIndex: 0,
+      matchIndex,
+      dateIndex: initial.sections.length,
+      revision: 1,
+    },
+  ]);
+
+  await page.reload();
+  await page.getByLabel("Elegir fecha").selectOption({ label: "Fecha 1" });
+  await expect(
+    page.getByText("Esta fecha no tiene partidas programadas."),
+  ).toBeVisible();
+  await page.getByLabel("Elegir fecha").selectOption({ label: recovery });
+  await page
+    .getByRole("button", { name: `Cargar marcador de ${left} contra ${right}` })
+    .click();
+  await dialog.getByLabel(left).fill("2");
+  await dialog.getByLabel(right).fill("1");
+  await dialog.getByRole("button", { name: "Guardar resultado" }).click();
+  await expect(page.getByText("Resultado guardado.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: `Reprogramar ${left} contra ${right}` }),
+  ).toHaveCount(0);
+
+  const scoredDraw = await request.get(drawUrl, { headers });
+  await expect(scoredDraw).toBeOK();
+  const { data: scored } = await scoredDraw.json();
+  expect(scored.leagueSchedule[0]).toMatchObject({
+    reason,
+    updatedBy: expect.any(Number),
+  });
+  expect(scored.leagueResults).toContainEqual({
+    roundIndex: 0,
+    matchIndex,
+    score: [2, 1],
+  });
 });

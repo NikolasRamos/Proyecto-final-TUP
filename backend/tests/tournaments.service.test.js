@@ -7,7 +7,10 @@ import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import TournamentIndividualRegistration from "../models/TournamentIndividualRegistration.js";
 import User from "../models/user.js";
 import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
-import { setLeagueResult } from "../services/league-results.service.js";
+import {
+  rescheduleLeagueMatch,
+  setLeagueResult,
+} from "../services/league-results.service.js";
 import { updateFreeForAllResult } from "../services/free-for-all-results.service.js";
 import {
   generateGroupPlayoff,
@@ -543,6 +546,38 @@ describe("tournaments service", () => {
       score: [2, 1],
       expectedScore: null,
     };
+    const move = {
+      roundIndex: 0,
+      matchIndex: 1,
+      dateIndex: 3,
+      expectedRevision: 0,
+      reason: "Reprogramación acordada",
+    };
+    await expect(
+      rescheduleLeagueMatch(101, { ...move, matchIndex: 0 }, 1),
+    ).resolves.toMatchObject({ outcome: "match_not_found" });
+    await expect(
+      rescheduleLeagueMatch(101, { ...move, dateIndex: 4 }, 1),
+    ).resolves.toMatchObject({ outcome: "invalid_date" });
+    await expect(rescheduleLeagueMatch(101, move, 1)).resolves.toMatchObject({
+      outcome: "updated",
+      data: {
+        leagueSchedule: [
+          {
+            roundIndex: 0,
+            matchIndex: 1,
+            dateIndex: 3,
+            reason: move.reason,
+            revision: 1,
+            updatedBy: 1,
+          },
+        ],
+      },
+    });
+    await expect(
+      rescheduleLeagueMatch(101, { ...move, dateIndex: 1 }, 2),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+    expect(saved.draw.sections[0]).toEqual(first);
     expect(
       await setLeagueResult(101, { ...opener, matchIndex: 0 }),
     ).toMatchObject({ outcome: "conflict" });
@@ -552,6 +587,13 @@ describe("tournaments service", () => {
     expect(saved.draw.leagueResults).toEqual([
       { roundIndex: 0, matchIndex: 1, score: [2, 1] },
     ]);
+    await expect(
+      rescheduleLeagueMatch(
+        101,
+        { ...move, dateIndex: 1, expectedRevision: 1 },
+        2,
+      ),
+    ).resolves.toMatchObject({ outcome: "conflict" });
     expect(
       await setLeagueResult(101, { ...opener, score: [1, 1] }),
     ).toMatchObject({ outcome: "conflict" });
@@ -586,6 +628,13 @@ describe("tournaments service", () => {
       outcome: "updated",
     });
     expect(tournament.status).toBe("finished");
+    await expect(
+      rescheduleLeagueMatch(
+        101,
+        { ...move, dateIndex: 1, expectedRevision: 1 },
+        1,
+      ),
+    ).resolves.toMatchObject({ outcome: "conflict" });
     expect(await setLeagueResult(101, opener)).toMatchObject({
       outcome: "conflict",
     });

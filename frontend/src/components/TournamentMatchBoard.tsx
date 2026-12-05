@@ -370,6 +370,7 @@ export default function TournamentMatchBoard({
         entrants={"teams" in draw ? draw.teams : draw.participants}
         sections={draw.sections}
         results={draw.leagueResults}
+        schedule={draw.leagueSchedule}
         teamTournament={"teams" in draw}
         actions={leagueActions}
         finished={settings.status === "finished"}

@@ -5,6 +5,7 @@ import { swapKnockoutSeedsHandler } from "../controllers/knockout-seeds.controll
 import { setTournamentMatchResultHandler } from "../controllers/tournament-match-results.controller.js";
 import {
   generateGroupPlayoffHandler,
+  rescheduleLeagueMatchHandler,
   setGroupResultHandler,
   setLeagueResultHandler,
 } from "../controllers/league-results.controller.js";
@@ -101,6 +102,11 @@ tournamentsRouter.patch(
   "/:id/draw/results",
   requireTournamentManager,
   setTournamentMatchResultHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/league-schedule",
+  requireTournamentManager,
+  rescheduleLeagueMatchHandler,
 );
 tournamentsRouter.patch(
   "/:id/draw/league-results",

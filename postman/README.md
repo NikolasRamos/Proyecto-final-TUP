@@ -43,6 +43,7 @@ La variable debe contener el dominio y omitir el sufijo `/api`.
 | `entrantAId`, `entrantBId`, `entrantCId`, `winnerId` | IDs del sorteo. En torneos individuales son IDs de inscripción. |
 | `freeForAllRevision` | Revisión de Free-for-All. Se actualiza al ver el sorteo o guardar un resultado. |
 | `knockoutRevision` | Revisión de la llave de Eliminación simple. Ejecutá **Ver sorteo y resultados** antes de editar o confirmar la llave. |
+| `leagueDateIndex`, `leagueScheduleRevision` | Jornada de destino desde cero y revisión del cruce a reprogramar. Consultá `leagueSchedule` en el sorteo. |
 
 Las peticiones de creación guardan `tournamentId` y `teamId` según la
 respuesta. Completá los demás identificadores en **Variables** de la colección

@@ -392,8 +392,8 @@ elimina los desempates finales porque la clasificación se recalcula.
 `PATCH /api/tournaments/:id/draw/league-results`
 
 El organizador a cargo o un administrador puede guardar, corregir o deshacer
-el marcador de una Liga en curso. `roundIndex` y `matchIndex` indican la fecha
-y la posición dentro de `slots`, desde cero. `score` contiene dos enteros no
+el marcador de una Liga en curso. `roundIndex` y `matchIndex` identifican la jornada
+original y la posición dentro de `slots`, desde cero. `score` contiene dos enteros no
 negativos en el orden del cruce. Usá `null` para deshacer un marcador y
 `expectedScore` para indicar el marcador que estaba visible antes del cambio.
 
@@ -411,6 +411,29 @@ El organizador a cargo o un administrador puede pasar la Liga a `finished`
 desde la ruta de cambio de estado cuando todos los cruces tienen resultado.
 Después del cierre, la tabla queda disponible según los permisos de lectura
 del torneo y se bloquean los cambios de marcadores.
+
+### Reprogramar una partida de Liga
+
+`PATCH /api/tournaments/:id/draw/league-schedule`
+
+El organizador a cargo o un administrador puede mover una partida pendiente a
+otra jornada de la misma Liga en curso. `roundIndex` y `matchIndex` identifican
+el cruce en el sorteo original. `dateIndex` indica la jornada de destino, desde
+cero. Usá la longitud de `sections` para la fecha de recuperación.
+
+```json
+{ "roundIndex": 0, "matchIndex": 1, "dateIndex": 3, "expectedRevision": 0, "reason": "Un equipo pidió más tiempo" }
+```
+
+La primera reprogramación usa `expectedRevision: 0`. Para un cambio posterior
+usá la revisión de esa partida en `data.leagueSchedule`. La API devuelve
+`409` si la revisión quedó desactualizada o ya hay un resultado. Los pases
+libres carecen de partido para reprogramar.
+
+El calendario mantiene los cruces y las referencias que usan los marcadores y las
+posiciones. Una jornada puede contener más de un cruce del mismo participante.
+El tablero público muestra la jornada asignada. El motivo, el autor y el momento
+del último cambio son visibles para las cuentas que gestionan el torneo.
 
 ### Avanzar Grupos + Playoff
 

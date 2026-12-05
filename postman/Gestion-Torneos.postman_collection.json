@@ -95,6 +95,16 @@
       "type": "string"
     },
     {
+      "key": "leagueDateIndex",
+      "value": "3",
+      "type": "string"
+    },
+    {
+      "key": "leagueScheduleRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
       "key": "listExportFormat",
       "value": "pdf",
       "type": "string"
@@ -2674,6 +2684,31 @@
         {
           "name": "Liga",
           "item": [
+            {
+              "name": "Reprogramar partida de Liga",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"dateIndex\": {{leagueDateIndex}},\n  \"expectedRevision\": {{leagueScheduleRevision}},\n  \"reason\": \"Se acordó mover la partida\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/league-schedule",
+                "description": "Usá los índices originales del cruce y su revisión en leagueSchedule (0 en el primer cambio). El número de secciones del sorteo identifica la fecha de recuperación."
+              },
+              "response": []
+            },
             {
               "name": "Cargar marcador de Liga",
               "request": {

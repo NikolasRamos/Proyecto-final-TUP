@@ -610,3 +610,17 @@
   grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
   gap: 1rem;
 }
+
+.league-reschedule-fields {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.league-reschedule-fields textarea {
+  width: 100%;
+  padding: 0.7rem;
+  border: 1px solid #cbd4e5;
+  border-radius: 0.65rem;
+  font: inherit;
+  resize: vertical;
+}

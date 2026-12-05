@@ -216,7 +216,23 @@ export async function getTournamentInitialDrawHandler(request, response) {
     }
 
     const data = await getTournamentInitialDraw(tournament.id);
-    return response.status(200).json({ data });
+    const { authRole, authUser } = response.locals;
+    const canManage =
+      authRole === "administrador" ||
+      (authRole === "organizador" &&
+        tournament.organizerAccountId === authUser?.idUsuario);
+    if (!data?.leagueSchedule || canManage)
+      return response.status(200).json({ data });
+
+    const leagueSchedule = data.leagueSchedule.map(
+      ({ roundIndex, matchIndex, dateIndex, revision }) => ({
+        roundIndex,
+        matchIndex,
+        dateIndex,
+        revision,
+      }),
+    );
+    return response.status(200).json({ data: { ...data, leagueSchedule } });
   } catch {
     return response
       .status(500)

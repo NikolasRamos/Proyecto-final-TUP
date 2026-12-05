@@ -4,6 +4,7 @@ import type { ScoredMatchDecision } from "../../../shared/scored-match.ts";
 import { ApiError } from "../api/client";
 import {
   generateGroupPlayoff,
+  rescheduleLeagueMatch,
   updateFreeForAllResult,
   updateGroupResult,
   updateTournamentMatchResult,
@@ -174,6 +175,14 @@ function InitialDrawView({
                     replaceDraw(data);
                   },
                   finish: finishTournament,
+                  async reschedule(decision) {
+                    const { data } = await rescheduleLeagueMatch(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
                   refresh: reload,
                 }
               : undefined

@@ -193,8 +193,9 @@ Los [recorridos de cuentas](../e2e/account.spec.js) cubren el registro con confi
 de correo, la recuperación con invalidación de la clave, sesión y enlace
 anteriores, y el ascenso de participante a organizador desde el panel de
 administración seguido de la creación de un torneo.
-La [prueba de Eliminación simple](../e2e/knockout.spec.js) cierra las
-inscripciones, reasigna un pase libre y confirma la llave antes de habilitar marcadores.
+Las [pruebas de partidas](../e2e/tournament-matches.spec.js) cubren el cierre de
+inscripciones y el ajuste de la llave de Eliminación simple, y la reprogramación
+de una partida de Liga antes de cargar su marcador.
 
 ## Pruebas manuales del prototipo
 
