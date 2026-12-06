@@ -80,7 +80,7 @@ export default function NotificationsPage() {
   }
 
   return (
-    <main className="app-shell list-page">
+    <main className="app-shell list-page notifications-page">
       <header className="list-page-header">
         <div>
           <h1>Notificaciones</h1>
