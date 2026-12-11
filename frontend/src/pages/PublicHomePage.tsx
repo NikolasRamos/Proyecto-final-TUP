@@ -222,6 +222,9 @@ export default function PublicHomePage() {
       )}
 
       <section className="featured-section" aria-label="Torneos en curso">
+        <a className="featured-info-link" href="#sobre-tornex">
+          Sobre TorneX <span aria-hidden="true">↓</span>
+        </a>
         {state.status === "loading" ? (
           <div className="featured-skeleton" role="status">
             Cargando torneos…
@@ -379,7 +382,12 @@ export default function PublicHomePage() {
 
       <TournamentOccupancyChart />
 
-      <section className="platform-features" aria-labelledby="features-title">
+      <section
+        className="platform-features"
+        id="sobre-tornex"
+        aria-labelledby="features-title"
+        tabIndex={-1}
+      >
         <div className="features-intro">
           <span className="features-kicker">Conocé TorneX</span>
           <h2 id="features-title">
