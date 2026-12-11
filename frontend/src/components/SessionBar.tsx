@@ -3,8 +3,9 @@ import { Link, NavLink, useMatch } from "react-router";
 
 import {
   listNotifications,
+  notificationKey,
+  type Notification,
   type NotificationPage,
-  type TeamNotification,
 } from "../api/notifications.api";
 import {
   getCompetitionManagerToken,
@@ -17,7 +18,13 @@ const notificationDateTime = new Intl.DateTimeFormat("es-AR", {
   timeStyle: "short",
 });
 
-function notificationText(notification: TeamNotification) {
+function notificationText(notification: Notification) {
+  if (notification.kind === "tournament_expired") {
+    return {
+      title: "Venció el plazo de tu torneo",
+      message: `${notification.tournamentName} ya pasó su fecha de fin. Revisá el torneo para extender el plazo o cerrarlo.`,
+    };
+  }
   if (notification.event === "received") {
     return notification.kind === "request"
       ? {
@@ -42,7 +49,9 @@ function notificationText(notification: TeamNotification) {
       };
 }
 
-function notificationHref(notification: TeamNotification) {
+function notificationHref(notification: Notification) {
+  if (notification.kind === "tournament_expired")
+    return `/tournaments/${notification.tournamentId}`;
   const box = notification.event === "received" ? "received" : "sent";
   return `/team-requests?box=${box}&requestId=${notification.requestId}`;
 }
@@ -272,7 +281,7 @@ function SessionNavigation() {
                                     ? ""
                                     : "notification-unread"
                                 }`}
-                                key={notification.requestId}
+                                key={notificationKey(notification)}
                                 to={notificationHref(notification)}
                                 onClick={() => setNotificationsOpen(false)}
                               >

@@ -1,5 +1,6 @@
 import { QueryTypes } from "sequelize";
 
+import { tournamentCalendarDate } from "../../shared/tournament-deadline.js";
 import database from "../config/database.js";
 
 export async function listTournamentOccupancy(page, limit) {
@@ -23,13 +24,17 @@ export async function listTournamentOccupancy(page, limit) {
     FROM (
       SELECT id, name, is_team_tournament, max_participants, registration_deadline
       FROM tournaments
-      WHERE status = 'open' AND is_archived = FALSE
+      WHERE status = 'open' AND is_archived = FALSE AND end_date >= $today::date
       ORDER BY registration_deadline ASC, id ASC
       LIMIT $take OFFSET $offset
     ) AS t
     ORDER BY t.registration_deadline ASC, t.id ASC`,
     {
-      bind: { take: limit + 1, offset: (page - 1) * limit },
+      bind: {
+        take: limit + 1,
+        offset: (page - 1) * limit,
+        today: tournamentCalendarDate(),
+      },
       type: QueryTypes.SELECT,
     },
   );

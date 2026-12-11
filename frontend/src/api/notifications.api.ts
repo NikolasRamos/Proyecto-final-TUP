@@ -13,7 +13,24 @@ export interface TeamNotification {
   isRead: boolean;
 }
 
-export type NotificationPage = PaginatedResponse<TeamNotification> & {
+interface TournamentDeadlineNotification {
+  kind: "tournament_expired";
+  tournamentId: number;
+  tournamentName: string;
+  endDate: string;
+  createdAt: string;
+  isRead: false;
+}
+
+export type Notification = TeamNotification | TournamentDeadlineNotification;
+
+export function notificationKey(notification: Notification) {
+  return notification.kind === "tournament_expired"
+    ? `tournament-${notification.tournamentId}`
+    : `team-request-${notification.requestId}`;
+}
+
+export type NotificationPage = PaginatedResponse<Notification> & {
   unread: number;
 };
 

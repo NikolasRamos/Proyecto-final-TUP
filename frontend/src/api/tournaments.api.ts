@@ -1,4 +1,5 @@
 import type { PaginatedResponse } from "../types/api";
+import type { TournamentDeadlineDecision } from "../../../shared/tournament-deadline.ts";
 import type {
   CreateTournamentInput,
   CreateTournamentResponse,
@@ -25,6 +26,7 @@ export interface ListTournamentsParams {
   search?: string;
   status?: TournamentStatus;
   modality?: TournamentModality;
+  currentOnly?: boolean;
   page?: number;
   limit?: number;
   sortBy?: "createdAt" | "name" | "startDate";
@@ -38,6 +40,7 @@ function tournamentListUrl(
     search,
     status,
     modality,
+    currentOnly,
     sortBy,
     order,
   }: ListTournamentsParams,
@@ -54,6 +57,10 @@ function tournamentListUrl(
 
   if (modality) {
     query.set("modality", modality);
+  }
+
+  if (currentOnly) {
+    query.set("currentOnly", "true");
   }
 
   if (sortBy) {
@@ -139,6 +146,18 @@ export function updateTournamentArchive(
   return apiPatch<TournamentResponse, { reason: string | null }>(
     `/api/tournaments/${tournamentId}/archive`,
     { reason },
+    token,
+  );
+}
+
+export function resolveTournamentDeadline(
+  id: number,
+  decision: TournamentDeadlineDecision,
+  token: string,
+) {
+  return apiPatch<TournamentResponse, TournamentDeadlineDecision>(
+    `/api/tournaments/${id}/deadline`,
+    decision,
     token,
   );
 }

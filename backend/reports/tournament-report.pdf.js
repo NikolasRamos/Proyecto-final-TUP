@@ -73,7 +73,12 @@ function drawInformationGrid(document, tournament) {
   const startY = document.y;
   const rows = [
     [
-      ["Estado", statusLabels[tournament.status] ?? tournament.status],
+      [
+        "Estado",
+        tournament.closedForDeadline
+          ? "Cerrado sin campeón"
+          : (statusLabels[tournament.status] ?? tournament.status),
+      ],
       [
         "Modalidad",
         TOURNAMENT_MODALITY_LABELS[tournament.modality] ?? tournament.modality,

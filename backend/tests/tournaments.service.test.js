@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Op } from "sequelize";
+import {
+  tournamentCalendarDate,
+  tournamentDeadlinePassed,
+} from "../../shared/tournament-deadline.js";
 
 import {
   gauntletSeedOrder,
@@ -32,6 +36,7 @@ import {
   deleteTournament,
   getTournamentById,
   listTournaments,
+  resolveTournamentDeadline,
   updateTournament,
   updateTournamentArchive,
   updateTournamentStatus,
@@ -71,6 +76,69 @@ describe("tournaments service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     User.findAll.mockResolvedValue([]);
+  });
+
+  it("mantiene vigente la fecha de fin hasta medianoche en Argentina", () => {
+    const tournament = { status: "in_progress", endDate: "2026-12-10" };
+    expect(
+      tournamentDeadlinePassed(
+        tournament,
+        tournamentCalendarDate(new Date("2026-12-11T02:59:59Z")),
+      ),
+    ).toBe(false);
+    expect(
+      tournamentDeadlinePassed(
+        tournament,
+        tournamentCalendarDate(new Date("2026-12-11T03:00:00Z")),
+      ),
+    ).toBe(true);
+  });
+
+  it("resuelve un vencimiento bajo el bloqueo del torneo y rechaza decisiones desactualizadas", async () => {
+    const tournament = {
+      status: "in_progress",
+      endDate: "2000-01-01",
+      update: vi.fn(async (changes) => Object.assign(tournament, changes)),
+    };
+    Tournament.findByPk.mockResolvedValue(tournament);
+    await expect(
+      resolveTournamentDeadline(101, {
+        action: "extend",
+        expectedEndDate: "2000-01-01",
+        endDate: "2000-01-02",
+      }),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+    await expect(
+      resolveTournamentDeadline(101, {
+        action: "extend",
+        expectedEndDate: "2000-01-01",
+        endDate: "2099-01-02",
+      }),
+    ).resolves.toMatchObject({
+      outcome: "updated",
+      tournament: { endDate: "2099-01-02", status: "in_progress" },
+    });
+    await expect(
+      resolveTournamentDeadline(101, {
+        action: "close",
+        expectedEndDate: "2000-01-01",
+      }),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+
+    tournament.endDate = "2000-01-01";
+    await expect(
+      resolveTournamentDeadline(101, {
+        action: "close",
+        expectedEndDate: "2000-01-01",
+      }),
+    ).resolves.toMatchObject({
+      outcome: "updated",
+      tournament: { status: "cancelled", closedForDeadline: true },
+    });
+    expect(tournament.update).toHaveBeenLastCalledWith(
+      { status: "cancelled", closedForDeadline: true },
+      { transaction },
+    );
   });
 
   it("prepara una llave de participantes, permite intercambiar un pase libre y confirma la revisión vigente", async () => {

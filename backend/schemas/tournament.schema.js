@@ -33,6 +33,18 @@ const dateSchema = z.iso.date({
   error: "Debe utilizar el formato de fecha AAAA-MM-DD",
 });
 
+export const resolveTournamentDeadlineSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("extend"),
+    expectedEndDate: dateSchema,
+    endDate: dateSchema,
+  }),
+  z.strictObject({
+    action: z.literal("close"),
+    expectedEndDate: dateSchema,
+  }),
+]);
+
 const tournamentFields = {
   name: z
     .string()
@@ -323,6 +335,7 @@ export const updateTournamentStatusSchema = z.object({
 });
 
 export const listTournamentsQuerySchema = z.object({
+  currentOnly: z.literal("true").optional(),
   search: z
     .string()
     .trim()

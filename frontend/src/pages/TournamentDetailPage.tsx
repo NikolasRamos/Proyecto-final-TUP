@@ -31,6 +31,8 @@ import IndividualRegistrationsPanel from "../components/IndividualRegistrationsP
 import FreeForAllWinMethodField from "../components/FreeForAllWinMethodField";
 import ResourceListSkeleton from "../components/ResourceListSkeleton";
 import TournamentArchiveAction from "../components/TournamentArchiveAction";
+import TournamentDeadlineAction from "../components/TournamentDeadlineAction";
+import { tournamentDeadlinePassed } from "../../../shared/tournament-deadline.ts";
 import TournamentDetailHero from "../components/TournamentDetailHero";
 import TournamentRegistrationsPanel from "../components/TournamentRegistrationsPanel";
 import {
@@ -58,6 +60,12 @@ const statusLabels: Record<Tournament["status"], string> = {
   finished: "Finalizado",
   cancelled: "Cancelado",
 };
+
+function tournamentStatusLabel(tournament: Tournament) {
+  return tournament.closedForDeadline
+    ? "Cerrado sin campeón"
+    : statusLabels[tournament.status];
+}
 
 interface TournamentFormData {
   name: string;
@@ -322,7 +330,8 @@ export default function TournamentDetailPage() {
     !state.tournament.isArchived &&
     session.status === "signedIn" &&
     (session.user.role === "administrador" ||
-      state.tournament.organizerAccountId === session.user.idUsuario)
+      (session.user.role === "organizador" &&
+        state.tournament.organizerAccountId === session.user.idUsuario))
       ? viewToken
       : undefined;
 
@@ -653,7 +662,7 @@ export default function TournamentDetailPage() {
     }
   }
 
-  function handleArchiveChange(response: TournamentResponse) {
+  function handleTournamentChange(response: TournamentResponse) {
     const organizerName =
       state.status === "success" ? state.tournament.organizerName : undefined;
     setResult({
@@ -765,7 +774,7 @@ export default function TournamentDetailPage() {
             <dl className="detail-grid">
               <div>
                 <dt>Estado antes del retiro</dt>
-                <dd>{statusLabels[tournament.status]}</dd>
+                <dd>{tournamentStatusLabel(tournament)}</dd>
               </div>
               {archive && (
                 <>
@@ -788,7 +797,7 @@ export default function TournamentDetailPage() {
               <TournamentArchiveAction
                 tournament={tournament}
                 token={viewToken}
-                onUpdated={handleArchiveChange}
+                onUpdated={handleTournamentChange}
               />
             </div>
           </section>
@@ -831,14 +840,14 @@ export default function TournamentDetailPage() {
                 <span
                   className={`status-badge status-${state.tournament.status}`}
                 >
-                  {statusLabels[state.tournament.status]}
+                  {tournamentStatusLabel(state.tournament)}
                 </span>
               </div>
             </header>
           ) : (
             <TournamentDetailHero
               tournament={state.tournament}
-              statusLabel={statusLabels[state.tournament.status]}
+              statusLabel={tournamentStatusLabel(state.tournament)}
               preview={
                 !hasDraw
                   ? preparesDraw
@@ -852,6 +861,17 @@ export default function TournamentDetailPage() {
               }
             />
           )}
+
+          {token &&
+            !isEditing &&
+            tournamentDeadlinePassed(state.tournament) && (
+              <TournamentDeadlineAction
+                key={state.tournament.id}
+                tournament={state.tournament}
+                token={token}
+                onUpdated={handleTournamentChange}
+              />
+            )}
 
           {token && !isEditing && (
             <div className="detail-actions tournament-management-actions">
@@ -905,7 +925,7 @@ export default function TournamentDetailPage() {
                 <TournamentArchiveAction
                   tournament={state.tournament}
                   token={token}
-                  onUpdated={handleArchiveChange}
+                  onUpdated={handleTournamentChange}
                 />
               )}
               {!isAdministrator && state.tournament.status === "draft" && (

@@ -1,5 +1,10 @@
 import { QueryTypes } from "sequelize";
 
+import {
+  ACTIVE_TOURNAMENT_STATUSES,
+  TOURNAMENT_TIME_ZONE,
+  tournamentCalendarDate,
+} from "../../shared/tournament-deadline.js";
 import database from "../config/database.js";
 
 const visibleEvents = `
@@ -13,23 +18,45 @@ const visibleEvents = `
       OR (r.kind = 'invitation' AND r.user_id = $userId)
     ))`;
 
-export async function listTeamNotifications(userId, { page, limit }) {
+export async function listNotifications(userId, { page, limit }) {
   const [result] = await database.query(
     `
     WITH visible AS (${visibleEvents}), inbox AS (
-      SELECT v.request_id AS "requestId", v.team_id AS "teamId", v.team_name AS "teamName",
-        v.kind, v.status, v.event, v.happened_at AS "createdAt", (receipt.read_at IS NOT NULL) AS "isRead"
+      SELECT v.request_id AS sort_id, v.happened_at, (receipt.read_at IS NOT NULL) AS is_read,
+        jsonb_build_object(
+          'requestId', v.request_id, 'teamId', v.team_id, 'teamName', v.team_name,
+          'kind', v.kind, 'status', v.status, 'event', v.event
+        ) AS payload
       FROM visible v
       LEFT JOIN team_notification_reads receipt
         ON receipt.request_id = v.request_id AND receipt.user_id = $userId AND receipt.event = v.event
+      UNION ALL
+      SELECT t.id, (t.end_date + 1)::timestamp AT TIME ZONE $timeZone, FALSE,
+        jsonb_build_object(
+          'kind', 'tournament_expired', 'tournamentId', t.id,
+          'tournamentName', t.name, 'endDate', t.end_date
+        )
+      FROM tournaments AS t
+      WHERE t.organizer_account_id = $userId AND t.is_archived = FALSE
+        AND t.status = ANY($activeStatuses::text[]) AND t.end_date < $today::date
+    ), numbered AS (
+      SELECT *, ROW_NUMBER() OVER (ORDER BY happened_at DESC, sort_id DESC, payload->>'kind') AS position
+      FROM inbox
     )
-    SELECT COUNT(*)::int AS total, (COUNT(*) FILTER (WHERE NOT "isRead"))::int AS unread,
-      (SELECT COALESCE(json_agg(item ORDER BY item."createdAt" DESC, item."requestId" DESC), '[]'::json)
-       FROM (SELECT * FROM inbox ORDER BY "createdAt" DESC, "requestId" DESC LIMIT $limit OFFSET $offset) AS item) AS data
-    FROM inbox
+    SELECT COUNT(*)::int AS total, (COUNT(*) FILTER (WHERE NOT is_read))::int AS unread,
+      COALESCE(jsonb_agg(payload || jsonb_build_object('createdAt', happened_at, 'isRead', is_read)
+        ORDER BY position) FILTER (WHERE position > $offset::bigint AND position <= $offset::bigint + $limit::bigint), '[]'::jsonb) AS data
+    FROM numbered
   `,
     {
-      bind: { userId, limit, offset: (page - 1) * limit },
+      bind: {
+        userId,
+        limit,
+        offset: (page - 1) * limit,
+        activeStatuses: ACTIVE_TOURNAMENT_STATUSES,
+        timeZone: TOURNAMENT_TIME_ZONE,
+        today: tournamentCalendarDate(),
+      },
       type: QueryTypes.SELECT,
     },
   );

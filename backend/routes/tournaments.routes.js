@@ -34,6 +34,7 @@ import {
   listMyTournamentsHandler,
   listArchivedTournamentsHandler,
   listTournamentsHandler,
+  resolveTournamentDeadlineHandler,
   setIndividualRegistrationHandler,
   updateTournamentHandler,
   updateTournamentStatusHandler,
@@ -181,6 +182,11 @@ tournamentsRouter.put(
   "/:id",
   requireTournamentManager,
   updateTournamentHandler,
+);
+tournamentsRouter.patch(
+  "/:id/deadline",
+  requireTournamentManager,
+  resolveTournamentDeadlineHandler,
 );
 tournamentsRouter.patch(
   "/:id/status",

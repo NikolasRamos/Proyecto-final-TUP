@@ -2,6 +2,7 @@ import { TOURNAMENT_MODALITY_LABELS } from "../models/Tournament.js";
 import {
   createTournamentSchema,
   listTournamentsQuerySchema,
+  resolveTournamentDeadlineSchema,
   tournamentIdSchema,
   updateTournamentSchema,
   updateTournamentStatusSchema,
@@ -18,6 +19,7 @@ import {
   getTournamentById,
   listTournaments,
   listTournamentsForExport,
+  resolveTournamentDeadline,
   updateTournament,
   updateTournamentStatus,
   updateTournamentArchive,
@@ -91,7 +93,9 @@ function exportTournamentList(request, response, visibility, name, title) {
         tournament.id,
         tournament.name,
         TOURNAMENT_MODALITY_LABELS[tournament.modality] ?? tournament.modality,
-        tournamentStatusLabels[tournament.status] ?? tournament.status,
+        tournament.closedForDeadline
+          ? "Cerrado sin campeón"
+          : (tournamentStatusLabels[tournament.status] ?? tournament.status),
         tournament.isTeamTournament === false ? "Individual" : "Por equipos",
         tournament.maxParticipants,
         tournament.registrationDeadline,
@@ -419,6 +423,37 @@ export async function updateTournamentHandler(request, response) {
     return response.status(500).json({
       message: "No se pudo actualizar el torneo",
     });
+  }
+}
+
+export async function resolveTournamentDeadlineHandler(request, response) {
+  const id = tournamentIdSchema.safeParse(request.params.id);
+  const decision = resolveTournamentDeadlineSchema.safeParse(request.body);
+  if (!id.success || !decision.success) {
+    return response
+      .status(400)
+      .json({ message: "Revisá los datos del vencimiento." });
+  }
+
+  try {
+    const result = await resolveTournamentDeadline(id.data, decision.data);
+    if (result.outcome === "not_found") {
+      return response.status(404).json({ message: "Torneo no encontrado" });
+    }
+    if (result.outcome === "conflict") {
+      return response.status(409).json({ message: result.message });
+    }
+    return response.json({
+      data: result.tournament,
+      message:
+        decision.data.action === "extend"
+          ? "Se actualizó la fecha de fin."
+          : "El torneo quedó cerrado sin campeón.",
+    });
+  } catch {
+    return response
+      .status(500)
+      .json({ message: "No se pudo resolver el vencimiento." });
   }
 }
 

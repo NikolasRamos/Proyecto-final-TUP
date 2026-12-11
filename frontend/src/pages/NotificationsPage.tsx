@@ -5,6 +5,7 @@ import { ApiError } from "../api/client";
 import {
   listNotifications,
   markNotificationRead,
+  notificationKey,
   type NotificationPage,
   type TeamNotification,
 } from "../api/notifications.api";
@@ -62,6 +63,7 @@ export default function NotificationsPage() {
             ...current,
             unread: Math.max(0, current.unread - 1),
             data: current.data.map((notice) =>
+              notice.kind !== "tournament_expired" &&
               notice.requestId === item.requestId
                 ? { ...notice, isRead: true }
                 : notice,
@@ -116,45 +118,79 @@ export default function NotificationsPage() {
             <p>No hay notificaciones en esta página.</p>
           )}
           <div className="resource-list">
-            {result.data.map((item) => (
-              <article className="resource-card" key={item.requestId}>
-                <div className="resource-card-heading">
-                  <div>
-                    <h2>{describeEvent(item)}</h2>
-                    <p>
-                      <Link to={`/teams/${item.teamId}`}>{item.teamName}</Link>{" "}
-                      ·{" "}
-                      <time dateTime={item.createdAt}>
-                        {dateTime.format(new Date(item.createdAt))}
-                      </time>
-                    </p>
+            {result.data.map((item) =>
+              item.kind === "tournament_expired" ? (
+                <article className="resource-card" key={notificationKey(item)}>
+                  <div className="resource-card-heading">
+                    <div>
+                      <h2>Venció el plazo de tu torneo</h2>
+                      <p>
+                        <Link to={`/tournaments/${item.tournamentId}`}>
+                          {item.tournamentName}
+                        </Link>
+                        {" · "}
+                        <time dateTime={item.createdAt}>
+                          {dateTime.format(new Date(item.createdAt))}
+                        </time>
+                      </p>
+                    </div>
+                    <strong className="resource-kind">Requiere atención</strong>
                   </div>
-                  {!item.isRead && (
-                    <strong className="resource-kind">Sin leer</strong>
-                  )}
-                </div>
-                <div className="hero-actions">
-                  <Link
-                    className="secondary-link"
-                    to={`/team-requests?box=${item.event === "received" ? "received" : "sent"}&requestId=${item.requestId}`}
-                  >
-                    {item.event === "received" && item.status === "pending"
-                      ? "Ir a responder"
-                      : "Ver trámite"}
-                  </Link>
-                  {!item.isRead && (
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      disabled={reading !== null}
-                      onClick={() => void markRead(item)}
+                  <p>
+                    Podés extender la fecha de fin o cerrar el torneo sin
+                    campeón.
+                  </p>
+                  <div className="hero-actions">
+                    <Link
+                      className="secondary-link"
+                      to={`/tournaments/${item.tournamentId}`}
                     >
-                      Marcar como leída
-                    </button>
-                  )}
-                </div>
-              </article>
-            ))}
+                      Revisar torneo
+                    </Link>
+                  </div>
+                </article>
+              ) : (
+                <article className="resource-card" key={notificationKey(item)}>
+                  <div className="resource-card-heading">
+                    <div>
+                      <h2>{describeEvent(item)}</h2>
+                      <p>
+                        <Link to={`/teams/${item.teamId}`}>
+                          {item.teamName}
+                        </Link>{" "}
+                        ·{" "}
+                        <time dateTime={item.createdAt}>
+                          {dateTime.format(new Date(item.createdAt))}
+                        </time>
+                      </p>
+                    </div>
+                    {!item.isRead && (
+                      <strong className="resource-kind">Sin leer</strong>
+                    )}
+                  </div>
+                  <div className="hero-actions">
+                    <Link
+                      className="secondary-link"
+                      to={`/team-requests?box=${item.event === "received" ? "received" : "sent"}&requestId=${item.requestId}`}
+                    >
+                      {item.event === "received" && item.status === "pending"
+                        ? "Ir a responder"
+                        : "Ver trámite"}
+                    </Link>
+                    {!item.isRead && (
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        disabled={reading !== null}
+                        onClick={() => void markRead(item)}
+                      >
+                        Marcar como leída
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ),
+            )}
           </div>
           <AccountPagination
             page={page}
