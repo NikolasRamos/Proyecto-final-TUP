@@ -91,6 +91,7 @@ describe("Tournament", () => {
     expect(TOURNAMENT_STATUSES).toEqual([
       "draft",
       "open",
+      "preparing",
       "in_progress",
       "finished",
       "cancelled",

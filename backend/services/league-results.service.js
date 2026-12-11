@@ -3,7 +3,7 @@ import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
 import { withLeagueFixture } from "../strategies/tournament-formats/league-fixture.js";
 import { withLockedTournament } from "./tournament-transaction.js";
 
-export function setLeagueResult(id, decision) {
+function withLockedLeagueDraw(id, operation) {
   return withLockedTournament(id, async (tournament, transaction) => {
     if (
       tournament.modality !== "league" ||
@@ -11,7 +11,7 @@ export function setLeagueResult(id, decision) {
     ) {
       return {
         outcome: "conflict",
-        message: "Solo se pueden modificar resultados de una liga en curso",
+        message: "Solo se pueden modificar partidas de una liga en curso",
       };
     }
 
@@ -23,7 +23,12 @@ export function setLeagueResult(id, decision) {
       };
     }
 
-    const draw = withLeagueFixture(saved.draw);
+    return operation(withLeagueFixture(saved.draw), saved, transaction);
+  });
+}
+
+export function setLeagueResult(id, decision) {
+  return withLockedLeagueDraw(id, async (draw, saved, transaction) => {
     const { roundIndex, matchIndex, score, expectedScore } = decision;
     const slot = draw.sections[roundIndex]?.slots[matchIndex];
     if (!slot) return { outcome: "match_not_found" };
@@ -56,6 +61,63 @@ export function setLeagueResult(id, decision) {
     if (score !== null) leagueResults.push({ roundIndex, matchIndex, score });
 
     const updatedDraw = { ...draw, leagueResults };
+    await saved.update({ draw: updatedDraw }, { transaction });
+    return {
+      outcome: "updated",
+      data: { ...updatedDraw, createdAt: saved.createdAt },
+    };
+  });
+}
+
+export function rescheduleLeagueMatch(id, decision, userId) {
+  return withLockedLeagueDraw(id, async (draw, saved, transaction) => {
+    const { roundIndex, matchIndex, dateIndex, expectedRevision, reason } =
+      decision;
+    const slot = draw.sections[roundIndex]?.slots[matchIndex];
+    if (slot?.kind !== "match") return { outcome: "match_not_found" };
+    if (dateIndex > draw.sections.length) {
+      return {
+        outcome: "invalid_date",
+        message: "Elegí una fecha de la liga o la fecha de recuperación",
+      };
+    }
+
+    const sameMatch = (entry) =>
+      entry.roundIndex === roundIndex && entry.matchIndex === matchIndex;
+    if (draw.leagueResults?.some(sameMatch)) {
+      return {
+        outcome: "conflict",
+        message: "La partida ya tiene un marcador guardado",
+      };
+    }
+
+    const schedule = draw.leagueSchedule ?? [];
+    const current = schedule.find(sameMatch);
+    const revision = current?.revision ?? 0;
+    if (revision !== expectedRevision) {
+      return {
+        outcome: "conflict",
+        message: "La fecha de la partida cambió. Recargá el tablero",
+      };
+    }
+    if (dateIndex === (current?.dateIndex ?? roundIndex)) {
+      return {
+        outcome: "invalid_date",
+        message: "Elegí una fecha distinta de la actual",
+      };
+    }
+
+    const leagueSchedule = schedule.filter((entry) => !sameMatch(entry));
+    leagueSchedule.push({
+      roundIndex,
+      matchIndex,
+      dateIndex,
+      revision: revision + 1,
+      reason,
+      updatedBy: userId,
+      updatedAt: new Date().toISOString(),
+    });
+    const updatedDraw = { ...draw, leagueSchedule };
     await saved.update({ draw: updatedDraw }, { transaction });
     return {
       outcome: "updated",

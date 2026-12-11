@@ -147,10 +147,14 @@ export function updateTournamentStatus(
   tournamentId: number,
   status: TournamentStatus,
   token: string,
+  expectedDrawRevision?: number,
 ) {
-  return apiPatch<TournamentResponse, { status: TournamentStatus }>(
+  return apiPatch<
+    TournamentResponse,
+    { status: TournamentStatus; expectedDrawRevision?: number }
+  >(
     `/api/tournaments/${tournamentId}/status`,
-    { status },
+    { status, expectedDrawRevision },
     token,
   );
 }

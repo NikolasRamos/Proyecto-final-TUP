@@ -158,6 +158,11 @@ export function setTournamentMatchResult(id, decision) {
     const draw = { ...saved.draw, results: updatedResults };
     if (swiss && winnerId === null) {
       draw.sections = draw.sections.slice(0, roundIndex + 1);
+      if (draw.swissSchedule) {
+        draw.swissSchedule = draw.swissSchedule.filter(
+          (entry) => entry.roundIndex <= roundIndex,
+        );
+      }
       delete draw.swissTieBreaks;
     }
     if (

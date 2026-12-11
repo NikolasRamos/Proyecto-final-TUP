@@ -10,10 +10,19 @@ import {
 } from "../../../shared/swiss-standings.ts";
 import type { TournamentInitialDraw } from "../api/matches.api";
 import type { ScoredMatchSelection } from "./ScoredMatchDialog";
+import SwissScheduleDialog, {
+  type SwissScheduleActions,
+  type SwissScheduleSelection,
+} from "./SwissScheduleDialog";
 import SwissTieBreaksPanel, {
   type SwissTieBreakActions,
 } from "./SwissTieBreaksPanel";
 import TournamentFinishAction from "./TournamentFinishAction";
+
+const scheduleDate = new Intl.DateTimeFormat("es-AR", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 
 export default function SwissBoard({
   draw,
@@ -22,6 +31,7 @@ export default function SwissBoard({
   onDecision,
   finish,
   tieBreakActions,
+  scheduleActions,
 }: {
   draw: TournamentInitialDraw;
   roundLimit: number;
@@ -29,7 +39,16 @@ export default function SwissBoard({
   onDecision?: (selection: ScoredMatchSelection) => void;
   finish?: { onFinish: () => Promise<void>; onRefresh: () => void };
   tieBreakActions?: SwissTieBreakActions;
+  scheduleActions?: SwissScheduleActions;
 }) {
+  const [scheduleSelection, setScheduleSelection] =
+    useState<SwissScheduleSelection | null>(null);
+  const schedule = new Map(
+    draw.swissSchedule?.map((entry) => [
+      swissResultKey(entry.roundIndex, entry.matchIndex),
+      entry,
+    ]),
+  );
   const results = swissResultsByKey(draw.results);
   const complete = isSwissComplete(draw, roundLimit);
   const finalRanking = complete || finished;
@@ -143,6 +162,12 @@ export default function SwissBoard({
                       );
                       const matchLabel = `${title} · cruce ${matchIndex + 1}`;
                       const winner = result?.winnerId;
+                      const entry = schedule.get(
+                        swissResultKey(roundIndex, matchIndex),
+                      );
+                      const scheduleLabel = entry
+                        ? "Reprogramar partida"
+                        : "Programar partida";
                       return (
                         <li key={matchIndex}>
                           <div className="match-duel">
@@ -152,6 +177,21 @@ export default function SwissBoard({
                             </span>
                             <span>{nameOf(right)}</span>
                           </div>
+                          {entry && (
+                            <p className="match-note">
+                              <time dateTime={entry.scheduledAt}>
+                                {scheduleDate.format(
+                                  new Date(entry.scheduledAt),
+                                )}
+                              </time>
+                            </p>
+                          )}
+                          {entry?.reason && (
+                            <details className="match-tie-break">
+                              <summary>Motivo de la fecha</summary>
+                              <p>{entry.reason}</p>
+                            </details>
+                          )}
                           {winner !== undefined && (
                             <p className="match-note">
                               Ganó <strong>{nameOf(winner)}</strong>
@@ -188,6 +228,24 @@ export default function SwissBoard({
                                   ? "Deshacer resultado"
                                   : "Cargar marcador"}
                               </button>
+                              {scheduleActions && !result && (
+                                <button
+                                  className="match-score-button"
+                                  type="button"
+                                  aria-label={`${scheduleLabel} de ${matchLabel}`}
+                                  onClick={() =>
+                                    setScheduleSelection({
+                                      roundIndex,
+                                      matchIndex,
+                                      entrantIds: [left, right],
+                                      label: `${matchLabel} · ${nameOf(left)} vs. ${nameOf(right)}`,
+                                      entry,
+                                    })
+                                  }
+                                >
+                                  {scheduleLabel}
+                                </button>
+                              )}
                             </div>
                           )}
                         </li>
@@ -207,6 +265,14 @@ export default function SwissBoard({
           })}
         </div>
       </div>
+      {scheduleActions && scheduleSelection && (
+        <SwissScheduleDialog
+          selection={scheduleSelection}
+          actions={scheduleActions}
+          close={() => setScheduleSelection(null)}
+        />
+      )}
     </>
   );
 }
+import { useState } from "react";

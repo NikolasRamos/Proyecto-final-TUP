@@ -39,6 +39,7 @@ const tournamentExportColumns = [
 const tournamentStatusLabels = {
   draft: "Borrador",
   open: "Inscripción abierta",
+  preparing: "En preparación",
   in_progress: "En curso",
   finished: "Finalizado",
   cancelled: "Cancelado",
@@ -215,7 +216,35 @@ export async function getTournamentInitialDrawHandler(request, response) {
     }
 
     const data = await getTournamentInitialDraw(tournament.id);
-    return response.status(200).json({ data });
+    const { authRole, authUser } = response.locals;
+    const canManage =
+      authRole === "administrador" ||
+      (authRole === "organizador" &&
+        tournament.organizerAccountId === authUser?.idUsuario);
+    if (!data || canManage) return response.status(200).json({ data });
+
+    const publicDraw = { ...data };
+    if (data.leagueSchedule) {
+      publicDraw.leagueSchedule = data.leagueSchedule.map(
+        ({ roundIndex, matchIndex, dateIndex, revision }) => ({
+          roundIndex,
+          matchIndex,
+          dateIndex,
+          revision,
+        }),
+      );
+    }
+    if (data.swissSchedule) {
+      publicDraw.swissSchedule = data.swissSchedule.map(
+        ({ roundIndex, matchIndex, scheduledAt, revision }) => ({
+          roundIndex,
+          matchIndex,
+          scheduledAt,
+          revision,
+        }),
+      );
+    }
+    return response.status(200).json({ data: publicDraw });
   } catch {
     return response
       .status(500)
@@ -418,6 +447,7 @@ export async function updateTournamentStatusHandler(request, response) {
     const result = await updateTournamentStatus(
       idValidation.data,
       dataValidation.data.status,
+      dataValidation.data.expectedDrawRevision,
     );
 
     if (result.outcome === "not_found") {

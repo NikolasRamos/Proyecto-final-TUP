@@ -4,6 +4,8 @@ import type { ScoredMatchDecision } from "../../../shared/scored-match.ts";
 import { ApiError } from "../api/client";
 import {
   generateGroupPlayoff,
+  rescheduleLeagueMatch,
+  scheduleSwissMatch,
   updateFreeForAllResult,
   updateGroupResult,
   updateTournamentMatchResult,
@@ -21,20 +23,26 @@ import ScoredMatchDialog, {
   type ScoredMatchError,
   type ScoredMatchSelection,
 } from "./ScoredMatchDialog";
+import OpeningDrawSetup from "./OpeningDrawSetup";
+import GauntletOrderControls from "./GauntletOrderControls";
 import TournamentMatchBoard from "./TournamentMatchBoard";
 
 function InitialDrawView({
   tournament,
   token,
-  managerToken,
+  managerToken: tournamentManagerToken,
   onTournamentUpdated,
+  onTournamentReload,
 }: {
   tournament: Tournament;
   token?: string;
   managerToken?: string;
   onTournamentUpdated: (tournament: Tournament) => void;
+  onTournamentReload: () => void;
 }) {
   const { id } = tournament;
+  const managerToken =
+    tournament.status === "in_progress" ? tournamentManagerToken : undefined;
   const scoredFormat =
     tournament.modality === "single_elimination" ||
     tournament.modality === "swiss" ||
@@ -106,6 +114,53 @@ function InitialDrawView({
           {notice}
         </p>
       )}
+      {tournament.status === "preparing" && (
+        <p className="detail-rule-note">
+          {tournament.modality === "gauntlet"
+            ? "Gauntlet en preparación. El duelo inicial se confirma al iniciar."
+            : tournament.modality === "swiss"
+              ? "Primera ronda en preparación. Los cruces se confirman al iniciar."
+              : "Llave en preparación. Los cruces se confirman al iniciar el torneo."}
+        </p>
+      )}
+      {(state.draw.knockoutAdjustment ||
+        state.draw.gauntletAdjustment ||
+        state.draw.swissAdjustment) && (
+        <p className="detail-rule-note">Sorteo ajustado manualmente</p>
+      )}
+      {tournament.status === "preparing" &&
+        (state.draw.format === "single_elimination" ||
+          state.draw.format === "swiss") &&
+        tournamentManagerToken && (
+          <OpeningDrawSetup
+            tournamentId={id}
+            token={tournamentManagerToken}
+            draw={state.draw}
+            onSaved={replaceDraw}
+            onStart={onTournamentUpdated}
+            onRefresh={onTournamentReload}
+          />
+        )}
+      {tournamentManagerToken && state.draw.format === "gauntlet" && (
+        <GauntletOrderControls
+          tournament={tournament}
+          draw={state.draw}
+          token={tournamentManagerToken}
+          onSaved={(updated) => {
+            replaceDraw(updated);
+            setNotice(
+              tournament.status === "preparing"
+                ? "Duelo inicial guardado."
+                : "Próximo desafiante guardado.",
+            );
+          }}
+          onStart={(updated) => {
+            setNotice(null);
+            onTournamentUpdated(updated);
+          }}
+          onRefresh={onTournamentReload}
+        />
+      )}
       <div className="match-visual">
         <TournamentMatchBoard
           draw={state.draw}
@@ -139,6 +194,21 @@ function InitialDrawView({
                 }
               : undefined
           }
+          swissScheduleActions={
+            managerToken && tournament.modality === "swiss"
+              ? {
+                  async save(decision) {
+                    const { data } = await scheduleSwissMatch(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
+                  refresh: reload,
+                }
+              : undefined
+          }
           leagueActions={
             managerToken && tournament.modality === "league"
               ? {
@@ -151,6 +221,14 @@ function InitialDrawView({
                     replaceDraw(data);
                   },
                   finish: finishTournament,
+                  async reschedule(decision) {
+                    const { data } = await rescheduleLeagueMatch(
+                      id,
+                      decision,
+                      managerToken,
+                    );
+                    replaceDraw(data);
+                  },
                   refresh: reload,
                 }
               : undefined
@@ -217,15 +295,17 @@ export default function TournamentMatchesLive({
   tournament,
   token,
   onTournamentUpdated,
+  onTournamentReload,
 }: {
   tournament: Tournament;
   token?: string;
   onTournamentUpdated: (tournament: Tournament) => void;
+  onTournamentReload: () => void;
 }) {
   const { id, modality, status } = tournament;
   const { session } = useAuthSession();
   const managerToken =
-    status === "in_progress" &&
+    (status === "in_progress" || status === "preparing") &&
     (modality === "single_elimination" ||
       modality === "league" ||
       modality === "swiss" ||
@@ -238,7 +318,7 @@ export default function TournamentMatchesLive({
         session.user.idUsuario === tournament.organizerAccountId))
       ? session.token
       : undefined;
-  const hasStarted = status !== "draft" && status !== "open";
+  const hasDraw = status !== "draft" && status !== "open";
   return (
     <section
       className="detail-card registrations-card match-board"
@@ -252,16 +332,23 @@ export default function TournamentMatchesLive({
           </span>
         </div>
       </div>
-      {hasStarted ? (
+      {hasDraw ? (
         <InitialDrawView
           key={id}
           tournament={tournament}
           token={token}
           managerToken={managerToken}
           onTournamentUpdated={onTournamentUpdated}
+          onTournamentReload={onTournamentReload}
         />
       ) : (
-        <p>El sorteo se realiza al iniciar el torneo.</p>
+        <p>
+          {modality === "single_elimination" ||
+          modality === "gauntlet" ||
+          modality === "swiss"
+            ? "El sorteo se realiza al cerrar las inscripciones."
+            : "El sorteo se realiza al iniciar el torneo."}
+        </p>
       )}
     </section>
   );

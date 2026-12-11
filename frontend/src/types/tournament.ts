@@ -23,7 +23,7 @@ export const TOURNAMENT_MODALITY_LABELS: Record<TournamentModality, string> = {
 };
 
 export type TournamentStatus =
-  "draft" | "open" | "in_progress" | "finished" | "cancelled";
+  "draft" | "open" | "preparing" | "in_progress" | "finished" | "cancelled";
 
 export interface Tournament {
   id: EntityId;

@@ -12,6 +12,7 @@ interface TournamentCardProps {
 const statusLabels: Record<Tournament["status"], string> = {
   draft: "Borrador",
   open: "Inscripción abierta",
+  preparing: "En preparación",
   in_progress: "En curso",
   finished: "Finalizado",
   cancelled: "Cancelado",

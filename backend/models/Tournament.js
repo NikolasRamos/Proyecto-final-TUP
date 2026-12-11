@@ -30,6 +30,7 @@ export const TOURNAMENT_MODALITY_LABELS = Object.freeze({
 export const TOURNAMENT_STATUSES = Object.freeze([
   "draft",
   "open",
+  "preparing",
   "in_progress",
   "finished",
   "cancelled",

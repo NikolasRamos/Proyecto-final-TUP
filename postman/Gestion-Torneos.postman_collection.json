@@ -90,6 +90,36 @@
       "type": "string"
     },
     {
+      "key": "knockoutRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "gauntletRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "swissOpeningRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "swissScheduleRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "leagueDateIndex",
+      "value": "3",
+      "type": "string"
+    },
+    {
+      "key": "leagueScheduleRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
       "key": "listExportFormat",
       "value": "pdf",
       "type": "string"
@@ -143,6 +173,17 @@
         ]
       },
       "item": [
+        {
+          "name": "Ocupación de inscripciones",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/tournaments/occupancy?page=1",
+            "description": "Resume cupos e inscripciones activas de torneos abiertos. Usá hasMore para avanzar a la siguiente página."
+          },
+          "response": []
+        },
         {
           "name": "Listar torneos",
           "request": {
@@ -366,6 +407,154 @@
           "response": []
         },
         {
+          "name": "Preparar llave de Eliminación simple",
+          "description": "Cerrá las inscripciones, consultá el sorteo y elegí dos IDs de participantes de la primera ronda si querés intercambiarlos. Podés confirmar la llave directamente si el sorteo está bien.",
+          "item": [
+            {
+              "name": "Cerrar inscripciones y sortear llave",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"preparing\"\n}"
+                },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Intercambiar posiciones de la primera ronda",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"entrantIds\": [{{entrantAId}}, {{entrantBId}}],\n  \"expectedRevision\": {{knockoutRevision}}\n}"
+                },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/knockout-seeds"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "if (pm.response.code === 200) pm.collectionVariables.set('knockoutRevision', pm.response.json().data.knockoutAdjustment.revision);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Confirmar llave e iniciar torneo",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"in_progress\",\n  \"expectedDrawRevision\": {{knockoutRevision}}\n}"
+                },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Elegir duelos de Gauntlet",
+          "description": "El sorteo queda como opción por defecto. Consultá la revisión en Ver sorteo y resultados antes de editar o confirmar.",
+          "item": [
+            {
+              "name": "Preparar Gauntlet",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"preparing\"\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Elegir el duelo inicial",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"kind\": \"opening\",\n  \"entrantIds\": [{{entrantAId}}, {{entrantBId}}],\n  \"expectedRevision\": {{gauntletRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/gauntlet-order"
+              }
+            },
+            {
+              "name": "Confirmar el duelo inicial e iniciar",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"in_progress\",\n  \"expectedDrawRevision\": {{gauntletRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Elegir el próximo desafiante",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"kind\": \"challenger\",\n  \"roundIndex\": {{roundIndex}},\n  \"entrantId\": {{entrantBId}},\n  \"expectedIncumbentId\": {{entrantAId}},\n  \"expectedRevision\": {{gauntletRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/gauntlet-order",
+                "description": "Usá el índice del duelo pendiente, entrantAId para el ganador del duelo anterior y entrantBId para un participante que todavía espere su turno."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suizo - preparar y programar",
+          "auth": {
+            "type": "bearer",
+            "bearer": [{ "key": "token", "value": "{{authAdminToken}}", "type": "string" }]
+          },
+          "item": [
+            {
+              "name": "Cerrar inscripciones y sortear la primera ronda",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"preparing\"\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Intercambiar dos posiciones iniciales",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"entrantIds\": [{{entrantAId}}, {{entrantBId}}],\n  \"expectedRevision\": {{swissOpeningRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/swiss-opening",
+                "description": "Usá dos posiciones de la primera ronda. Copiá swissAdjustment.revision para confirmar el sorteo."
+              }
+            },
+            {
+              "name": "Confirmar la primera ronda e iniciar",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"in_progress\",\n  \"expectedDrawRevision\": {{swissOpeningRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Programar o reprogramar un cruce pendiente",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"entrantIds\": [{{entrantAId}}, {{entrantBId}}],\n  \"scheduledAt\": \"2099-01-02T17:00:00-03:00\",\n  \"expectedRevision\": {{swissScheduleRevision}},\n  \"reason\": \"Cambio de horario acordado con ambos participantes\"\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/swiss-schedule",
+                "description": "Usá los índices y el orden de los participantes del cruce pendiente. La revisión de la fecha figura en swissSchedule y vale 0 al programarla por primera vez."
+              }
+            }
+          ]
+        },
+        {
           "name": "Iniciar y sortear",
           "request": {
             "auth": {
@@ -406,7 +595,7 @@
                 "status"
               ]
             },
-            "description": "Cierra las inscripciones y guarda el sorteo. Requiere un torneo abierto con suficientes inscripciones activas."
+            "description": "Cierra las inscripciones y guarda el sorteo de Liga, Grupos + Playoff, Suizo, Gauntlet o Free-for-All. Para Eliminación simple usá Preparar llave de Eliminación simple."
           },
           "response": [],
           "event": [
@@ -2406,7 +2595,7 @@
                 "draw"
               ]
             },
-            "description": "Devuelve el sorteo y los resultados visibles. Si el torneo aún no tiene sorteo, data es null. Para Free-for-All sincroniza freeForAllRevision."
+            "description": "Devuelve el sorteo y los resultados visibles. Si el torneo aún no tiene sorteo, data es null. Sincroniza la revisión de Free-for-All o de la llave de Eliminación simple."
           },
           "response": [],
           "event": [
@@ -2422,6 +2611,12 @@
                   "  const value = response.data?.format === 'free_for_all' ? (response.data.freeForAllResult?.revision ?? 0) : undefined;",
                   "  if (Number.isInteger(value) && value >= 0) {",
                   "    pm.collectionVariables.set('freeForAllRevision', String(value));",
+                  "  }",
+                  "  if (response.data?.format === 'single_elimination') {",
+                  "    pm.collectionVariables.set('knockoutRevision', String(response.data.knockoutAdjustment?.revision ?? 0));",
+                  "  }",
+                  "  if (response.data?.format === 'gauntlet') {",
+                  "    pm.collectionVariables.set('gauntletRevision', String(response.data.gauntletAdjustment?.revision ?? 0));",
                   "  }",
                   "}"
                 ]
@@ -2608,6 +2803,31 @@
         {
           "name": "Liga",
           "item": [
+            {
+              "name": "Reprogramar partida de Liga",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{authAdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"dateIndex\": {{leagueDateIndex}},\n  \"expectedRevision\": {{leagueScheduleRevision}},\n  \"reason\": \"Se acordó mover la partida\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/league-schedule",
+                "description": "Usá los índices originales del cruce y su revisión en leagueSchedule (0 en el primer cambio). El número de secciones del sorteo identifica la fecha de recuperación."
+              },
+              "response": []
+            },
             {
               "name": "Cargar marcador de Liga",
               "request": {
@@ -3915,6 +4135,36 @@
             "header": [],
             "url": "{{baseUrl}}/api/teams/export?format={{listExportFormat}}",
             "description": "Admite search. Descarga todos los equipos que coincidan."
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Ranking",
+      "description": "Consultas públicas de títulos. Admite search, page y limit.",
+      "item": [
+        {
+          "name": "Ranking de jugadores individuales",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ranking?category=players"
+          }
+        },
+        {
+          "name": "Ranking de jugadores con títulos de equipo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ranking?category=team-players"
+          }
+        },
+        {
+          "name": "Ranking de equipos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/ranking?category=teams"
           }
         }
       ]

@@ -42,6 +42,22 @@ Facade, Observer, Strategy o Command.
   pases directos y orden de entrada. Cada formato puede evolucionar por separado.
   En un torneo individual se sortean IDs de inscripción y en un torneo por equipos
   se sortean IDs de equipo. Ambos usan las mismas estrategias.
+  En Eliminación simple, la estrategia genera la llave al cerrar las
+  inscripciones. El [ajuste manual](../backend/services/knockout-seeds.service.js)
+  intercambia dos posiciones de la llave ya guardada. La confirmación comprueba
+  la revisión para evitar que se inicie con un cambio que el organizador
+  todavía no revisó.
+  En Gauntlet se conserva el sorteo inicial de la estrategia como opción por
+  defecto. El [ajuste de desafiantes](../backend/services/gauntlet-order.service.js)
+  actualiza el orden pendiente dentro de la transacción del torneo. Así el
+  cálculo compartido de los duelos conserva los resultados ya registrados.
+  Suizo reutiliza el intercambio de posiciones y la confirmación por revisión
+  de Eliminación simple para la primera ronda. Después del inicio, el
+  [cálculo de cruces](../backend/strategies/tournament-formats/swiss-pairings.js)
+  parte de los resultados. La [agenda](../backend/services/swiss-schedule.service.js)
+  guarda fecha y motivo en el mismo sorteo bajo el bloqueo del torneo. Esto
+  conserva la ronda del cruce y obliga a retirar sus fechas si la ronda se
+  vuelve a generar al corregir un resultado.
   El costo es que una modalidad nueva debe definir su distribución inicial y
   ajustar sus pruebas. La tabla de partidas anterior representa duelos de dos
   equipos y queda disponible para el desarrollo de resultados.

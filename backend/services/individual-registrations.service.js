@@ -29,7 +29,8 @@ export async function listActiveIndividualRegistrations(
 
 export function changeIndividualRegistration(tournamentId, userId, nextStatus) {
   return withLockedTournament(tournamentId, async (tournament, transaction) => {
-    if (tournament.status === "in_progress") return { outcome: "closed" };
+    if (["preparing", "in_progress"].includes(tournament.status))
+      return { outcome: "closed" };
     if (tournament.status !== "open") return { outcome: "not_found" };
     if (tournament.isTeamTournament) return { outcome: "team_tournament" };
 

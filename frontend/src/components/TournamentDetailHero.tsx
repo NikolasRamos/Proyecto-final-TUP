@@ -7,10 +7,11 @@ import {
 import { groupTitle } from "../../../shared/groups-playoff.ts";
 import { knockoutRoundsFromDraw } from "../../../shared/knockout-bracket.ts";
 import {
-  firstPendingLeagueRound,
+  fixtureSlotIds,
   leagueMatchKey,
   leagueScoresByMatch,
 } from "../../../shared/league-results.ts";
+import { leagueCalendar } from "../../../shared/league-schedule.ts";
 import {
   swissResultKey,
   swissResultsByKey,
@@ -123,18 +124,45 @@ function DrawPreview({ draw }: { draw: TournamentInitialDraw }) {
     );
   }
 
-  const leagueScores = leagueScoresByMatch(draw.leagueResults);
+  if (draw.format === "league") {
+    const scores = leagueScoresByMatch(draw.leagueResults);
+    const dates = leagueCalendar(draw.sections, draw.leagueSchedule);
+    const date =
+      dates.find(({ matches }) =>
+        matches.some(
+          ({ roundIndex, matchIndex }) =>
+            !scores.has(leagueMatchKey(roundIndex, matchIndex)),
+        ),
+      ) ?? dates.at(-1);
+    if (!date) return <p>La liga todavía no tiene cruces.</p>;
+
+    return (
+      <div className="draw-preview-columns">
+        <div className="draw-preview-column">
+          <span className="draw-preview-label">{date.title}</span>
+          {date.matches.slice(0, 2).map(({ slot, roundIndex, matchIndex }) => {
+            const key = leagueMatchKey(roundIndex, matchIndex);
+            const score = scores.get(key);
+            return (
+              <ul className="draw-preview-card" key={key}>
+                {fixtureSlotIds(slot).map((id, seat) => (
+                  <li key={id}>
+                    {nameOf(id)}
+                    {score ? ` · ${score[seat]}` : ""}
+                  </li>
+                ))}
+              </ul>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   const swissScores =
     draw.format === "swiss" ? swissResultsByKey(draw.results) : undefined;
-  const pendingLeagueRound =
-    draw.format === "league"
-      ? firstPendingLeagueRound(draw.sections, leagueScores)
-      : -1;
   const previewRound =
-    draw.format === "swiss" ||
-    (draw.format === "league" && pendingLeagueRound === -1)
-      ? Math.max(0, draw.sections.length - 1)
-      : Math.max(0, pendingLeagueRound);
+    draw.format === "swiss" ? Math.max(0, draw.sections.length - 1) : 0;
   const columns =
     draw.format === "groups_playoff"
       ? draw.sections.slice(0, 2)
@@ -149,16 +177,13 @@ function DrawPreview({ draw }: { draw: TournamentInitialDraw }) {
           </span>
           {slots
             .map((slot, index) => ({ slot, index }))
-            .filter(
-              ({ slot }) => draw.format !== "league" || slot.kind === "match",
-            )
             .slice(0, 2)
             .map(({ slot, index }) => {
               const ids =
                 "teamIds" in slot ? slot.teamIds : slot.participantIds;
-              const score =
-                swissScores?.get(swissResultKey(previewRound, index))?.score ??
-                leagueScores.get(leagueMatchKey(previewRound, index));
+              const score = swissScores?.get(
+                swissResultKey(previewRound, index),
+              )?.score;
               return (
                 <ul className="draw-preview-card" key={index}>
                   {slot.kind === "queue" && (

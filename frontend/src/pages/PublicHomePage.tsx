@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { listTournaments } from "../api/tournaments.api";
+import TournamentOccupancyChart from "../components/TournamentOccupancyChart";
 import type { Tournament } from "../types/tournament";
 
 const demoTournaments: Tournament[] = [
@@ -109,6 +110,7 @@ function tournamentHref(tournament: Tournament, isDemo: boolean) {
 }
 
 function getStatusLabel(status: Tournament["status"]) {
+  if (status === "preparing") return "En preparación";
   return status === "in_progress" ? "En curso" : "Inscripciones abiertas";
 }
 
@@ -133,11 +135,17 @@ export default function PublicHomePage() {
         sortBy: "startDate",
         order: "asc",
       }),
-    ]).then(([inProgress, open]) => {
+      listTournaments({
+        status: "preparing",
+        limit: 20,
+        sortBy: "startDate",
+        order: "asc",
+      }),
+    ]).then(([inProgress, open, preparing]) => {
       if (!active) return;
 
       const tournamentsById = new Map<number, Tournament>();
-      for (const result of [open, inProgress]) {
+      for (const result of [open, preparing, inProgress]) {
         if (result.status === "fulfilled") {
           for (const tournament of result.value.data) {
             tournamentsById.set(tournament.id, tournament);
@@ -155,7 +163,9 @@ export default function PublicHomePage() {
             : "No se pudieron cargar los torneos en curso."
           : open.status === "rejected"
             ? "No se pudieron cargar los torneos con inscripción abierta."
-            : null;
+            : preparing.status === "rejected"
+              ? "No se pudieron cargar los torneos en preparación."
+              : null;
       const isDemo = tournaments.length === 0 && !error;
       setFeaturedIndex(0);
       setState({
@@ -366,6 +376,8 @@ export default function PublicHomePage() {
           )
         )}
       </section>
+
+      <TournamentOccupancyChart />
 
       <section className="platform-features" aria-labelledby="features-title">
         <div className="features-intro">

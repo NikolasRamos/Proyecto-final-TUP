@@ -1,9 +1,16 @@
 import { Router } from "express";
 
 import { updateFreeForAllResultHandler } from "../controllers/free-for-all-results.controller.js";
+import { changeGauntletOrderHandler } from "../controllers/gauntlet-order.controller.js";
+import {
+  swapKnockoutSeedsHandler,
+  swapSwissOpeningHandler,
+} from "../controllers/knockout-seeds.controller.js";
+import { scheduleSwissMatchHandler } from "../controllers/swiss-schedule.controller.js";
 import { setTournamentMatchResultHandler } from "../controllers/tournament-match-results.controller.js";
 import {
   generateGroupPlayoffHandler,
+  rescheduleLeagueMatchHandler,
   setGroupResultHandler,
   setLeagueResultHandler,
 } from "../controllers/league-results.controller.js";
@@ -14,6 +21,7 @@ import {
 } from "../controllers/registrations.controller.js";
 import { setSwissTieBreakHandler } from "../controllers/swiss-tie-breaks.controller.js";
 import { downloadTournamentReportHandler } from "../controllers/tournament-reports.controller.js";
+import { getTournamentOccupancyHandler } from "../controllers/tournament-occupancy.controller.js";
 import {
   createTournamentHandler,
   deleteTournamentHandler,
@@ -79,6 +87,7 @@ tournamentsRouter.get(
   requireAdministrator,
   exportArchivedTournamentsHandler,
 );
+tournamentsRouter.get("/occupancy", getTournamentOccupancyHandler);
 tournamentsRouter.get(
   "/:id",
   allowGuest,
@@ -92,9 +101,24 @@ tournamentsRouter.get(
   getTournamentInitialDrawHandler,
 );
 tournamentsRouter.patch(
+  "/:id/draw/gauntlet-order",
+  requireTournamentManager,
+  changeGauntletOrderHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/knockout-seeds",
+  requireTournamentManager,
+  swapKnockoutSeedsHandler,
+);
+tournamentsRouter.patch(
   "/:id/draw/results",
   requireTournamentManager,
   setTournamentMatchResultHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/league-schedule",
+  requireTournamentManager,
+  rescheduleLeagueMatchHandler,
 );
 tournamentsRouter.patch(
   "/:id/draw/league-results",
@@ -115,6 +139,16 @@ tournamentsRouter.patch(
   "/:id/draw/playoff",
   requireTournamentManager,
   generateGroupPlayoffHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/swiss-opening",
+  requireTournamentManager,
+  swapSwissOpeningHandler,
+);
+tournamentsRouter.patch(
+  "/:id/draw/swiss-schedule",
+  requireTournamentManager,
+  scheduleSwissMatchHandler,
 );
 tournamentsRouter.patch(
   "/:id/draw/swiss-tie-breaks",

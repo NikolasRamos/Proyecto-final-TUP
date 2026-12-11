@@ -48,6 +48,15 @@ Comprueba que Express responde.
 
 ## Torneos
 
+### Ocupación de inscripciones
+
+`GET /api/tournaments/occupancy?page=1` es público y devuelve hasta seis torneos
+con estado `open` que no estén retirados, ordenados por el cierre de inscripción.
+Cada fila incluye `id`, `name`, `isTeamTournament`, `maxParticipants` y
+`registrationCount`. Se cuentan equipos inscritos en torneos por equipos y
+cuentas con inscripción activa en torneos individuales. `hasMore` indica si
+hay otra página. El inicio calcula el porcentaje de ocupación con estos datos.
+
 ### Acceso por rol
 
 Invitados y participantes pueden consultar torneos abiertos (`open`) o en curso
@@ -238,7 +247,8 @@ Free-for-All existente, omitir `freeForAllWinMethod` conserva su método.
 | Estado actual | Siguientes estados         |
 | ------------- | -------------------------- |
 | `draft`       | `open`, `cancelled`        |
-| `open`        | `in_progress`, `cancelled` |
+| `open`        | `preparing` en Eliminación simple y Gauntlet, `in_progress` en los formatos con inicio directo, o `cancelled` |
+| `preparing`   | `in_progress`, `cancelled` |
 | `in_progress` | `finished`, `cancelled`    |
 | `finished`    | Ninguno                    |
 | `cancelled`   | Ninguno                    |
@@ -246,7 +256,7 @@ Free-for-All existente, omitir `freeForAllWinMethod` conserva su método.
 Enviar el mismo estado es válido y no reescribe el registro. Una transición no
 permitida responde `409 Conflict`.
 
-Para iniciar un torneo, el organizador a cargo o un administrador
+Para iniciar un torneo con sorteo directo, incluido Gauntlet, el organizador a cargo o un administrador
 envía `{ "status": "in_progress" }`. La API usa las inscripciones activas,
 sortea el inicio según el formato y guarda el resultado junto con el cambio de
 estado. Desde ese momento se cierran las inscripciones. Si la configuración o
@@ -255,6 +265,25 @@ torneo se mantiene abierto. Repetir la solicitud conserva el sorteo guardado.
 Para finalizar se exige completar el calendario o las rondas en Liga y Suizo,
 o confirmar el ganador en Eliminación simple, Grupos + Playoff, Gauntlet y
 Free-for-All.
+
+### Preparar la llave de Eliminación simple
+
+1. El organizador a cargo o un administrador envía `{ "status": "preparing" }`.
+   La API cierra las inscripciones y guarda el sorteo aleatorio en la misma
+   transacción. El torneo queda abierto a consultas y los cruces aparecen como
+   provisionales. Si el sorteo no es posible, conserva el estado `open`.
+2. En `PATCH /api/tournaments/:id/draw/knockout-seeds`, se pueden intercambiar dos
+   lugares de la primera ronda con `{ "entrantIds": [21, 22], "expectedRevision": 0 }`.
+   Usá IDs de equipos o de inscripciones individuales según el sorteo. Si uno
+   ocupa un pase libre, quien queda en ese lugar recibe el pase.
+3. Para confirmar la llave e iniciar, enviá
+   `{ "status": "in_progress", "expectedDrawRevision": 1 }` a la ruta de estado.
+   Usá la revisión mostrada por el sorteo, que es `0` si no hubo intercambios.
+   A partir del inicio se habilitan los marcadores y se bloquean los intercambios.
+
+Cada intercambio devuelve el sorteo actualizado. `knockoutAdjustment` registra
+`revision`, `updatedBy` y `updatedAt` del último ajuste manual. Una edición o
+confirmación con una revisión anterior devuelve `409`. Consultá la llave de nuevo.
 
 ### Consultar el sorteo inicial
 
@@ -323,7 +352,8 @@ queda en modo de lectura.
 
 En Gauntlet, `roundIndex` es el número del duelo desde cero y
 `matchIndex` es siempre `0`. El ganador confirmado ocupa el primer lugar
-del siguiente duelo frente al próximo desafiante del sorteo. Cuando ambos
+del siguiente duelo frente al próximo desafiante, que puede conservarse del sorteo
+o elegirse de la fila de espera. Cuando ambos
 puntajes coinciden, se elige ganador con una justificación. Para corregir un
 duelo que ya habilitó otro con resultado, primero hay que deshacer el
 resultado del duelo siguiente. El ganador del último duelo gana el torneo.
@@ -337,6 +367,71 @@ repetidos. Un empate requiere elegir ganador y explicar el motivo. Se puede
 deshacer un resultado anterior mientras las rondas posteriores carezcan de
 resultados. Al deshacer, el servidor retira los cruces pendientes para
 volver a calcularlos. El cierre requiere completar las rondas configuradas.
+
+### Seleccionar duelos de Gauntlet
+
+`PATCH /api/tournaments/:id/draw/gauntlet-order` requiere el rol administrador
+o ser el organizador a cargo. Para preparar el inicio, el cambio de estado a
+`preparing` cierra las inscripciones y genera un sorteo aleatorio.
+
+En preparación se puede conservar el duelo sorteado o cambiar los participantes
+del inicio con `{ "kind": "opening", "entrantIds": [21, 24], "expectedRevision": 0 }`.
+Los demás inscritos conservan su orden relativo. Para iniciar desde preparación,
+enviá `{ "status": "in_progress", "expectedDrawRevision": 1 }` a la ruta de estado
+con la revisión vigente.
+
+Con el torneo en curso y un ganador confirmado, la siguiente partida puede
+conservar su desafiante o seleccionar a alguien de la fila de espera.
+
+```json
+{ "kind": "challenger", "roundIndex": 1, "entrantId": 23, "expectedIncumbentId": 21, "expectedRevision": 1 }
+```
+
+`roundIndex` identifica el próximo duelo. La revisión empieza en `0` y se
+consulta en `gauntletAdjustment.revision` después de un ajuste. Si cambió el ganador,
+la revisión o el duelo pendiente, la API rechaza la operación con `409`.
+
+### Preparar y programar partidas del Suizo
+
+El organizador a cargo o un administrador puede enviar `{ "status": "preparing" }`
+a `PATCH /api/tournaments/:id/status` para cerrar inscripciones y generar
+el sorteo. Durante esa etapa, `PATCH /api/tournaments/:id/draw/swiss-opening`
+intercambia dos posiciones de la primera ronda, incluido un pase libre.
+
+```json
+{ "entrantIds": [21, 22], "expectedRevision": 0 }
+```
+
+Usá IDs de equipos o de inscripciones individuales según el sorteo. La revisión
+se consulta en `swissAdjustment.revision` y vale `0` con el sorteo original.
+Para iniciar, enviá `{ "status": "in_progress", "expectedDrawRevision": 0 }`
+a la ruta de estado con la revisión vigente. El inicio directo desde `open`
+sigue disponible para los clientes que usan el sorteo automático.
+
+En curso, `PATCH /api/tournaments/:id/draw/swiss-schedule` permite asignar fecha
+y hora a un cruce pendiente ya generado.
+
+```json
+{
+  "roundIndex": 0,
+  "matchIndex": 1,
+  "entrantIds": [21, 22],
+  "scheduledAt": "2099-01-02T17:00:00-03:00",
+  "expectedRevision": 0,
+  "reason": "Cambio de horario acordado con ambos participantes"
+}
+```
+
+Los índices empiezan en cero. Enviá los IDs en el orden del cruce. La hora se
+guarda en UTC y la revisión de cada partida figura en `swissSchedule` a partir
+del primer cambio. Un cruce completado, un cambio de rivales o una revisión
+desactualizada devuelven `409`. La fecha es visible al consultar el tablero.
+El motivo y los datos de edición son visibles para el organizador a cargo y
+los administradores.
+
+Reprogramar conserva los rivales y la ronda original. La ronda siguiente se
+genera al completar todos los cruces de la actual. Si al deshacer un resultado
+se retiran rondas posteriores, también se retiran las fechas de esos cruces.
 
 ### Desempatar posiciones finales del Suizo
 
@@ -372,8 +467,8 @@ elimina los desempates finales porque la clasificación se recalcula.
 `PATCH /api/tournaments/:id/draw/league-results`
 
 El organizador a cargo o un administrador puede guardar, corregir o deshacer
-el marcador de una Liga en curso. `roundIndex` y `matchIndex` indican la fecha
-y la posición dentro de `slots`, desde cero. `score` contiene dos enteros no
+el marcador de una Liga en curso. `roundIndex` y `matchIndex` identifican la jornada
+original y la posición dentro de `slots`, desde cero. `score` contiene dos enteros no
 negativos en el orden del cruce. Usá `null` para deshacer un marcador y
 `expectedScore` para indicar el marcador que estaba visible antes del cambio.
 
@@ -391,6 +486,29 @@ El organizador a cargo o un administrador puede pasar la Liga a `finished`
 desde la ruta de cambio de estado cuando todos los cruces tienen resultado.
 Después del cierre, la tabla queda disponible según los permisos de lectura
 del torneo y se bloquean los cambios de marcadores.
+
+### Reprogramar una partida de Liga
+
+`PATCH /api/tournaments/:id/draw/league-schedule`
+
+El organizador a cargo o un administrador puede mover una partida pendiente a
+otra jornada de la misma Liga en curso. `roundIndex` y `matchIndex` identifican
+el cruce en el sorteo original. `dateIndex` indica la jornada de destino, desde
+cero. Usá la longitud de `sections` para la fecha de recuperación.
+
+```json
+{ "roundIndex": 0, "matchIndex": 1, "dateIndex": 3, "expectedRevision": 0, "reason": "Un equipo pidió más tiempo" }
+```
+
+La primera reprogramación usa `expectedRevision: 0`. Para un cambio posterior
+usá la revisión de esa partida en `data.leagueSchedule`. La API devuelve
+`409` si la revisión quedó desactualizada o ya hay un resultado. Los pases
+libres carecen de partido para reprogramar.
+
+El calendario mantiene los cruces y las referencias que usan los marcadores y las
+posiciones. Una jornada puede contener más de un cruce del mismo participante.
+El tablero público muestra la jornada asignada. El motivo, el autor y el momento
+del último cambio son visibles para las cuentas que gestionan el torneo.
 
 ### Avanzar Grupos + Playoff
 
@@ -485,6 +603,28 @@ torneo y la fecha de generación.
 
 - `404`: torneo inexistente.
 - `500`: no se pudo reunir la información o generar el documento.
+
+## Ranking
+
+`GET /api/ranking` devuelve una tabla pública basada en resultados de torneos
+finalizados y no retirados. Cada campeonato válido suma un título. En Liga, los
+equipos o jugadores empatados en todos los criterios de la tabla comparten el
+primer puesto. En Suizo, se respeta el desempate guardado o el primer puesto
+compartido.
+
+| Parámetro | Uso |
+| --- | --- |
+| `category` | `players` para títulos individuales (por defecto), `team-players` para jugadores de planteles campeones o `teams` para títulos de equipos. |
+| `search` | Búsqueda por nombre. Conserva el puesto de la tabla completa. |
+| `page` | Página, desde 1. Por defecto 1. |
+| `limit` | Resultados por página, de 1 a 100. Por defecto 10. |
+
+Cada fila contiene `id`, `name`, `rank` y `titles`. Las filas con igual
+cantidad de títulos comparten puesto. En `team-players`, el dato corresponde
+al plantel inscrito en el torneo campeón y se suma una vez por jugador y torneo.
+Cuando una inscripción antigua carece de plantel, el título del equipo sigue
+contando y no se atribuye a sus integrantes. La respuesta incluye `pagination`
+y puede devolver una lista vacía.
 
 ## Equipos
 

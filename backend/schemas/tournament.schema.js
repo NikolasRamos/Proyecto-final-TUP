@@ -319,6 +319,7 @@ export const updateTournamentStatusSchema = z.object({
   status: z.enum(TOURNAMENT_STATUSES, {
     error: "El estado del torneo no es valido",
   }),
+  expectedDrawRevision: z.number().int().nonnegative().optional(),
 });
 
 export const listTournamentsQuerySchema = z.object({

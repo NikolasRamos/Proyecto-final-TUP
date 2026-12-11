@@ -172,6 +172,37 @@ Vitest, Testing Library y Supertest cubren las verificaciones automatizadas.
 La [colección de Postman](../postman/README.md) cubre el contrato para las
 pruebas manuales de cada rol.
 
+### Pruebas de extremo a extremo
+
+Con las dependencias instaladas y Docker iniciado, instalá Chromium una vez y
+ejecutá las pruebas desde la raíz del repositorio.
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+npx playwright show-report
+```
+
+La ejecución arranca el frontend y la API reales, aplica las migraciones a un
+contenedor PostgreSQL temporal y crea las cuentas ficticias que necesita. La API
+genera los enlaces de correo y una bandeja local captura el envío que iría a
+Resend. En este entorno, reCAPTCHA queda desactivado. El servidor usa el puerto
+local 4175 y el contenedor de pruebas se retira al terminar.
+
+Los [recorridos de cuentas](../e2e/account.spec.js) cubren el registro con confirmación
+de correo, la recuperación con invalidación de la clave, sesión y enlace
+anteriores, y el ascenso de participante a organizador desde el panel de
+administración seguido de la creación de un torneo.
+Las [pruebas de partidas](../e2e/tournament-matches.spec.js) cubren el cierre de
+inscripciones y el ajuste de la llave de Eliminación simple, y la reprogramación
+de una partida de Liga antes de cargar su marcador. En Gauntlet prueban elegir
+el duelo inicial y cambiar el próximo desafiante después de confirmar un ganador.
+En Suizo prueban ajustar la primera ronda y reprogramar un cruce por pantalla,
+verificar la fecha pública y comprobar que la ronda siguiente espere todos
+los resultados.
+También comprueban que el
+gráfico del inicio refleje inscripciones individuales y retiros de equipos.
+
 ## Pruebas manuales del prototipo
 
 Prepará la base local con `npm run db:migrate` y `npm run db:seed`. Las cuentas
@@ -182,7 +213,7 @@ distintas.
 
 | Prueba                                                                       | Resultado esperado                                                                                                                                                       |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Entrar como invitado y abrir los catálogos                                   | Puede consultar equipos y torneos abiertos o en curso. La web ofrece registro e inicio de sesión.                                                                        |
+| Entrar como invitado y abrir los catálogos                                   | Puede consultar equipos y torneos abiertos, en preparación o en curso. La web ofrece registro e inicio de sesión. |
 | Registrar una cuenta nueva y consultar la sesión                             | Aparece el rol participante. Una cuenta administradora puede asignarle el rol organizador mediante Postman.                                                              |
 | Crear un equipo como participante                                            | La cuenta se vincula como capitana y el equipo aparece en **Mis equipos**.                                                                                               |
 | Pedir ingreso desde otra cuenta y luego aceptar como capitán                 | El capitán ve un aviso. Tras aceptar, la otra cuenta ve el equipo en **Mis equipos** y el aviso de respuesta. Marcá el aviso como leído y verificá que cambie su estado. |

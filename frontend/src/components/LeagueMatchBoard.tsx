@@ -1,7 +1,6 @@
 import { type FormEvent, useId, useState } from "react";
 
 import {
-  firstPendingLeagueRound,
   fixtureSlotIds,
   isLeagueComplete,
   leagueMatchKey,
@@ -14,30 +13,41 @@ import {
   type LeagueResultDecision,
   type LeagueScore,
 } from "../../../shared/league-results.ts";
+import {
+  LEAGUE_RECOVERY_DATE,
+  LEAGUE_RESCHEDULE_REASON_LIMIT,
+  leagueCalendar,
+  type LeagueRescheduleDecision,
+  type LeagueScheduleEntry,
+} from "../../../shared/league-schedule.ts";
 import { ApiError } from "../api/client";
 import MatchActionDialog from "./MatchActionDialog";
 
 export interface LeagueBoardActions {
   saveResult: (decision: LeagueResultDecision) => Promise<void>;
+  reschedule?: (decision: LeagueRescheduleDecision) => Promise<void>;
   finish?: () => Promise<void>;
   refresh: () => void;
 }
 
 type MatchAction =
   | { kind: "finish" }
-  | {
-      kind: "score" | "undo";
+  | ({
       roundIndex: number;
       matchIndex: number;
+      dateIndex: number;
       left: string;
       right: string;
-      score: LeagueScore | null;
-    };
+    } & (
+      | { kind: "score" | "undo"; score: LeagueScore | null }
+      | { kind: "reschedule"; revision: number }
+    ));
 
 export default function LeagueMatchBoard({
   entrants,
   sections,
   results,
+  schedule,
   teamTournament,
   caption,
   actions,
@@ -46,13 +56,14 @@ export default function LeagueMatchBoard({
   entrants: FixtureEntrant[];
   sections: FixtureSection[];
   results?: LeagueResult[];
+  schedule?: LeagueScheduleEntry[];
   teamTournament: boolean;
   caption?: string;
   actions?: LeagueBoardActions;
   finished?: boolean;
 }) {
   const dateSelectId = useId();
-  const [selectedRound, setSelectedRound] = useState<number | null>(null);
+  const [selectedDate, setSelectedDate] = useState<number | null>(null);
   const [action, setAction] = useState<MatchAction | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{
@@ -61,11 +72,24 @@ export default function LeagueMatchBoard({
   } | null>(null);
   const [notice, setNotice] = useState("");
   const scores = leagueScoresByMatch(results);
-  const firstPending = firstPendingLeagueRound(sections, scores);
-  const roundIndex =
-    selectedRound ??
-    (firstPending === -1 ? Math.max(0, sections.length - 1) : firstPending);
-  const round = sections[roundIndex];
+  const calendar = leagueCalendar(sections, schedule);
+  const firstPending = calendar.findIndex(({ matches }) =>
+    matches.some(
+      ({ roundIndex, matchIndex }) =>
+        !scores.has(leagueMatchKey(roundIndex, matchIndex)),
+    ),
+  );
+  const dateIndex =
+    selectedDate !== null && calendar[selectedDate]
+      ? selectedDate
+      : firstPending === -1
+        ? calendar.length - 1
+        : firstPending;
+  const date = calendar[dateIndex];
+  const destinations =
+    calendar.length === sections.length
+      ? [...calendar, { title: LEAGUE_RECOVERY_DATE }]
+      : calendar;
   const standings = leagueStandings(entrants, sections, scores);
   const names = new Map(standings.map(({ id, name }) => [id, name]));
   const canFinish = actions?.finish && isLeagueComplete(sections, results);
@@ -88,6 +112,18 @@ export default function LeagueMatchBoard({
         if (!actions.finish) return;
         await actions.finish();
         setNotice("Liga finalizada.");
+      } else if (action.kind === "reschedule") {
+        if (!actions.reschedule) return;
+        const dateIndex = Number(form.get("dateIndex"));
+        await actions.reschedule({
+          roundIndex: action.roundIndex,
+          matchIndex: action.matchIndex,
+          dateIndex,
+          expectedRevision: action.revision,
+          reason: String(form.get("reason") ?? "").trim(),
+        });
+        setSelectedDate(dateIndex);
+        setNotice(`Partida reprogramada · ${destinations[dateIndex].title}.`);
       } else {
         const score: LeagueScore | null =
           action.kind === "undo"
@@ -184,21 +220,21 @@ export default function LeagueMatchBoard({
             </tbody>
           </table>
         </div>
-        {round && (
+        {date && (
           <section className="match-panel">
             <div className="league-round-heading">
-              <h3>{round.title}</h3>
-              {sections.length > 1 && (
+              <h3>{date.title}</h3>
+              {calendar.length > 1 && (
                 <div className="league-round-select">
                   <label htmlFor={dateSelectId}>Elegir fecha</label>
                   <select
                     id={dateSelectId}
-                    value={roundIndex}
+                    value={dateIndex}
                     onChange={(event) =>
-                      setSelectedRound(Number(event.target.value))
+                      setSelectedDate(Number(event.target.value))
                     }
                   >
-                    {sections.map(({ title }, index) => (
+                    {calendar.map(({ title }, index) => (
                       <option key={title} value={index}>
                         {title}
                       </option>
@@ -207,69 +243,101 @@ export default function LeagueMatchBoard({
                 </div>
               )}
             </div>
+            {date.matches.length === 0 && (
+              <p>Esta fecha no tiene partidas programadas.</p>
+            )}
             <ul
               className="match-fixtures"
-              aria-label={`Cruces de ${round.title}`}
+              aria-label={`Cruces de ${date.title}`}
             >
-              {round.slots.map((slot, matchIndex) => {
-                if (slot.kind !== "match") return null;
-                const [leftId, rightId] = fixtureSlotIds(slot);
-                const left = nameOf(leftId);
-                const right = nameOf(rightId);
-                const score =
-                  scores.get(leagueMatchKey(roundIndex, matchIndex)) ?? null;
-                return (
-                  <li key={matchIndex}>
-                    <div className="match-duel">
-                      <span>{left}</span>
-                      <span className="match-versus">
-                        {score ? score.join(" - ") : "vs."}
-                      </span>
-                      <span>{right}</span>
-                    </div>
-                    {actions && (
-                      <div className="match-fixture-actions">
-                        <button
-                          className="inline-action"
-                          type="button"
-                          aria-label={`${score ? "Editar marcador" : "Cargar marcador"} de ${left} contra ${right}`}
-                          onClick={() =>
-                            startAction({
-                              kind: "score",
-                              roundIndex,
-                              matchIndex,
-                              left,
-                              right,
-                              score,
-                            })
-                          }
-                        >
-                          {score ? "Editar marcador" : "Cargar marcador"}
-                        </button>
-                        {score && (
+              {date.matches.map(
+                ({ slot, roundIndex, matchIndex, adjustment }) => {
+                  const [leftId, rightId] = fixtureSlotIds(slot);
+                  const left = nameOf(leftId);
+                  const right = nameOf(rightId);
+                  const score =
+                    scores.get(leagueMatchKey(roundIndex, matchIndex)) ?? null;
+                  return (
+                    <li key={leagueMatchKey(roundIndex, matchIndex)}>
+                      <div className="match-duel">
+                        <span>{left}</span>
+                        <span className="match-versus">
+                          {score ? score.join(" - ") : "vs."}
+                        </span>
+                        <span>{right}</span>
+                      </div>
+                      {adjustment && dateIndex !== roundIndex && (
+                        <small className="match-note">
+                          Reprogramada desde {sections[roundIndex].title}
+                          {adjustment.reason && ` · ${adjustment.reason}`}
+                        </small>
+                      )}
+                      {actions && (
+                        <div className="match-fixture-actions">
                           <button
                             className="inline-action"
                             type="button"
-                            aria-label={`Deshacer resultado de ${left} contra ${right}`}
+                            aria-label={`${score ? "Editar marcador" : "Cargar marcador"} de ${left} contra ${right}`}
                             onClick={() =>
                               startAction({
-                                kind: "undo",
+                                kind: "score",
                                 roundIndex,
                                 matchIndex,
+                                dateIndex,
                                 left,
                                 right,
                                 score,
                               })
                             }
                           >
-                            Deshacer
+                            {score ? "Editar marcador" : "Cargar marcador"}
                           </button>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
+                          {!score && actions.reschedule && (
+                            <button
+                              className="inline-action"
+                              type="button"
+                              aria-label={`Reprogramar ${left} contra ${right}`}
+                              onClick={() =>
+                                startAction({
+                                  kind: "reschedule",
+                                  roundIndex,
+                                  matchIndex,
+                                  dateIndex,
+                                  left,
+                                  right,
+                                  revision: adjustment?.revision ?? 0,
+                                })
+                              }
+                            >
+                              Reprogramar
+                            </button>
+                          )}
+                          {score && (
+                            <button
+                              className="inline-action"
+                              type="button"
+                              aria-label={`Deshacer resultado de ${left} contra ${right}`}
+                              onClick={() =>
+                                startAction({
+                                  kind: "undo",
+                                  roundIndex,
+                                  matchIndex,
+                                  dateIndex,
+                                  left,
+                                  right,
+                                  score,
+                                })
+                              }
+                            >
+                              Deshacer
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                },
+              )}
             </ul>
           </section>
         )}
@@ -292,12 +360,14 @@ export default function LeagueMatchBoard({
               ? "¿Finalizar la liga?"
               : action.kind === "undo"
                 ? "¿Deshacer resultado?"
-                : "Confirmar marcador"
+                : action.kind === "reschedule"
+                  ? "Reprogramar partida"
+                  : "Confirmar marcador"
           }
           description={
             action.kind === "finish"
               ? "La tabla quedará como resultado final de la liga. Después del cierre se bloquea la edición de los marcadores."
-              : `${caption ? `${caption} · ` : ""}${sections[action.roundIndex].title} · ${action.left} contra ${action.right}`
+              : `${caption ? `${caption} · ` : ""}${calendar[action.dateIndex].title} · ${action.left} contra ${action.right}`
           }
           onCancel={() => {
             if (!busy) setAction(null);
@@ -331,6 +401,42 @@ export default function LeagueMatchBoard({
                     step={1}
                     required
                     defaultValue={action.score?.[1]}
+                    disabled={busy}
+                  />
+                </label>
+              </div>
+            )}
+            {action.kind === "reschedule" && (
+              <div className="league-reschedule-fields">
+                <label className="filter-field">
+                  Nueva fecha
+                  <select
+                    name="dateIndex"
+                    defaultValue=""
+                    required
+                    disabled={busy}
+                  >
+                    <option value="" disabled>
+                      Elegí una fecha
+                    </option>
+                    {destinations.map(({ title }, index) => (
+                      <option
+                        key={title}
+                        value={index}
+                        disabled={index === action.dateIndex}
+                      >
+                        {title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="filter-field">
+                  Motivo del cambio
+                  <textarea
+                    name="reason"
+                    required
+                    maxLength={LEAGUE_RESCHEDULE_REASON_LIMIT}
+                    rows={3}
                     disabled={busy}
                   />
                 </label>
@@ -379,7 +485,9 @@ export default function LeagueMatchBoard({
                       ? "Confirmar cierre"
                       : action.kind === "undo"
                         ? "Deshacer resultado"
-                        : "Guardar resultado"}
+                        : action.kind === "reschedule"
+                          ? "Confirmar cambio de fecha"
+                          : "Guardar resultado"}
                 </button>
               )}
             </div>
