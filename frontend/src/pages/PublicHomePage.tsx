@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
+import { tournamentCalendarDate } from "../../../shared/tournament-deadline.ts";
 import { listTournaments } from "../api/tournaments.api";
 import TournamentOccupancyChart from "../components/TournamentOccupancyChart";
 import type { Tournament } from "../types/tournament";
@@ -125,18 +126,21 @@ export default function PublicHomePage() {
     void Promise.allSettled([
       listTournaments({
         status: "in_progress",
+        currentOnly: true,
         limit: 20,
         sortBy: "startDate",
         order: "asc",
       }),
       listTournaments({
         status: "open",
+        currentOnly: true,
         limit: 20,
         sortBy: "startDate",
         order: "asc",
       }),
       listTournaments({
         status: "preparing",
+        currentOnly: true,
         limit: 20,
         sortBy: "startDate",
         order: "asc",
@@ -167,10 +171,13 @@ export default function PublicHomePage() {
               ? "No se pudieron cargar los torneos en preparación."
               : null;
       const isDemo = tournaments.length === 0 && !error;
+      const today = tournamentCalendarDate();
       setFeaturedIndex(0);
       setState({
         status: "loaded",
-        tournaments: isDemo ? demoTournaments : tournaments,
+        tournaments: isDemo
+          ? demoTournaments.filter(({ endDate }) => endDate >= today)
+          : tournaments,
         isDemo,
         error,
       });

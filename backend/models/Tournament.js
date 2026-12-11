@@ -179,6 +179,12 @@ Tournament.init(
         isIn: [TOURNAMENT_STATUSES],
       },
     },
+    closedForDeadline: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: "closed_for_deadline",
+    },
     organizerId: {
       type: DataTypes.INTEGER,
       allowNull: false,

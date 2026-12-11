@@ -4,7 +4,7 @@ import { requireSession } from "../middlewares/auth.middleware.js";
 import { entityIdSchema } from "../schemas/id.schema.js";
 import { listTeamsQuerySchema } from "../schemas/team.schema.js";
 import {
-  listTeamNotifications,
+  listNotifications,
   markTeamNotificationRead,
 } from "../services/team-notifications.service.js";
 
@@ -20,7 +20,7 @@ router.get("/", async (request, response) => {
 
   try {
     return response.json(
-      await listTeamNotifications(
+      await listNotifications(
         response.locals.authUser.idUsuario,
         pagination.data,
       ),

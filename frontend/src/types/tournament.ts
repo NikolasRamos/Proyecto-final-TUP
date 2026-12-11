@@ -43,6 +43,7 @@ export interface Tournament {
   startDate: string;
   endDate: string;
   status: TournamentStatus;
+  closedForDeadline?: boolean;
   organizerId: EntityId;
   organizerAccountId?: EntityId | null;
   organizerName?: string | null;

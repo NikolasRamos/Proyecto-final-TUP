@@ -40,7 +40,9 @@ export default function TournamentCard({ tournament }: TournamentCardProps) {
           <h3>{tournament.name}</h3>
         </div>
         <span className={`status-badge status-${tournament.status}`}>
-          {statusLabels[tournament.status]}
+          {tournament.closedForDeadline
+            ? "Cerrado sin campeón"
+            : statusLabels[tournament.status]}
         </span>
       </div>
       <p className="resource-description">

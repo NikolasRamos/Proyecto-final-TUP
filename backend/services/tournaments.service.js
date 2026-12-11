@@ -8,6 +8,11 @@ import { gauntletStepsFromDraw } from "../../shared/gauntlet-ladder.js";
 import { knockoutRoundsFromDraw } from "../../shared/knockout-bracket.js";
 import { isLeagueComplete } from "../../shared/league-results.js";
 import { isSwissComplete } from "../../shared/swiss-results.js";
+import {
+  ACTIVE_TOURNAMENT_STATUSES,
+  tournamentCalendarDate,
+  tournamentDeadlinePassed,
+} from "../../shared/tournament-deadline.js";
 import Tournament from "../models/Tournament.js";
 import {
   getTournamentInitialDraw,
@@ -16,11 +21,7 @@ import {
 import { withLockedTournament } from "./tournament-transaction.js";
 import { getUserNamesByIds } from "./user-names.service.js";
 
-export const publicTournamentStatuses = Object.freeze([
-  "open",
-  "preparing",
-  "in_progress",
-]);
+export const publicTournamentStatuses = ACTIVE_TOURNAMENT_STATUSES;
 
 function tournamentVisibility(organizerAccountId, statuses) {
   const publicTournaments = { status: { [Op.in]: statuses } };
@@ -45,7 +46,14 @@ export function createTournament(tournamentData) {
 }
 
 function tournamentListQuery(
-  { search, status, modality, sortBy = "createdAt", order = "desc" },
+  {
+    search,
+    status,
+    modality,
+    currentOnly,
+    sortBy = "createdAt",
+    order = "desc",
+  },
   { publicOnly = false, organizerAccountId, archivedOnly = false } = {},
 ) {
   const where = {};
@@ -81,6 +89,10 @@ function tournamentListQuery(
     where.modality = modality;
   }
 
+  if (currentOnly) {
+    where.endDate = { [Op.gte]: tournamentCalendarDate() };
+  }
+
   const model = archivedOnly ? Tournament.unscoped() : Tournament;
   if (archivedOnly) where.isArchived = true;
   const ordering = [
@@ -110,6 +122,7 @@ export function listTournamentsForExport(filters, visibility) {
       "name",
       "modality",
       "status",
+      "closedForDeadline",
       "isTeamTournament",
       "maxParticipants",
       "registrationDeadline",
@@ -350,6 +363,35 @@ export function updateTournamentStatus(
       { transaction },
     );
     return { outcome: "updated", tournament: updatedTournament };
+  });
+}
+
+export function resolveTournamentDeadline(tournamentId, decision) {
+  return withLockedTournament(tournamentId, async (tournament, transaction) => {
+    const today = tournamentCalendarDate();
+    if (
+      !tournamentDeadlinePassed(tournament, today) ||
+      tournament.endDate !== decision.expectedEndDate
+    ) {
+      return {
+        outcome: "conflict",
+        message: "El torneo cambió. Volvé a abrir el detalle para revisarlo.",
+      };
+    }
+
+    if (decision.action === "extend" && decision.endDate < today) {
+      return {
+        outcome: "conflict",
+        message: "La nueva fecha de fin debe ser hoy o posterior.",
+      };
+    }
+
+    const changes =
+      decision.action === "extend"
+        ? { endDate: decision.endDate }
+        : { status: "cancelled", closedForDeadline: true };
+    const updated = await tournament.update(changes, { transaction });
+    return { outcome: "updated", tournament: updated };
   });
 }
 

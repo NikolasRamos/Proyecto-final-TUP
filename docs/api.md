@@ -750,7 +750,7 @@ La migración `015` vincula las membresías previas respaldadas por una asignaci
 de capitán. Las demás membresías numéricas se vinculan al aceptar una solicitud
 o invitación. En **Mis equipos** se consultan membresías vinculadas vigentes.
 
-### Notificaciones de equipos
+### Notificaciones
 
 Todas las cuentas con sesión pueden abrir su bandeja. Una solicitud de ingreso
 avisa al capitán y una invitación avisa a la cuenta invitada. La respuesta se
@@ -758,11 +758,31 @@ muestra a quien inició el trámite. Los avisos se calculan a partir de los
 trámites existentes y la migración `016` guarda la lectura por cuenta.
 
 - `GET /api/notifications?page=1&limit=10` devuelve `data`, `pagination` y el
-  total `unread` de la cuenta. Cada aviso tiene `requestId`, `teamId`, `teamName`,
-  `kind`, `status`, `event`, `createdAt` e `isRead`.
+  total `unread` de la cuenta. Los avisos de equipo incluyen `requestId`,
+  `teamId`, `teamName`, `kind`, `status`, `event`, `createdAt` e `isRead`.
+- El organizador a cargo recibe un aviso `kind: "tournament_expired"` con
+  `tournamentId`, `tournamentName`, `endDate`, `createdAt` e `isRead` cuando
+  pasa la fecha de fin de un torneo activo. El aviso requiere atención y se
+  retira cuando el organizador amplía el plazo o el torneo deja de estar activo.
 - `PATCH /api/notifications/:requestId/read` registra la lectura del aviso
   visible para la cuenta y devuelve `{ "data": { "isRead": true } }`. Si el
   aviso no está disponible para esa cuenta, devuelve `404`.
+
+### Resolver el vencimiento de un torneo
+
+`PATCH /api/tournaments/:id/deadline` permite al organizador a cargo o a un
+administrador resolver un vencimiento. La fecha de fin incluye todo ese día
+en la zona horaria de Argentina. El inicio consulta `currentOnly=true` y la
+ocupación aplica el mismo corte antes de paginar.
+
+- Enviar `{ "action": "extend", "expectedEndDate": "2026-12-10", "endDate": "2026-12-20" }`
+  para actualizar la fecha de fin. La nueva fecha debe ser hoy o posterior.
+- Enviar `{ "action": "close", "expectedEndDate": "2026-12-10" }` para cerrar
+  sin campeón. La migración `022` registra `closedForDeadline: true` junto con
+  el estado `cancelled`. Se conservan los resultados y el torneo queda fuera
+  del ranking de títulos.
+- Si cambió la fecha indicada o el torneo ya dejó de estar vencido, el
+  endpoint responde `409`.
 
 ### Listar integrantes
 
